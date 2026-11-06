@@ -371,10 +371,13 @@
       function walletRowProps() {
         return { label: 'Wallet', items: [
           { label: 'Send FXN', action: 'wallet-send', tone: 'primary', disabled: !walletSendable },
-          { label: 'Deposit', action: 'wallet-deposit', tone: 'secondary', disabled: !walletSendable },
           { label: 'History', action: 'wallet-history', tone: 'ghost', disabled: !walletSendable },
           { label: 'Copy public key', action: 'wallet-copy-key', tone: 'ghost', disabled: !walletSendable },
           { label: 'Refresh', action: 'wallet-refresh', tone: 'ghost' }] };
+      }
+      /* Deposit sits in its own row: Ark's actions block takes at most four buttons and the wallet row holds four already */
+      function depositRowProps() {
+        return { label: 'Deposit', items: [{ label: 'Deposit a coin', action: 'wallet-deposit', tone: 'secondary', disabled: !walletSendable }] };
       }
       /* the send form: the values go to the page (the form never posts); the amount is typed in FXN with up to the coin's
          decimals (js/ark/fxn-holdings.mjs parseFxn), and a zero or unreadable amount is refused in its own field, with what is needed and how to fix it, before anything is reviewed or signed */
@@ -743,6 +746,8 @@
         home.appendChild(pin(el('p', 'account-hint', 'Share this public key to receive FXN. You never need to share your FXN ID file or PIN.'), WALLET + '/div:1/div:2/p:2', true));
         refs.walletRow = make({ block: 'actions', id: 'account-wallet-row', props: walletRowProps(), was: WAS['account-wallet-row'] }); remember('walletRow', walletRowProps());
         home.appendChild(refs.walletRow);
+        refs.depositRow = make({ block: 'actions', id: 'account-wallet-deposit-row', props: depositRowProps() }); remember('depositRow', depositRowProps());
+        home.appendChild(refs.depositRow);
         node.appendChild(home);
         var send = pin(el('div', 'account-wallet-form'), WALLET + '/form:1', true); send.setAttribute('data-account-wallet-view', 'send'); send.hidden = true;
         send.appendChild(make({ block: 'callout', id: 'account-send-intro', props: { tone: 'info', title: 'Send FXN', body: 'Review the recipient and amount before signing on this device.' }, was: WAS['account-send-intro'] }));
@@ -1238,7 +1243,7 @@
         if (first && first.focus) first.focus();
       }
       /* The glance rail's tiles are Ark's stats: each is repainted from the page's state. */
-      function paintWalletControls() { paint('walletRow', walletRowProps()); paint('sendForm', sendFormProps()); paint('depositForm', depositFormProps()); }
+      function paintWalletControls() { paint('walletRow', walletRowProps()); paint('depositRow', depositRowProps()); paint('sendForm', sendFormProps()); paint('depositForm', depositFormProps()); }
       function setSendable(enabled) { walletSendable = !!enabled; paintWalletControls(); }
       function syncRail() { paint('rail', railProps()); }
       /* a result under a form or a list, said in Ark's polite status line; `tone` is the outcome (trust = done, danger = refused) */
