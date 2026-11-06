@@ -172,11 +172,10 @@
     'account-keys-action-result': { ':root': { key: KEYS + '/form:2/p:1', self: true } },
     'account-rail-stats': {
       stat: RAIL + '/button:1', 'stat-label': RAIL + '/button:1/small:1', 'stat-value': RAIL + '/button:1/strong:1',
-      'stat#2': RAIL + '/button:2', 'stat-label#2': RAIL + '/button:2/small:1', 'stat-value#2': RAIL + '/button:2/strong:1',
-      'stat#3': RAIL + '/button:3', 'stat-label#3': RAIL + '/button:3/small:1', 'stat-value#3': RAIL + '/button:3/strong:1',
-      'stat#4': RAIL + '/button:4', 'stat-label#4': RAIL + '/button:4/small:1', 'stat-value#4': RAIL + '/button:4/strong:1',
-      'stat#5': RAIL + '/a:1', 'stat-label#5': RAIL + '/a:1/small:1', 'stat-value#5': RAIL + '/a:1/strong:1',
-      'stat#6': RAIL + '/button:5', 'stat-label#6': RAIL + '/button:5/small:1', 'stat-value#6': RAIL + '/button:5/strong:1' },
+      /* The rail shows three tiles since the 2026-11-05 HUD cut: FXN, Domains, Status. Each keeps the layout key it had
+         before (Credits, Contacts and Invites left the rail, so their keys are retired in tests/account-blocks.cjs). */
+      'stat#2': RAIL + '/a:1', 'stat-label#2': RAIL + '/a:1/small:1', 'stat-value#2': RAIL + '/a:1/strong:1',
+      'stat#3': RAIL + '/button:5', 'stat-label#3': RAIL + '/button:5/small:1', 'stat-value#3': RAIL + '/button:5/strong:1' },
     'account-rail-link': { button: RAIL + '/a:2' }
   };
   /* An element the page builds by hand carries its old key the same way a block's `was` does: the mark
