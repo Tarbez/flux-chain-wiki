@@ -53,17 +53,30 @@ var ArkContentCrypto = (function () {
     return { keyVersion: 1, publicKey: toBase64(pair.publicKey), secretKey: pair.secretKey };
   }
 
+  // The secret key is stored as FLX records of ARK's state grammar (js/vendor/flx-state-grammar.js, ARK_FLX_STATE), never
+  // JSON (owner directive 2026-10-15). A value saved before this change holds JSON; it is read as it is and written
+  // forward as FLX under the same key, because a browser has no other copy to retire.
+  function stateGrammar() {
+    var F = typeof ARK_FLX_STATE !== 'undefined' ? ARK_FLX_STATE : (typeof require === 'function' ? require('../vendor/flx-state-grammar.js') : null);
+    if (!F) throw new Error('ArkContentCrypto needs js/vendor/flx-state-grammar.js loaded before it (ARK_FLX_STATE). Missing: the state grammar. To fix: add its script tag above js/admin/crypto.js.');
+    return F;
+  }
+  function readStoredKey(text) { return text.charAt(0) === '{' ? JSON.parse(text) : stateGrammar().decodeState(text); }
+
   async function createOrLoadKeyPair(ownerId) {
     var storageKey = 'flux-admin-media-key:' + ownerId;
     var existing = window.localStorage.getItem(storageKey);
     if (existing) {
       try {
-        var parsed = JSON.parse(existing);
-        if (parsed.publicKey && parsed.secretKey) return { keyVersion: parsed.keyVersion || 1, publicKey: parsed.publicKey, secretKey: fromBase64(parsed.secretKey) };
+        var parsed = readStoredKey(existing);
+        if (parsed.publicKey && parsed.secretKey) {
+          if (existing.charAt(0) === '{') window.localStorage.setItem(storageKey, stateGrammar().encodeState({ keyVersion: parsed.keyVersion || 1, publicKey: parsed.publicKey, secretKey: parsed.secretKey }));
+          return { keyVersion: parsed.keyVersion || 1, publicKey: parsed.publicKey, secretKey: fromBase64(parsed.secretKey) };
+        }
       } catch (e) { window.localStorage.removeItem(storageKey); }
     }
     var next = await createKeyPair();
-    window.localStorage.setItem(storageKey, JSON.stringify({ keyVersion: next.keyVersion, publicKey: next.publicKey, secretKey: toBase64(next.secretKey) }));
+    window.localStorage.setItem(storageKey, stateGrammar().encodeState({ keyVersion: next.keyVersion, publicKey: next.publicKey, secretKey: toBase64(next.secretKey) }));
     return next;
   }
 
