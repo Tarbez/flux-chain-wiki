@@ -398,6 +398,38 @@ export async function keeperWallet(wire) {
   return keeperWallets.get(network);
 }
 
+const keeperRefusal = (failure, missing, remedy) => ({ kind: "refused", keeper: true, failure, missing, remedy: `${remedy} Nothing was signed.` });
+
+/** `{ wallet }` when this wallet can pay through a keeper on the network `wire` speaks, else `{ refused }`, a named refusal.
+ *  Three refusals, none of them a seat fallback: this build holds no keeper code (re-pin the vendored dense-wire), the network
+ *  has no directory root filed (`KEEPER_DIRECTORY_ROOTS` is empty), or the keeper code failed to open. */
+export async function keeperGate(wire) {
+  if (typeof nativeTransfer.payThroughKeeper !== "function" || typeof paymentStatus.isKeeperNetwork !== "function") {
+    return { refused: keeperRefusal("This build cannot pay through a keeper.", "the keeper wallet code in the vendored dense-wire copy (js/dense-wire/)", "re-pin the vendored dense-wire to a head that holds flx-finality-proof.mjs and payThroughKeeper.") };
+  }
+  const network = await nodeNetwork(wire);
+  const wallet = network ? await keeperWallet(wire) : null;
+  if (!wallet || !wallet.lane) {
+    return { refused: keeperRefusal(`No keeper directory root is filed for network ${network || "(unknown)"}.`, "KEEPER_DIRECTORY_ROOTS for this network, from the genesis ceremony", "ship the network's directory root in the wallet build, or point the wallet at a network that has one.") };
+  }
+  return { wallet };
+}
+
+/** A swap on a keeper network: `buildKeeperSwap` (never a `SWAP` line). Builds and signs both locks, the commit and the
+ *  reveal and returns them unsent; the page sends each lock with KEEP_SEND, waits for it to be final, then sends `commitLine`
+ *  before the batch edge and `revealLine` after it. Refuses by name, with no seat fallback, when keepers are not ready. */
+export async function buildSwapThroughKeeper({ wire, signer, ...swap }) {
+  const gate = await keeperGate(wire);
+  if (gate.refused) return gate.refused;
+  let m;
+  try { m = await import("../dense-wire/flx-pool-keeper-builders.mjs"); } catch { m = null; }
+  if (!m || typeof m.buildKeeperSwap !== "function") {
+    return keeperRefusal("This build cannot swap through a keeper.", "flx-pool-keeper-builders.mjs in the vendored dense-wire copy", "re-pin the vendored dense-wire to a head that holds it.");
+  }
+  const built = await m.buildKeeperSwap({ signer, network: gate.wallet.network, ...swap });
+  return { kind: "ok", keeper: true, ...built };
+}
+
 const assignmentKey = (network, pubHex) => `fxn-keeper-assignment-${network}-${pubHex}`;
 const heldAssignment = (network, pubHex) => { try { return localStorage.getItem(assignmentKey(network, pubHex)); } catch { return null; } };
 const keepAssignment = (network, pubHex, text) => { try { localStorage.setItem(assignmentKey(network, pubHex), text); } catch { /* the wallet fetches it again */ } };
@@ -454,31 +486,11 @@ export async function sendFxn({ who, wire, amount, recipient, signer = signerFor
   // which the key already holds, and sent with a raw sendLine: no network check, no hold, so a refused send let the
   // holder sign a second record at the same position. The position now comes from the guard (the node and a witness
   // agree, or nothing is signed), and the send goes through submitAtPosition.
-  const keeper = await keeperWallet(wire);
-  if (keeper) return sendThroughKeeper({ who, wire, wallet: keeper, amount: units, toKeyHex, signer, show, warning, risk });
-  const network = await nodeNetwork(wire);
-  const at = await chainPosition(wire, signer.pubHex);
-  const { pos, prevCid: prev } = at;
-  // Captured ONCE, before `run` is built: `run` is called TWICE by
-  // `reviewAndSign` (a probe pass to show the bytes, then the real
-  // signing pass after approval) -- `Date.now()` inside the closure
-  // itself would give each pass a different `M`, so the second pass's
-  // real bytes would never match what was shown and approved, and
-  // `approvedOnly`'s own "bytes differ" guard would refuse every send.
-  // Found before this ever shipped, not live.
-  const now = Date.now();
-  const signed = await reviewAndSign({
-    who, signer, wireUrl: wire.url, network,
-    title: risk ? `Warning: send ${show(units)} to your own ${risk.to}` : `Send ${show(units)} to ${short(toKeyHex)}`,
-    description: (warning ? warning + " " : "") + "This is the whole action: your signature alone moves the value, the recipient does nothing.",
-    claims: [`evidence recipient ${toKeyHex}`, `evidence amount ${units} base units`, `evidence chain ${BASE_CHAIN_ID}`],
-    manifest: { schema: "dense-wire.native-transfer/1", sender: signer.pubHex, recipient: toKeyHex, amount: units.toString(), unit: "base units", chainId: BASE_CHAIN_ID, at: now },
-    facts: (warning ? [{ label: "Links your ids", value: warning }] : []).concat([{ label: "Amount", value: `${show(units)} (${units} base units)` }, { label: "Recipient", value: toKeyHex }]),
-    run: (s) => buildNativeTransfer(s, { pos, prev, toKeyHex, chainId: BASE_CHAIN_ID, amount: units, now }).then((r) => r.text),
-  });
-  const reply = await withKeyLock(signer.pubHex, () => submitAtPosition(wire, { pubHex: signer.pubHex, at, kind: "NATIVE_SEND", text: signed, network, parse: parseNativeSendReply }));
-  // The record's place on the sender's list, so the page can ask when the payment is final (`watchSendConfirmed`).
-  return reply.kind === "ok" ? { ...reply, holder: signer.pubHex, position: pos } : reply;
+  // Seats are gone (owner, 2026-11-05): there is no fallback to the seat path below. A build or network that cannot pay
+  // through a keeper answers with a named refusal, and nothing is signed.
+  const gate = await keeperGate(wire);
+  if (gate.refused) return gate.refused;
+  return sendThroughKeeper({ who, wire, wallet: gate.wallet, amount: units, toKeyHex, signer, show, warning, risk });
 }
 
 /** Ask every `everyMs` what the node says about a sent payment, through flx-payment-status.mjs `watchPayment`: asked
