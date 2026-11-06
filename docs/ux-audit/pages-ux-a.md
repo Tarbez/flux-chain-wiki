@@ -168,7 +168,7 @@ component. Those lists feed the component library.
   world." and H2 "Choose your Auth Kit.", which is set at the same size. "Auth Kit" is never
   explained, and the primary button says "Choose Auth Kit", not "Sign in".
 - **P1:**
-  - Jargon on the first screen and in later tabs: Auth Kit, Ghost ID, Root key, FXN, Credits "Coming soon".
+  - Jargon on the first screen and in later tabs: Auth Kit, FXN ID, Root key, FXN, Credits "Coming soon".
   - On the phone the primary button is cut at the fold (`account-390-top.png`).
   - The whole page is one HTML string (account.js:58-99+), so none of it is CMS-editable or a component.
 - **P2:**
@@ -511,7 +511,7 @@ Routes: `a-resolver-by-construction`, `governance-without-a-validator-set`,
 6. **P1 — jargon with no glossary on page.** `docs/glossary.md` exists, but `abbr`/`dfn`/tooltip
    aids are 0 on every non-article page. First-screen undefined terms include:
    - mesh, resolver, resolutions
-   - FXN / FXN chain, Auth Kit, Ghost ID, CID
+   - FXN / FXN chain, Auth Kit, FXN ID, CID
    - substrate, quorum, DAO, roster
    - miner presence, grammar letters (G/Y/V/M/J/C/S), CMS
    - "Production" (a header pill on every page, including the phone)

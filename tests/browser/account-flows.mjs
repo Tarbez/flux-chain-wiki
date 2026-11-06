@@ -283,7 +283,7 @@ async function signedOut(browser, base) {
     check(!(await account(page).locator('h2').evaluateAll((els) => els.some((e) => e.getClientRects().length && parseFloat(getComputedStyle(e).fontSize) >= parseFloat(getComputedStyle(document.querySelector('[data-ark-page="account"] h1')).fontSize) * 0.9))), 'no second heading is as large as the h1');
     check(await account(page).getByRole('button', { name: L.chooseKit }).isVisible(), 'the sign-in action ("Choose Auth Kit") is visible');
     for (const name of [L.tabs.wallet, L.tabs.keys, L.tabs.contacts, L.tabs.network]) check(await tab(page, name).count() === 0 || !(await tab(page, name).first().isVisible()), `no "${name}" tab while signed out`);
-    const hasGhost = await account(page).evaluate((el) => [...el.querySelectorAll('*')].some((n) => n.children.length === 0 && /^(ghost id|identity id)$/i.test(n.textContent.trim()) && n.getClientRects().length > 0));
+    const hasGhost = await account(page).evaluate((el) => [...el.querySelectorAll('*')].some((n) => n.children.length === 0 && /^(FXN ID|identity id)$/i.test(n.textContent.trim()) && n.getClientRects().length > 0));
     check(!hasGhost, 'no identity ID row is visible while signed out');
     check(!(await account(page).locator('#account-rail-stats').isVisible()), 'the glance rail (wallet / contacts / status shortcuts) is hidden while signed out');
     /* the old page's CSS hid the two ways on while signed out (.account-cms display:none): they were in the DOM and not on the screen */
@@ -293,7 +293,7 @@ async function signedOut(browser, base) {
     /* the jargon is explained where it first appears (Phase 2): "What is an Auth Kit?" opens in place */
     await account(page).getByRole('button', { name: 'What is an FXN ID file?' }).click();
     const explained = await visibleText(account(page));
-    check(/FXN ID file/i.test(explained) && /never uploaded/i.test(explained) && /Ghost ID/.test(explained), '"What is an Auth Kit?" says what it is, that it stays on the device, and what developers call the identity ID');
+    check(/FXN ID file/i.test(explained) && /never uploaded/i.test(explained) && /FXN ID/.test(explained), '"What is an Auth Kit?" says what it is, that it stays on the device, and what developers call the identity ID');
   });
 
   await step('2 sign-in / create toggle', async () => {
@@ -368,7 +368,7 @@ async function signedIn(browser, base) {
     const text = await visibleText(account(page));
     check(new RegExp(KIT.displayName).test(text), 'the page shows the identity’s name');
     check(/unlocked/i.test(text), 'the status says the identity is unlocked');
-    check(text.includes(KIT.identityId) || (await account(page).locator('[title]').evaluateAll((els, id) => els.some((e) => e.title === id), KIT.identityId)), 'the Ghost ID value is shown');
+    check(text.includes(KIT.identityId) || (await account(page).locator('[title]').evaluateAll((els, id) => els.some((e) => e.title === id), KIT.identityId)), 'the FXN ID value is shown');
     check(text.includes(KIT.wallet), 'the wallet address is shown');
     const root = await account(page).evaluate((el) => el.textContent);
     check(root.includes(KIT.pubHex), 'the root key is present as hex (the same bytes the wallet shows)');
@@ -386,7 +386,7 @@ async function signedIn(browser, base) {
     check(!(await account(page).locator('#account-developer-facts').isVisible()), 'the root key and security level are folded away until Developer details is opened');
     await account(page).getByRole('button', { name: 'Developer details' }).click();
     const developer = await visibleText(account(page).locator('#account-developer'));
-    check(/public root key/i.test(developer) && developer.includes(KIT.pubHex) && /hybrid-pq/.test(developer) && /Ghost ID/.test(developer), 'Developer details shows the public root key (hex), the security level and names the Ghost ID');
+    check(/public root key/i.test(developer) && developer.includes(KIT.pubHex) && /hybrid-pq/.test(developer) && /FXN ID/.test(developer), 'Developer details shows the public root key (hex), the security level and names the FXN ID');
   });
 
   await step('6 tabs', async () => {

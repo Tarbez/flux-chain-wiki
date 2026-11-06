@@ -93,7 +93,7 @@ M7 font sizes / buttons / radii totals | UNVERIFIED -> NEEDS-BROWSER | grep now 
 / promote Explore/Build/Operate | PARTIAL -> FIXED | home.js:265-267 ("Where do I start?" is now the first tab) | plan.md Resume point 6 says the owner may revert the tab order.
 / hand-built list | PARTIAL -> OWNER | home.js:41-43 audience copy is in JS | Same copy-store decision as LC-7.
 /account two H1-scale headings | OPEN -> FIXED | account.js:11-12,299 (one hero h1 "Sign in to DEFXN"); account-flows.mjs step 1 | -
-/account jargon | OPEN -> FIXED | account.js:277,701 (first-use terms); glossary.md:129,131 (Auth Kit, Ghost ID); account.js:489-490 ("What is an Auth Kit?"); :339 Credits shown as not-built | -
+/account jargon | OPEN -> FIXED | account.js:277,701 (first-use terms); glossary.md:129,131 (Auth Kit, FXN ID); account.js:489-490 ("What is an Auth Kit?"); :339 Credits shown as not-built | -
 /account phone primary button cut at fold | UNVERIFIED -> NEEDS-BROWSER | account-flows.mjs:330-334 checks width and height only, after scrollIntoView | Measure whether the button is above the fold.
 /account whole page one HTML string | OPEN -> FIXED | account.js:626-701 (Ark hero, tabs, forms, facts, stats) | A small string remains for the contact-detail header (account.js:563).
 /account two tab styles | OPEN -> FIXED | account.js:626 (one Ark tabs control) | -

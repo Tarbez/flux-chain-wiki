@@ -2,7 +2,7 @@
    /account -- the person's identity, wallet, signing keys, contacts and network standing.
    ---------------------------------------------------------------------
    Converted to Ark blocks (DEFXN polish Wave 4, W4-S2, 2026-10-20). It was one hand-built
-   `innerHTML` string with two H1-scale headings, "Auth Kit" / "Ghost ID" / "Root key" jargon with
+   `innerHTML` string with two H1-scale headings, "Auth Kit" / "FXN ID" / "Root key" jargon with
    no explanation, and two hand-made tab strips. The browser coverage written first
    (tests/browser/account-flows.mjs, green against the old page) is the safety net; this file keeps
    every behaviour it checks.
@@ -263,7 +263,7 @@
       }
       function isAuthenticated(next) { return !!(next && ArkUI.cmsSession && ArkUI.cmsSession.isAuthenticated(next.publicKeyB64)); }
       function fromPath() { var entry = ArkUI.pageCatalog && ArkUI.pageCatalog.account; return entry ? entry.path : '/account'; }
-      /* Glossary terms (docs/glossary.md: Auth Kit, Ghost ID, FXN ...) are marked on first use, once for the whole page: this
+      /* Glossary terms (docs/glossary.md: Auth Kit, FXN ID, FXN ...) are marked on first use, once for the whole page: this
          page renders its views in many calls, so they share one first-use state (the page's own spec shares it below). */
       var termState = ArkUI.blocks.termMarker();
       function make(spec) { return ArkUI.blocks.render(spec, { from: fromPath(), onInvalid: 'throw', terms: 'first-use', termState: termState, slots: { 'account-map': function () { var d = el('div', null, MAP_SVG); return d.firstChild; } } }); }
