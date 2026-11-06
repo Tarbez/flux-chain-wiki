@@ -1826,10 +1826,12 @@
           var done = await fh.submitSpend(dw, { who: who, wire: walletWire(dw), safes: holdings.safes, terms: spend, approvals: spend.checked ? spend.checked.good : new Map() });
           // Round 14 (wallet-final): the node took the spend; it is final only when the node's CONFIRMED says final.
           var spent = 'The spend of ' + fh.fxnText(spend.amount) + ' from the ' + spend.label + ' safe, record ' + done.cid.slice(0, 12) + '\u2026: ';
-          result('spendStatus', spent + dw.describePaymentStatus(dw.acceptedStatus()), dw.paymentTone(dw.acceptedStatus()));
-          dw.watchSendConfirmed(walletWire(dw), done).then(function (status) {
-            result('spendStatus', spent + dw.describePaymentStatus(status), dw.paymentTone(status));
-          });
+          if (done.via === 'lane') {
+            // Keeper network: Final only when this browser checked the gov lane keeper's receipt (flx-lane-send.mjs); anything else is Pending.
+            result('spendStatus', spent + (done.finality === 'final' ? "Final. Your browser checked the keeper's receipt." : 'Pending. The keeper took the record and this browser cannot prove it yet' + (done.pendingBecause && done.pendingBecause.failure ? ': ' + done.pendingBecause.failure : '') + '.'), done.finality === 'final' ? 'trust' : 'drift');
+          } else {
+            result('spendStatus', spent + 'Accepted by the node. Not final: no keeper receipt exists on this network to check.', 'drift');
+          }
           loadWallet();
         } catch (error) {
           result('spendStatus', text(error && error.message, 'Not sent.'), /cancel/i.test(error && error.message || '') ? 'drift' : 'danger');

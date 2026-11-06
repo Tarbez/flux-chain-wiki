@@ -29,7 +29,8 @@ import {
   isHex64, isSig, bytesHex, safeSendCovered, safeSendPayload, govRecordBody, signGovRecord, parseApprovalLines,
 } from "../dense-wire/flx-dao-gov-builders.mjs";
 import { networkCovered } from "../dense-wire/flx-builders.mjs";
-import { chainPosition, withKeyLock, submitAtPosition, signedAsReviewed } from "../dense-wire/flx-signing-guard.mjs";
+import { chainPosition, withKeyLock, signedAsReviewed } from "../dense-wire/flx-signing-guard.mjs";
+import { GOV_LANE, sendRecord } from "../dense-wire/flx-lane-send.mjs";
 import { BASE_CHAIN_ID } from "../dense-wire/flx-dao-builders.mjs";
 import { hexToBytes } from "../dense-wire/flx-crypto.mjs";
 import { formatAmount, parseAmount, parseDecimalsReply } from "../dense-wire/flx-amount.mjs";
@@ -388,13 +389,15 @@ export async function submitSpend(dw, { who, wire, safes, terms, approvals }) {
     // Round 13: the record sent is the body reviewed plus its signature (signedAsReviewed), for the network the safes
     // were read on. Until round 13 no network was passed, so the guard refused every spend as NETWORK_UNNAMED.
     const record = signedAsReviewed(body, text);
-    const sent = await submitAtPosition(wire, { pubHex: signer.pubHex, at, kind: "RESOLVER_RECORD", text: record, network: safes.network ?? undefined });
+    // K28.2: a safe send is a daogov record, which the old door refuses by name on a keeper network. `sendRecord` sends it to the gov lane's keeper there,
+    // and to the old door where no directory root is filed. A lane reply carries its own receipt check (`finality`, `proof`).
+    const sent = await sendRecord({ wires: [wire], network: safes.network ?? undefined, lane: GOV_LANE, pubHex: signer.pubHex, at, kind: "RESOLVER_RECORD", text: record });
     return sent && sent.kind === "ok" ? { ...sent, record } : sent;
   });
   if (!reply || reply.kind !== "ok") throw new Error(`The node refused the spend: ${(reply && (reply.reason || reply.code || reply.raw)) || "no reason given"}. Nothing moved.`);
   // Round 14 (wallet-final): the node took the spend, and it is not final until CONFIRMED says so. The signed record
   // goes back so the page asks the node about this exact record (dense-wire-wallet.mjs `watchSendConfirmed`).
-  return { cid: reply.cid, record: reply.record };
+  return { cid: reply.cid, record: reply.record, via: reply.via, finality: reply.finality, pendingBecause: reply.pendingBecause ?? null };
 }
 
 export { isSig, fxn, short, dateOf };

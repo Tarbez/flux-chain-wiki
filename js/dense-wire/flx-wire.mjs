@@ -9,6 +9,7 @@ import { signHex } from "./flx-crypto.mjs";
 import { admit, utf8OfHex } from "./flx-dumb-parser.mjs";
 import { readRecordEntry } from "./flx-builders.mjs";
 import { parseDomainProofReply } from "./flx-domain-proof.mjs";
+import { objSendLine, readObjSendReply } from "./flx-obj-send.mjs";
 
 /** A signed KDOMREC2's own boxes, read back without verifying anything, or
  *  `null` when the entry does not read. */
@@ -848,6 +849,107 @@ export class WireClient {
     if (parts[0] === "CONFLICT") return { kind: "conflict", chain: parts[2], position: Number(parts[3]), certified: parts[4] };
     if (parts[0] === "WAITING") return { kind: "waiting", chain: parts[2], position: Number(parts[3]), k: Number(parts[4]), signers: Number(parts[5]) };
     return { kind: "error", raw: reply };
+  }
+
+  /** `KEEP_SEND<TAB><record>[<TAB><recipient's keeper or ->[<TAB><receipt><TAB><path><TAB><cited record>]...]]` (K17, K26). The
+   *  keeper's reply is the proof itself; `flx-finality-proof.mjs` checks it, and nothing here calls it final. `cited` attaches
+   *  the proof of each credit the record spends.
+   *    -> KEEP_SEND_OK<TAB><record cid><TAB><path><TAB><receipt>
+   *    -> KEEP_SEND_ERR<TAB><failure><TAB><missing><TAB><remedy> */
+  async keeperSend(record, { recipientKeeper = null, cited = [] } = {}) {
+    const fields = ["KEEP_SEND", record];
+    if (recipientKeeper || cited.length > 0) fields.push(recipientKeeper || "-");
+    for (const c of cited) fields.push(c.receipt, c.path, c.record);
+    const parts = (await this._send(fields.join("\t"))).replace(/[\r\n]+$/, "").split("\t");
+    if (parts[0] === "KEEP_SEND_OK") return { kind: "ok", recordCid: parts[1], path: parts[2], receipt: parts[3] };
+    if (parts[0] === "KEEP_SEND_ERR") return { kind: "refused", failure: parts[1], missing: parts[2], remedy: parts[3] };
+    return { kind: "error", raw: parts.join("\t") };
+  }
+
+  /** `KOBJ_SEND<TAB><lane word><TAB><record>` (K6, K28): a record for an object lane's keeper. The reply carries the record's place on the
+   *  lane, `(batch, index)`, which `KEEP_SEND_OK` has no field for. A pool act answers batch only, with an empty path and receipt: the
+   *  keeper receipts the batch later. Use `flx-obj-send.mjs`, which guards the network and proves the receipt; this is the raw line.
+   *    -> KOBJ_SEND_OK<TAB><record cid><TAB><batch><TAB><index><TAB><path><TAB><receipt>
+   *    -> KOBJ_SEND_ERR<TAB><failure><TAB><missing><TAB><remedy> */
+  async objSend(lane, record) {
+    return readObjSendReply(await this._send(objSendLine(lane, record)));
+  }
+
+  /** `KOBJ_LANES<TAB>`: each lane this node holds, as its keeper or as a reader: its kind, object id, lane name, the next batch number
+   *  and the naming KKEEP1 that names the lane's keeper. Nothing here says which of the two this node is: `objSend` to a reader is
+   *  refused by name.
+   *    -> KOBJ_LANE<TAB><kind><TAB><id><TAB><lane><TAB><next batch><TAB><naming>...KOBJ_END */
+  async objLanes() {
+    const frames = (await this._send("KOBJ_LANES\t")).split("\n").filter((l) => l.length > 0);
+    if (frames.at(-1) !== "KOBJ_END") return { kind: "error", reason: "reply had no KOBJ_END line" };
+    const lanes = [];
+    for (const frame of frames.slice(0, -1)) {
+      const [tag, kind, id, lane, next, naming] = frame.split("\t");
+      if (tag !== "KOBJ_LANE" || !naming) return { kind: "error", reason: `a line is not KOBJ_LANE with six fields: ${frame.slice(0, 80)}` };
+      lanes.push({ kind, id, lane, next: Number(next), naming });
+    }
+    return { kind: "lanes", lanes };
+  }
+
+  /** `KOBJ_GET<TAB><lane><TAB><from batch>`: the batches a node holds for a lane from `from` on, each `{ lane, receipt, entries, acts }`
+   *  decoded from the lane file's own spelling (every box hex of UTF-8). Entry `index` of a batch is the entry for the record whose
+   *  `KOBJ_SEND_OK` said that index.
+   *    -> KOBJ_BATCH<TAB>L<hex>-R<hex>-E<hex>...-A<hex>...  one per batch, then KOBJ_END */
+  async objBatches(lane, from = 0) {
+    const frames = (await this._send(`KOBJ_GET\t${lane}\t${from}`)).split("\n").filter((l) => l.length > 0);
+    if (frames.at(-1) !== "KOBJ_END") return { kind: "error", reason: "reply had no KOBJ_END line" };
+    const text = (hex) => (/^([0-9a-f]{2})*$/.test(hex) ? new TextDecoder().decode(Uint8Array.from(hex.match(/../g) ?? [], (b) => parseInt(b, 16))) : null);
+    const batches = [];
+    for (const frame of frames.slice(0, -1)) {
+      const [tag, line] = frame.split("\t");
+      if (tag !== "KOBJ_BATCH" || !line) return { kind: "error", reason: `a line is not KOBJ_BATCH: ${frame.slice(0, 80)}` };
+      const batch = { lane: null, receipt: null, entries: [], acts: [] };
+      // not a ledger box reader: a lane batch line of the keeper switch's own store (`LaneBatch::parse`).
+      for (const part of line.split("-")) {
+        const value = text(part.slice(1));
+        if (value === null) return { kind: "error", reason: "a batch line holds a box that is not hex of UTF-8" };
+        if (part[0] === "L") batch.lane = value;
+        else if (part[0] === "R") batch.receipt = value;
+        else if (part[0] === "E") batch.entries.push(value);
+        else if (part[0] === "A") batch.acts.push(value);
+        else return { kind: "error", reason: `a batch line holds a box labelled ${part[0]}` };
+      }
+      batches.push(batch);
+    }
+    return { kind: "batches", batches };
+  }
+
+  /** `KEEP_FETCH<TAB>list<TAB><key><TAB><position>` (K9, K24): a stored record with its path and receipt, for a proof this wallet
+   *  lost or never got. A node's answer here proves nothing until the wallet checks it.
+   *    -> KEEP_FETCH_OK<TAB><record><TAB><path><TAB><receipt>
+   *    -> KEEP_FETCH_NONE<TAB><failure><TAB><missing><TAB><remedy> */
+  async keeperFetch(key, position) {
+    const parts = (await this._send(`KEEP_FETCH\tlist\t${key}\t${position}`)).replace(/[\r\n]+$/, "").split("\t");
+    if (parts[0] === "KEEP_FETCH_OK") return { kind: "ok", record: parts[1], path: parts[2], receipt: parts[3] };
+    if (parts[0] === "KEEP_FETCH_NONE") return { kind: "none", failure: parts[1], missing: parts[2], remedy: parts[3] };
+    return { kind: "error", raw: parts.join("\t") };
+  }
+
+  /** `KEEP_HEAD<TAB><key>`: the head of `key`'s list on the keeper this wire reaches, for building its next record.
+   *    -> KEEP_HEAD<TAB><position><TAB><cid><TAB><balance>
+   *    -> KEEP_HEAD<TAB>none */
+  async keeperHead(key) {
+    const parts = (await this._send(`KEEP_HEAD\t${key}`)).replace(/[\r\n]+$/, "").split("\t");
+    if (parts[0] !== "KEEP_HEAD") return { kind: "error", raw: parts.join("\t") };
+    if (parts[1] === "none") return { kind: "none" };
+    if (!/^[0-9]+$/.test(parts[1] ?? "") || !/^[0-9a-f]{64}$/.test(parts[2] ?? "") || !/^[0-9]+$/.test(parts[3] ?? "")) return { kind: "error", raw: parts.join("\t") };
+    return { kind: "head", position: Number(parts[1]), cid: parts[2], balance: BigInt(parts[3]) };
+  }
+
+  /** `KDIR_SINCE<TAB><position>`: the keeper directory's entries from `position`, oldest first (KT2, K17.1). The wallet folds
+   *  each from the root it ships, so a node can only withhold them.
+   *    -> KDIR_SINCE<TAB><entry>...
+   *    -> KDIR_SINCE_NONE<TAB><failure><TAB><missing><TAB><remedy> */
+  async directorySince(position) {
+    const parts = (await this._send(`KDIR_SINCE\t${position}`)).replace(/[\r\n]+$/, "").split("\t");
+    if (parts[0] === "KDIR_SINCE") return { kind: "entries", entries: parts.slice(1) };
+    if (parts[0] === "KDIR_SINCE_NONE") return { kind: "none", failure: parts[1], missing: parts[2], remedy: parts[3] };
+    return { kind: "error", raw: parts.join("\t") };
   }
 
   /** `DAO_LIST<TAB>` — a multi-line reply arriving as one WS frame:
