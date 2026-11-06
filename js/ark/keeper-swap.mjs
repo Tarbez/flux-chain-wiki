@@ -24,7 +24,8 @@ import { utf8OfHex } from "../dense-wire/flx-dumb-parser.mjs";
 import { networkCovered } from "../dense-wire/flx-builders.mjs";
 import { verifyEd25519 } from "../dense-wire/flx-ed25519.mjs";
 import { sha256Hex } from "../dense-wire/flx-crypto.mjs";
-import { sendGuarded } from "../dense-wire/flx-signing-guard.mjs";
+import { sendGuarded, holdSigned } from "../dense-wire/flx-signing-guard.mjs";
+import { chainBoxOf } from "../dense-wire/flx-native-transfer.mjs";
 
 export { poolClock, POOL_CLOCK_DEFAULTS };
 
@@ -218,6 +219,10 @@ export async function runKeeperSwap(dw, { who, wire, signer, pool, side = "buy",
   await wallet.refresh([wire]).catch(() => null);
   for (const [i, lock] of built.locks.entries()) {
     say("locking", { amount: show(amountIn), batch: built.batch });
+    // Audit 5 F8: the lock is a signed record at a position on the trader's FXN list, so its bytes are held before they leave (the slot is
+    // `sendOnList`'s own), and a refused or lost send cannot lead to a second, different record at that position.
+    try { holdSigned({ network, pubHex: signer.pubHex, chain: `keeper-${chainBoxOf("defxn")}`, pos: baseList.pos + i, text: lock.record }); }
+    catch (held) { return refusal(held.failure || held.message, held.missing || "the record sent before at this position", held.remedy || "resend the held record", false); }
     const sent = await wire.keeperSend(lock.record);
     if (sent.kind !== "ok") return refusal(`Your keeper refused lock ${i + 1}: ${sent.failure}.`, sent.missing, `${sent.remedy} Nothing traded.`, false);
     say("waiting-lock", {});

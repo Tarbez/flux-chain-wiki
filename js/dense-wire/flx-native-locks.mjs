@@ -32,6 +32,7 @@ import { verifyEd25519 } from "./flx-ed25519.mjs";
 import { utf8OfHex } from "./flx-dumb-parser.mjs";
 import { readLaunchPrice } from "./flx-launch-blobs.mjs";
 import * as shadow from "./flx-v1-shadow.mjs";
+import { objSendLine } from "./flx-obj-send.mjs";
 // Migration step 3: this file's box readers, in shadow beside the generated V1 reader.
 const SHADOW_DOOR_0 = new shadow.Door("flx-native-locks readNativeLock");
 
@@ -241,14 +242,14 @@ export async function checkVoucher(line, { network, lock, lastTotal = 0n }) {
 export async function buildVoucherClose(signer, { pos, prev, lock, voucher, nowSec }) {
   if (!KEY64.test(String(lock))) throw refuse("the lock is not a CID", "the lock record's 64-hex CID", "pass the voucher lock's cid");
   const built = await signed(signer, { pos, prev, kind: KIND_VOUCHER_CLOSE, payload: `${lock}\t${voucher}`, nowSec });
-  return { ...built, line: `KOBJ_SEND\tvouch\t${built.text}` };
+  return { ...built, line: objSendLine("vouch", built.text) };
 }
 
 /** The locker's refund of a voucher lock, from its deadline on, for the whole amount. Same record as `buildNativeRefund`,
  *  sent to the lane's keeper, because the ordinary door refuses it there. -> `{ text, cid, line }`. */
 export async function buildVoucherRefund(signer, { pos, prev, lock, amount, nowSec }) {
   const built = await buildNativeRefund(signer, { pos, prev, lock, amount, nowSec });
-  return { ...built, line: `KOBJ_SEND\tvouch\t${built.text}` };
+  return { ...built, line: objSendLine("vouch", built.text) };
 }
 
 /** `native_locks::read` for a lock or a refund: what the signed text says, or null when it is not one. Checks no

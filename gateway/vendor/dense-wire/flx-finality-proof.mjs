@@ -46,6 +46,106 @@ const OPEN_DOOR = new shadow.Door("flx-finality-proof open");
 const VALUE_DOOR = new shadow.Door("flx-finality-proof readValueRecord");
 import { openSafe, readSafeBox, renderSafeBox } from "./flx-safe-seal.mjs";
 
+/** The check of one fill under a pool result (`docs/design/FXN_KEEPERS.md` K6.2, lane kv1-pool-proof). It is `proven` only when the
+ *  keeper's signed `KKPRES1` settlement root covers the fill by the path, the result cites the lane receipt given, and that keeper
+ *  stands on the directory by the same `directoryStanding` as every other proof. Never throws.
+ *
+ *  `proof` is `{ result, fill, path, receipt, naming, head, entries }`, the fields of a `KOBJ_FILL` reply (`flx-wire.mjs poolFill`):
+ *    result   the pool keeper's KKPRES1 for the batch
+ *    fill     the fill row line (`FXN-KPOOL-FILLROW-V1`)
+ *    path     the Merkle path from the fill's leaf to the result's settlement root
+ *    receipt  a lane KKRCPT1 that names the directory head the keeper stood on
+ *    entry    the lane entry the result cites as its first C (the lane's head), and entryPath its path to that receipt's root
+ *    naming   the lane's KKEEP1: it names the keeper and cites its bond */
+export async function checkFillProof(wallet, proof, { authority = null } = {}) {
+  if (!wallet?.lane) return notYet("pending", "NoRoot", "This wallet has no keeper directory root for this network.", "the root, built into the wallet at the genesis ceremony", "update the wallet once this network has held its genesis");
+  if (!proof?.result) return notYet("pending", "NoProof", "This wallet holds no proof for this fill.", "the pool's result, the fill's row, its path, the lane receipt and the lane's naming", "ask a node that keeps or pins the pool lane with KOBJ_FILL");
+  const facts = { kindWord: "pool-fill" };
+  if (!proof.fill || !proof.receipt) return notYet("pending", "NoReceipt", "No signed result covers this fill yet.", "the batch's result and the lane receipt it cites, with the fill's row", "wait for the batch's result, then ask with KOBJ_FILL", facts);
+
+  let result, path, fill, receipt, naming, entry, entryPath;
+  try {
+    result = readPoolResult(proof.result);
+  } catch (e) {
+    return unreadable("pool result", e);
+  }
+  try {
+    path = readPath(proof.path);
+  } catch (e) {
+    return unreadable("path", e);
+  }
+  try {
+    fill = readFillRow(proof.fill);
+  } catch (e) {
+    return unreadable("fill row", e);
+  }
+  try {
+    receipt = readObjectReceipt(proof.receipt);
+  } catch (e) {
+    return unreadable("lane receipt", e);
+  }
+  try {
+    entry = readLaneEntry(proof.entry);
+    entryPath = readPath(proof.entryPath);
+  } catch (e) {
+    return unreadable("lane entry", e);
+  }
+  Object.assign(facts, { keeper: result.keeper, poolId: result.poolId, batch: result.batch, commit: fill.commit, trader: fill.trader, side: fill.side, amountIn: fill.amountIn, amountOut: fill.amountOut });
+  if (!receipt.directoryHead) return notYet("pending", "NoDirectoryHead", "The lane receipt this result cites names no keeper directory head, so no time or standing can be checked against the directory.", "a lane receipt that names the directory head its keeper held when it signed", "wait for the keeper's next receipt, or ask the keeper for a receipt that cites its directory head", facts);
+  if (!proof.naming) return notYet("held", "NoNaming", "This wallet does not hold the record that names this pool lane's keeper.", `the lane KKEEP1 for pool ${result.poolId}`, "ask a node with KOBJ_LANES, which lists each lane's naming", facts);
+  try {
+    naming = readObjectKeep(proof.naming);
+  } catch (e) {
+    return unreadable("lane naming", e);
+  }
+  const wrongKeeper = (what) => ({ ...refused("WrongKeeper", `This result's keeper is not the keeper the pool lane names: ${what}.`, "a result from the keeper the lane's own KKEEP1 names", "keep the proof: it is evidence against that keeper"), ...facts });
+
+  const stood = await directoryStanding(wallet, proof, receipt, facts, (lane) => {
+    for (const [slot, held] of lane.bonds) {
+      const [keeper, chain] = slot.split(":");
+      if (keeper === receipt.keeper && held.bondRef === naming.bondRef && !lane.convicted.has(keeper)) return { bond: held, chain };
+    }
+    return { bond: null, chain: [...lane.left.keys()].find((k) => k.startsWith(`${receipt.keeper}:`))?.split(":")[1] };
+  });
+  if (stood.verdict) return stood.verdict;
+  const bond = stood.bond;
+
+  // The naming, the lane receipt, the result and the fill are one pool, one keeper and one batch.
+  const lane = objectLaneName("pool", result.poolId);
+  const laneId = lane ? await sha256Hex(lane) : null;
+  if (!laneId) return { ...refused("NoLane", "This result names no pool lane.", "a pool id in 64 lowercase hex", "ask the keeper for the result again"), ...facts };
+  if (naming.laneId !== laneId) return wrongKeeper("that KKEEP1 names another lane");
+  if (receipt.laneId !== laneId) return { ...refused("WrongLane", "The lane receipt is for another lane than this result's pool.", `a receipt for lane ${lane}`, "ask a node that keeps the pool lane for the receipt the result cites"), ...facts };
+  if (naming.keeper !== receipt.keeper || naming.keeper !== result.keeper) return wrongKeeper("the naming, the lane receipt and the result are not one keeper's");
+  // The result cites the lane's head, the CID of its newest entry. That entry must lead by its path to this receipt's root, so the receipt
+  // that names the directory head is the receipt of the batch the result stands on.
+  if ((await sha256Hex(proof.entry)) !== result.prev || entry.laneId !== laneId) return { ...refused("WrongReceipt", "The result does not cite this lane entry.", `the lane entry with CID ${result.prev}`, "ask a node that holds the lane with KOBJ_GET for the entry the result cites"), ...facts };
+  if ((await rootFromPath(await entryLeafHash(entry), entryPath)) !== receipt.root) return { ...refused("WrongReceipt", "The cited lane entry does not lead to this receipt's root.", "the entry's own Merkle path to the receipt's root", "ask a node that holds the lane with KOBJ_GET for the batch that holds the entry"), ...facts };
+  if (authority) {
+    const allowed = Array.isArray(authority) ? authority : [authority];
+    if (!allowed.includes(naming.authority)) return wrongKeeper("the naming was signed by a key that may not name this lane");
+  }
+
+  // Hashes: the fill to its leaf, the leaf up its path, to the settlement root the keeper signed.
+  const root = await rootFromPath(await fillLeafHash(fill), path);
+  if (root !== result.root) return { ...refused("NotCovered", "The result's settlement root does not cover this fill.", "the fill's own Merkle path to the result's settlement root", "ask a node that keeps the pool lane for this fill's path; a fill the result leaves out was never settled"), ...facts };
+
+  // Signatures: the naming's authority, the keeper over its lane receipt and over its result, each on this network.
+  if (!(await verify(naming.authority, enc.encode(naming.prefix), naming.signature))) return wrongKeeper("the naming's signature does not verify");
+  if (!(await verify(receipt.keeper, networkCovered(wallet.network, enc.encode(receipt.prefix)), receipt.signature))) {
+    return { ...refused("BadReceipt", `The keeper's signature on the lane receipt does not verify on ${wallet.network}.`, `a receipt the keeper signed on ${wallet.network}`, "ask the keeper of this network for the receipt; a receipt from another network never verifies here"), ...facts };
+  }
+  if (!(await verify(result.keeper, networkCovered(wallet.network, enc.encode(result.prefix)), result.signature))) {
+    return { ...refused("BadResult", `The keeper's signature on this result does not verify on ${wallet.network}.`, `a result the keeper signed on ${wallet.network}`, "ask the keeper of this network for the result; a result from another network never verifies here"), ...facts };
+  }
+
+  // What the fill moved, as the quote leg: the keeper's cap on instant finality counts it like any other amount (K20).
+  const moved = fill.side === "B" ? fill.amountIn : fill.amountOut;
+  const proved = { ...facts, resultCid: await sha256Hex(proof.result), receiptCid: await sha256Hex(proof.receipt), moved, bond: bond.amount, cap: bond.amount / INSTANT_DIVISOR, authority: naming.authority, notChecked: authority ? [] : ["who may name this lane"] };
+  if (moved > proved.cap) return notYet("above-cap", "AboveCap", `This fill moves ${moved}, above this keeper's instant cap of ${proved.cap}.`, "the pin statements for the segment that carries this result", "wait for its batch to be pinned", proved);
+  return { kind: "proven", final: true, ...proved };
+}
+
 /** The directory root every wallet ships per network, 64 lowercase hex: foundation node 0's key, made by the genesis
  *  ceremony (`keeper_genesis.rs`). It lives in `fxn-network-pins.mjs`, written by `scripts/pin-network.mjs` from the file
  *  the ceremony tool writes; a wallet takes it from there and from nowhere else, as it takes the network tag. A network
@@ -251,6 +351,38 @@ export function readLaneEntry(text) {
 export async function entryLeafHash(entry) {
   const word = enc.encode(entry.word);
   return sha256(concat([enc.encode(ENTRY_DOMAIN), hexToBytes(entry.laneId), beBytes(entry.position, 8), hexToBytes(entry.prior), hexToBytes(entry.own), Uint8Array.of(word.length), word, hexToBytes(entry.act), beBytes(entry.amount, 16), beBytes(entry.count, 16)]));
+}
+
+/** Read a pool keeper's result `KKPRES1` without checking its signature: `flx_cap_keeper::read_pool_result`. It sits on lane `kpool` and
+ *  signs the reserves before a batch and the settlement root over its fills and forfeits. Throws. */
+export function readPoolResult(text) {
+  const o = open(text, "KKPRES1", "kpool");
+  const b = o.boxes;
+  const baseBefore = amountOf(b[o.next], "T", "T");
+  const quoteBefore = amountOf(b[o.next + 1], "B", "B");
+  const batch = positionOf(b[o.next + 2]);
+  const cs = cidsOf(b.slice(o.next + 3), "the KKPRES1");
+  if (cs.length !== 3) throw bad("a KKPRES1 has exactly three C references: the lane head it cites, the pool id and the settlement root");
+  return { ...o, keeper: o.key, baseBefore, quoteBefore, batch, prev: cs[0], poolId: cs[1], root: cs[2] };
+}
+
+const FILL_ROW_HEADER = "FXN-KPOOL-FILLROW-V1";
+const FILL_DOMAIN = "FXN-KPOOL-FILL-V1\0";
+
+/** Read one fill row in its one spelling: `flx_cap_keeper::FillLeaf::parse`. Throws. */
+export function readFillRow(text) {
+  const f = String(text ?? "").split("\t");
+  if (f.length !== 6 || f[0] !== FILL_ROW_HEADER) throw bad(`a fill row is ${FILL_ROW_HEADER} and five tab separated fields`);
+  const [, commit, trader, side, amountIn, amountOut] = f;
+  if (!isHash(commit) || !isHash(trader)) throw bad("a fill row's commit and trader are not 64 lowercase hex");
+  if (side !== "B" && side !== "S") throw bad("a fill row's side is not B or S");
+  if (![amountIn, amountOut].every((d) => canonicalDigits(d, 39)) || BigInt(amountIn) > U128_MAX || BigInt(amountOut) > U128_MAX) throw bad("a fill row's amounts are not plain digits that fit 128 bits");
+  return { text, commit, trader, side, amountIn: BigInt(amountIn), amountOut: BigInt(amountOut) };
+}
+
+/** `flx_cap_keeper::FillLeaf::hash`: the domain, then commit, trader, the side byte and both amounts at 16 bytes. */
+export async function fillLeafHash(fill) {
+  return sha256(concat([enc.encode(FILL_DOMAIN), hexToBytes(fill.commit), hexToBytes(fill.trader), enc.encode(fill.side), beBytes(fill.amountIn, 16), beBytes(fill.amountOut, 16)]));
 }
 
 /** Read a KKDIR1 without checking its signature: `flx_cap_keeper::directory::read_directory_entry`. Throws. */
@@ -759,6 +891,12 @@ export async function openKeeperWallet({ network = PAGE_NETWORK, storage = null,
     /** `checkObjectProof` on this wallet (an object lane's receipt), and keep any directory entries it folded. */
     async checkObject(proof, options) {
       const verdict = await checkObjectProof(wallet, proof, options);
+      save();
+      return verdict;
+    },
+    /** `checkFillProof` on this wallet (a fill under a pool result), and keep any directory entries it folded. */
+    async checkFill(proof, options) {
+      const verdict = await checkFillProof(wallet, proof, options);
       save();
       return verdict;
     },

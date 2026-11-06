@@ -31,8 +31,9 @@ import {
 import { networkCovered } from "../dense-wire/flx-builders.mjs";
 import { chainPosition, withKeyLock, signedAsReviewed } from "../dense-wire/flx-signing-guard.mjs";
 import { GOV_LANE, sendRecord } from "../dense-wire/flx-lane-send.mjs";
+import { networkConfig } from "../dense-wire/fxn-network.mjs";
 import { BASE_CHAIN_ID } from "../dense-wire/flx-dao-builders.mjs";
-import { hexToBytes } from "../dense-wire/flx-crypto.mjs";
+import { verifyEd25519 } from "../dense-wire/flx-ed25519.mjs";
 import { formatAmount, parseAmount, parseDecimalsReply } from "../dense-wire/flx-amount.mjs";
 import { receivedStatus, describeReceived, paymentLabel, paymentTone } from "../dense-wire/flx-payment-status.mjs";
 
@@ -306,6 +307,13 @@ export function spendRefusal(safes, terms) {
   return null;
 }
 
+/** The key that may name a network's lanes: its genesis key from `fxn-network.mjs`, or null where this build files none (an unlisted
+ *  network, or a genesis key not filed yet). Null makes `checkObjectProof` say it cannot tell who named the lane, never Final. */
+export function genesisAuthorityOf(network) {
+  if (!network) return null;
+  try { return networkConfig(network).genesisPubHex || null; } catch { return null; }
+}
+
 /** The exact bytes each multisig signer signs for `terms`: safeSendCovered, bound to the node's network. */
 function spendBytes(safes, terms) {
   const safe = safes.safes.find((s) => s.label === terms.label);
@@ -313,7 +321,7 @@ function spendBytes(safes, terms) {
 }
 
 /** The pasted approval lines checked against the bytes the chain checks: `{ good: Map(key -> sig), bad: [why] }`.
- *  A line from a key off the multisig, or a signature that does not verify, is named. Ed25519 is WebCrypto's. */
+ *  A line from a key off the multisig, or a signature that does not verify, is named. Ed25519 is the one shared verdict. */
 export async function checkApprovals(safes, terms, text) {
   const { approvals, bad: unreadable } = parseApprovalLines(text);
   const bad = unreadable.map((line) => `"${line}…" is not "<signer key> <signature>"`);
@@ -322,11 +330,9 @@ export async function checkApprovals(safes, terms, text) {
   for (const [key, sig] of approvals) {
     if (!safes.plan.head.signers.includes(key)) { bad.push(`${short(key)} is not on the ${safes.daoId} multisig`); continue; }
     if (good.has(key)) continue;
+    // Audit 5 F5: the one Ed25519 verdict (flx-ed25519.mjs, the Rust verdict in JS), never a verify call of the page's own.
     let ok = false;
-    try {
-      const k = await crypto.subtle.importKey("raw", hexToBytes(key), { name: "Ed25519" }, false, ["verify"]);
-      ok = await crypto.subtle.verify({ name: "Ed25519" }, k, hexToBytes(sig), bytes);
-    } catch { ok = false; }
+    try { ok = await verifyEd25519(key, bytes, sig); } catch { ok = false; }
     if (ok) good.set(key, sig); else bad.push(`${short(key)}'s signature does not cover these terms`);
   }
   return { good, bad };
@@ -391,13 +397,22 @@ export async function submitSpend(dw, { who, wire, safes, terms, approvals }) {
     const record = signedAsReviewed(body, text);
     // K28.2: a safe send is a daogov record, which the old door refuses by name on a keeper network. `sendRecord` sends it to the gov lane's keeper there,
     // and to the old door where no directory root is filed. A lane reply carries its own receipt check (`finality`, `proof`).
-    const sent = await sendRecord({ wires: [wire], network: safes.network ?? undefined, lane: GOV_LANE, pubHex: signer.pubHex, at, kind: "RESOLVER_RECORD", text: record });
+    // Audit 5 F1: the lane's naming is checked against the network's genesis key (`authority`). Without it `checkObjectProof` could not
+    // tell who named the lane, so a keeper network's spend never read Final, and a wrong namer was not refused by name.
+    const sent = await sendRecord({ wires: [wire], network: safes.network ?? undefined, lane: GOV_LANE, pubHex: signer.pubHex, at, kind: "RESOLVER_RECORD", text: record, authority: genesisAuthorityOf(safes.network) });
     return sent && sent.kind === "ok" ? { ...sent, record } : sent;
   });
   if (!reply || reply.kind !== "ok") throw new Error(`The node refused the spend: ${(reply && (reply.reason || reply.code || reply.raw)) || "no reason given"}. Nothing moved.`);
   // Round 14 (wallet-final): the node took the spend, and it is not final until CONFIRMED says so. The signed record
   // goes back so the page asks the node about this exact record (dense-wire-wallet.mjs `watchSendConfirmed`).
-  return { cid: reply.cid, record: reply.record, via: reply.via, finality: reply.finality, pendingBecause: reply.pendingBecause ?? null };
+  return { cid: reply.cid, record: reply.record, via: reply.via, finality: reply.finality, pendingBecause: reply.pendingBecause ?? null, notChecked: reply.notChecked ?? [] };
+}
+
+/** Audit 5 F1: true only when the keeper's receipt proved the record AND the proof lists nothing it left unchecked. A proof that
+ *  names a part it did not check is pending, whatever `finality` says. `notChecked` comes from dense-wire's verdict once the
+ *  verifier reports it (branch kv1-audit-fix-4); until then it is empty, and this reads `finality` alone. */
+export function spendIsFinal(done) {
+  return done?.finality === "final" && !(Array.isArray(done?.notChecked) && done.notChecked.length > 0);
 }
 
 export { isSig, fxn, short, dateOf };

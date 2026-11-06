@@ -515,6 +515,63 @@ export function keeperFeeOwed({ feefloor = 0n, feebyte = 0n, feevalue = 0n }, te
   return total > BigInt(feefloor) ? total : BigInt(feefloor);
 }
 
+/** Send one record on a keeper list: read the list's head, open the list with a `KKEEP1` if it has none, then build, review, hold and
+ *  `KEEP_SEND` the record `build` makes. The ONE list sender: a payment (`payThroughKeeper`) and a lock (`lockThroughKeeper`,
+ *  `flx-keeper-lock-send.mjs`) both go through it, so the opening, the review, the hold and the fee step are written once.
+ *
+ *  `build(signer, draft)` resolves to `{ text }`, the record signed by `signer`; `draft` is `{ pos, prev, chainBox, keeperRef,
+ *  balanceBefore, fee, now }` for the list's next place. `owedOn(text bytes)` answers the fee the record owes, or null to use `fee` as given.
+ *  `keeper` is `{ keeper, bondRef }` from `DirectoryLane.keepersOn`; `assignment` is the list's `KKEEP1` text, required once the list is open.
+ *  `facts` is what the review shows beside the text; `kind` names the record in a refusal.
+ *  Resolves to `{ kind: "ok", record, assignment, head, proof }` (`head` the list's head before the record), or the keeper's own refusal
+ *  `{ kind: "refused", failure, missing, remedy, step }`. Nothing here calls the record final: hand `proof` to the wallet's check. */
+export async function sendOnList(wire, { signer, network, chainId, keeper, assignment = null, openingBalance = 0n, review, now = Date.now(), build, fee = null, feeRule = null, owedOn = null, facts = {}, kind, recipientKeeper = null, cited = [] }) {
+  if (typeof review !== "function") throw new SigningGuardRefusal("REVIEW_MISSING", "This record has no review screen, so nobody would see what is signed.", "a review that shows the exact text.", "pass review. Nothing was signed.");
+  const chainBox = chainBoxOf(chainId);
+  const slot = `keeper-${chainBox}`;
+  const reviewedRecord = async (builder, shown) => {
+    const text = await reviewedBody(signer.pubHex, builder);
+    if ((await review({ text, ...shown })) !== true) throw new SigningGuardRefusal("REVIEW_DECLINED", "The review was not approved.", "an approved review.", "review the record again. Nothing was signed.");
+    return signedAsReviewed(text, (await builder(signer)).text);
+  };
+  let head = await wire.keeperHead(signer.pubHex);
+  if (head.kind === "error") return { kind: "error", raw: head.raw };
+
+  let opened = assignment;
+  if (head.kind === "none") {
+    const prev = await networkRoot(network);
+    // The list opens funded only when the genesis set says its owner holds supply (`openingBalance`, from the genesis list's head).
+    // The keeper refuses a funded opening from any other key, so a wallet cannot fund itself by asking.
+    const draft = { pos: 0, prev, keeper: keeper?.keeper, chainBox, bondRef: keeper?.bondRef, balanceAfter: BigInt(openingBalance), now };
+    opened = await reviewedRecord((s) => buildKeeperAssignment(s, draft), { kind: KIND_KEEPER_ASSIGNMENT, keeper: keeper?.keeper });
+    holdSigned({ network, pubHex: signer.pubHex, chain: slot, pos: 0, text: opened });
+    const reply = await wire.keeperSend(opened);
+    if (reply.kind !== "ok") return { ...reply, step: KIND_KEEPER_ASSIGNMENT, assignment: opened };
+    head = { kind: "head", position: 0, cid: reply.recordCid, balance: BigInt(openingBalance) };
+  }
+  if (!opened) return { kind: "refused", step: kind, failure: "This wallet does not hold the record that names this list's keeper.", missing: "the list's KKEEP1", remedy: "keep it from the day the list opened, or fetch it with KEEP_GET. Nothing was signed." };
+
+  const keeperRef = await sha256Hex(opened);
+  const draft = { pos: head.position + 1, prev: head.cid, chainBox, balanceBefore: head.balance, keeperRef, now };
+  let paying = fee;
+  if (paying === null) {
+    if (!feeRule || !owedOn) throw new SigningGuardRefusal("FEE_MISSING", "This record names no fee.", "a fee, or the network's fee rule.", "pass fee or feeRule. Nothing was signed.");
+    // The fee's digits and the balance's are bytes the fee pays for, so step until the record owes what it states.
+    paying = 0n;
+    for (;;) {
+      const body = await reviewedBody(signer.pubHex, (s) => build(s, { ...draft, fee: paying }));
+      const owed = owedOn(feeRule, body.length + SIGNATURE_BOX_BYTES);
+      if (owed <= paying) break;
+      paying = owed;
+    }
+  }
+  const record = await reviewedRecord((s) => build(s, { ...draft, fee: paying }), { kind, fee: BigInt(paying), ...facts });
+  holdSigned({ network, pubHex: signer.pubHex, chain: slot, pos: draft.pos, text: record });
+  const reply = await wire.keeperSend(record, { recipientKeeper, cited });
+  if (reply.kind !== "ok") return { ...reply, step: kind, record, assignment: opened };
+  return { kind: "ok", record, assignment: opened, head: draft, fee: paying, proof: { record, path: reply.path, receipt: reply.receipt, assignment: opened, head: null } };
+}
+
 /** Make one keeper payment: read the list's head, open the list with a `KKEEP1` if it has none, then send the `KNXFER2`. `review`
  *  is required and is the page's own screen: `await review({ text, kind, ... })` is handed the exact text the real builder
  *  asks to sign (`reviewedBody`) and answers true to sign it. The signed record is refused unless it is that text
@@ -524,47 +581,13 @@ export function keeperFeeOwed({ feefloor = 0n, feebyte = 0n, feevalue = 0n }, te
  *  `keeper` is `{ keeper, bondRef }`, from `DirectoryLane.keepersOn`. `assignment` is the list's `KKEEP1` text, required once the
  *  list is open. `credits` are proofs of what this list spends. `fee`, or `feeRule` to pay the least it owes. Resolves to
  *  `{ kind: "ok", record, assignment, proof, balanceAfter }`, or the keeper's own refusal `{ kind: "refused", failure, missing, remedy, step }`. */
-export async function payThroughKeeper(wire, { signer, network, chainId, keeper, assignment = null, toKeyHex, amount, fee = null, feeRule = null, memo = "", credits = [], recipientKeeper = null, review, now = Date.now() }) {
-  if (typeof review !== "function") throw new SigningGuardRefusal("REVIEW_MISSING", "This payment has no review screen, so nobody would see what is signed.", "a review that shows the exact text.", "pass review. Nothing was signed.");
-  const chainBox = chainBoxOf(chainId);
-  const slot = `keeper-${chainBox}`;
-  const reviewedRecord = async (build, facts) => {
-    const text = await reviewedBody(signer.pubHex, build);
-    if ((await review({ text, ...facts })) !== true) throw new SigningGuardRefusal("REVIEW_DECLINED", "The review was not approved.", "an approved review.", "review the payment again. Nothing was signed.");
-    return signedAsReviewed(text, (await build(signer)).text);
-  };
-  let head = await wire.keeperHead(signer.pubHex);
-  if (head.kind === "error") return { kind: "error", raw: head.raw };
-
-  let opened = assignment;
-  if (head.kind === "none") {
-    const prev = await networkRoot(network);
-    const draft = { pos: 0, prev, keeper: keeper?.keeper, chainBox, bondRef: keeper?.bondRef, now };
-    opened = await reviewedRecord((s) => buildKeeperAssignment(s, draft), { kind: KIND_KEEPER_ASSIGNMENT, keeper: keeper?.keeper });
-    holdSigned({ network, pubHex: signer.pubHex, chain: slot, pos: 0, text: opened });
-    const reply = await wire.keeperSend(opened);
-    if (reply.kind !== "ok") return { ...reply, step: KIND_KEEPER_ASSIGNMENT, assignment: opened };
-    head = { kind: "head", position: 0, cid: reply.recordCid, balance: 0n };
-  }
-  if (!opened) return { kind: "refused", step: KIND_KEEPER_TRANSFER, failure: "This wallet does not hold the record that names this list's keeper.", missing: "the list's KKEEP1", remedy: "keep it from the day the list opened, or fetch it with KEEP_GET. Nothing was signed." };
-
-  const keeperRef = await sha256Hex(opened);
-  const draft = { pos: head.position + 1, prev: head.cid, toKeyHex, chainBox, memo, amount, balanceBefore: head.balance, keeperRef, credits, now };
-  let paying = fee;
-  if (paying === null) {
-    if (!feeRule) throw new SigningGuardRefusal("FEE_MISSING", "This payment names no fee.", "a fee, or the network's fee rule.", "pass fee or feeRule. Nothing was signed.");
-    // The fee's digits and the balance's are bytes the fee pays for, so step until the record owes what it states.
-    paying = 0n;
-    for (;;) {
-      const body = await reviewedBody(signer.pubHex, (s) => buildKeeperTransfer(s, { ...draft, fee: paying }));
-      const owed = keeperFeeOwed(feeRule, body.length + SIGNATURE_BOX_BYTES, amount);
-      if (owed <= paying) break;
-      paying = owed;
-    }
-  }
-  const record = await reviewedRecord((s) => buildKeeperTransfer(s, { ...draft, fee: paying }), { kind: KIND_KEEPER_TRANSFER, to: toKeyHex, amount: BigInt(amount), fee: BigInt(paying) });
-  holdSigned({ network, pubHex: signer.pubHex, chain: slot, pos: draft.pos, text: record });
-  const reply = await wire.keeperSend(record, { recipientKeeper, cited: credits });
-  if (reply.kind !== "ok") return { ...reply, step: KIND_KEEPER_TRANSFER, record, assignment: opened };
-  return { kind: "ok", record, assignment: opened, balanceAfter: readValueRecord(record).balanceAfter, proof: { record, path: reply.path, receipt: reply.receipt, assignment: opened, head: null } };
+export async function payThroughKeeper(wire, { signer, network, chainId, keeper, assignment = null, toKeyHex, amount, fee = null, feeRule = null, memo = "", credits = [], recipientKeeper = null, openingBalance = 0n, review, now = Date.now() }) {
+  const sent = await sendOnList(wire, {
+    signer, network, chainId, keeper, assignment, openingBalance, review, now, fee, feeRule, recipientKeeper, cited: credits, kind: KIND_KEEPER_TRANSFER,
+    build: (s, d) => buildKeeperTransfer(s, { ...d, toKeyHex, chainBox: d.chainBox, memo, amount, credits }),
+    owedOn: (rule, bytes) => keeperFeeOwed(rule, bytes, amount),
+    facts: { to: toKeyHex, amount: BigInt(amount) },
+  });
+  if (sent.kind !== "ok") return sent;
+  return { kind: "ok", record: sent.record, assignment: sent.assignment, balanceAfter: readValueRecord(sent.record).balanceAfter, proof: sent.proof };
 }

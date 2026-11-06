@@ -85,7 +85,6 @@ const READS = new Map([
   ['js/ark/chain-cards.mjs: const read = await readBack({ wire: { send: (line) => wire.sendLine(line) }, key: signer.pubHex });', 'read: readObjectsOf asks OBJS_OF and OBJ_PROOF through the wallet wire'],
   ['js/ark/dense-wire-wallet.mjs: sendLine(line) { return this._call((c) => c.send(line)); }', 'transport: WalletWire.sendLine, the line sender the guard itself uses'],
   ['js/ark/dense-wire-wallet.mjs: submit(tag, text) { return this._call((c) => c.submit(tag, text)); }', 'transport: WalletWire.submit, what submitAtPosition calls'],
-  ["js/pages/account.js: return wire.sendLine('RESOLVER_RECORD\\t' + record).then(function (reply) {", 'sends a KWALLET1 signed when the wallet was made, byte for byte: nothing is signed here, so no second record at its position comes from this door'],
   ['js/pages/account.js: return wire.sendLine(line).then(function (reply) { wire.close(); return reply; }, function (error) { wire.close(); throw error; });', 'read: the publish step asks whether the chain already holds the link'],
 ]);
 

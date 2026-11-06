@@ -101,7 +101,7 @@ test('the account page decides no payment words itself: send and safe spend show
     const text = fs.readFileSync(path.join(root, file), 'utf8');
     assert.doesNotMatch(text, /The payment is final|The chain moved/, `${file} still says final or moved on its own`);
     assert.ok((text.match(/describePaymentStatus\(/g) || []).length >= 1, `${file} shows the rule's words for the send`);
-    assert.match(text, /finality/, `${file} shows the spend's Final only from the keeper receipt check`);
+    assert.match(text, /finality|spendIsFinal/, `${file} shows the spend's Final only from the keeper receipt check`);
   }
   const holdings = fs.readFileSync(path.join(root, 'js/ark/fxn-holdings.mjs'), 'utf8');
   assert.match(holdings, /return \{ cid: reply\.cid, record: reply\.record, via: reply\.via, finality: reply\.finality/, 'submitSpend hands back the signed record and the lane check');

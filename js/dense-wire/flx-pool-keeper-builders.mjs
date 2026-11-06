@@ -23,7 +23,8 @@
 import { networkCovered } from "./flx-builders.mjs";
 import { bytesToHex, hexToBytes } from "./flx-crypto.mjs";
 import { hexOfUtf8 } from "./flx-dumb-parser.mjs";
-import { chainBoxOf } from "./flx-native-transfer.mjs";
+import { buildKeeperLockRecord, lockW } from "./flx-keeper-lock-builders.mjs";
+export { lockW };
 
 /** `flx_cap_keeper::LANE_POOL`. */
 export const LANE_POOL = "kpool";
@@ -168,11 +169,6 @@ export function poolSendLine(act) {
   return `KOBJ_SEND\tpool\t${act}\n`;
 }
 
-/** `keeper_kind_books::lock_terms`: the `W` of a lock on a keeper list, hex of beneficiary, deadline and purpose. The door admits no other. */
-export function lockW({ beneficiary, deadline, purpose }) {
-  return hexOfUtf8(`${beneficiary}\t${deadline}\t${purpose}`);
-}
-
 /**
  * A KNLOCK1 on a keeper list, in the shape the pool's rule reads (`FundingLock::read`) and the lock book holds:
  * `G-YLEDGERENTRY-V1-M-H-KKNLOCK1-W<lockW>-T<amount>NATIVE-F<fee>NATIVE-B<balance after>NATIVE-J<pos>-C<prev>-C<chain box>-C<sha256 of terms>-C<keeper ref>-S`.
@@ -184,15 +180,8 @@ export async function buildKeeperLock({ signer, chain, terms, list, fee = 0n, no
   if (f.length !== 5 || f[0] !== chain) throw refuse("the lock's terms do not start with its chain", "chain, amount, beneficiary, deadline and purpose, tab separated", "build them with fundingLockTerms or sellLockTerms");
   const [, amount, beneficiary, deadline, purpose] = f;
   if (!Number.isSafeInteger(Number(deadline)) || Number(deadline) * 1000 <= now) throw refuse(`the lock ends at ${deadline}, not after now`, "a deadline in seconds after the lock's own time", "set a later deadline");
-  const balanceAfter = BigInt(list.balanceBefore) - BigInt(amount) - BigInt(fee);
-  if (balanceAfter < 0n) throw refuse(`the list holds ${list.balanceBefore} and the lock costs ${BigInt(amount) + BigInt(fee)} with its fee`, `${-balanceAfter} more on this list`, "lock less, or fund the list first");
-  hex64(list.keeperRef, "the list's keeper assignment CID");
-  hex64(list.prev, "the list's head CID");
-  const body =
-    `G${signer.pubHex}-YLEDGERENTRY-V1-M${now}-H${hexOfUtf8(signer.pubHex)}-KKNLOCK1-W${lockW({ beneficiary, deadline, purpose })}` +
-    `-T${amount}${UNIT_NATIVE}-F${fee}${UNIT_NATIVE}-B${balanceAfter}${UNIT_NATIVE}-J${list.pos}-C${list.prev}-C${chainBoxOf(chain)}-C${await sha256OfText(terms)}-C${list.keeperRef}`;
-  const record = `${body}-S${await signer.signText(body)}`;
-  return { ...(await lockOf(record, terms)), balanceAfter };
+  const made = await buildKeeperLockRecord({ signer, chain, beneficiary, deadline, purpose, amount, list, fee, subject: await sha256OfText(terms), now });
+  return { ...(await lockOf(made.record, terms)), balanceAfter: made.balanceAfter };
 }
 
 /**

@@ -55,6 +55,7 @@
 // submitAtPosition too, and flx-signing-doors.mjs is the one scan every page repo runs for a door outside this guard.
 // `agreedRead` is the read side: a value a page shows or acts on comes from the node and every witness, or not at all.
 // Pure and browser-first (Node-compatible): no node: imports.
+import { fileHoldStore } from "./flx-hold-file-store.mjs";
 import { GENESIS_PREV, NOT_NETWORK_BOUND, networkRoot, signingNetworkRefusal } from "./flx-builders.mjs";
 import { sha256Hex, verifyHex } from "./flx-crypto.mjs";
 import { WITNESS_NODES } from "./flx-network-witnesses.mjs";
@@ -478,12 +479,25 @@ export async function admittedCid(reply, text) {
 
 // The signed-bytes hold (round 12, ZD3-1). One entry per (network, key, chain): the highest position this page sent
 // bytes for, and those bytes. Kept in the origin's localStorage as plain text ("<pos>\n<text>"; a signed record is one
-// line), or in memory where there is none (Node). The bytes are public once sent, so holding them reveals nothing.
+// line), or, in Node, in a local .fxn file (flx-hold-file-store.mjs), or in memory when the file cannot be opened. The bytes are public once sent, so holding them reveals nothing.
 const memoryHolds = new Map();
 let holdStore = null;
 function defaultHoldStore() {
   const ls = globalThis.localStorage;
   if (ls && typeof ls.getItem === "function") return { get: (k) => ls.getItem(k), set: (k, v) => ls.setItem(k, v), delete: (k) => ls.removeItem(k) };
+  // Node: a local .fxn file (FLX_HOLD_FILE, else ~/.fxn/signing-holds.fxn), so a CLI keeps the guard across runs (flx-hold-file-store.mjs).
+  const fs = globalThis.process?.getBuiltinModule?.("node:fs");
+  const path = globalThis.process?.env?.FLX_HOLD_FILE || (globalThis.process?.env?.HOME ? `${globalThis.process.env.HOME}/.fxn/signing-holds.fxn` : null);
+  // Under `node --test` (NODE_TEST_CONTEXT) the default stays in memory, so a test run writes nothing to the home folder; a test of the file passes FLX_HOLD_FILE.
+  const underTest = globalThis.process?.env?.NODE_TEST_CONTEXT && !globalThis.process?.env?.FLX_HOLD_FILE;
+  if (fs && path && !underTest) {
+    try {
+      fs.mkdirSync(path.slice(0, path.lastIndexOf("/")) || ".", { recursive: true });
+      return fileHoldStore(path, fs);
+    } catch {
+      // A file that cannot be opened leaves the memory store below: the witnesses still refuse a second record.
+    }
+  }
   return { get: (k) => memoryHolds.get(k) ?? null, set: (k, v) => { memoryHolds.set(k, v); }, delete: (k) => { memoryHolds.delete(k); } };
 }
 /** Replaces where holds are kept (a test passes a fresh Map-backed store). Returns the previous store. */

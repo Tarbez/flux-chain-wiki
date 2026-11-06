@@ -1522,7 +1522,11 @@
          substantive review the law asks for (what is this, for which
          wallet, under what cap), short of the literal signed envelope. */
       function confirmWalletAction(opts) {
-        if (!(window.ArkUI.authorizationDialog && window.ArkAuthorizationView && window.ArkUI.ed25519Pem && window.ArkUI.directoryTransport)) return Promise.resolve(true);
+        if (!(window.ArkUI.authorizationDialog && window.ArkAuthorizationView && window.ArkUI.ed25519Pem && window.ArkUI.directoryTransport)) {
+          /* Audit 5 F6: with no review dialog on the page nothing was reviewed, so nothing is approved (as `reviewThen` refuses). Before this
+             it resolved true, and a page that lost the dialog signed with no review. */
+          return Promise.reject(new Error('The signing review is not on this page, so nothing was signed. Missing: the authorization dialog (ArkUI.authorizationDialog). To fix: reload the page, and report it if it stays.'));
+        }
         var messageText = JSON.stringify(opts.manifest);
         return window.ArkUI.ed25519Pem.sha256HexOfText(messageText).then(function (digest) {
           var view = window.ArkAuthorizationView.scopedAuthorizationView({
@@ -1596,9 +1600,16 @@
           if (!approved) throw cancelled('Cancelled. The link stays private.');
           result('keysAddResult', 'Sending the link to the chain\u2026');
           return import(new URL('js/ark/dense-wire-wallet.mjs', document.baseURI).href).then(function (m) {
+            /* Audit 5 F7: the KWALLET1 leaves through the signing guard (`sendGuarded`): the node's network is asked just before, another or none
+               is refused, and the bytes are held for (network, wallet key, chain pva, position 0), so a second, different record at that
+               position is refused by name. It used to be a raw RESOLVER_RECORD line. */
             var send = function (record) {
               var wire = new m.WalletWire(m.resolveWireUrl());
-              return wire.sendLine('RESOLVER_RECORD\t' + record).then(function (reply) {
+              return import(new URL('js/dense-wire/flx-signing-guard.mjs', document.baseURI).href).then(function (g) {
+                return g.nodeNetwork(wire).then(function (network) {
+                  return g.sendGuarded(wire, network, 'RESOLVER_RECORD\t' + record, function (line) { return wire.sendLine(line); }, { pubHex: walletKey, chain: 'pva', pos: 0, text: record });
+                });
+              }).then(function (reply) {
                 wire.close();
                 var line = String(reply).trim();
                 if (!/^OK\b/.test(line)) throw new Error('The chain did not take the link: ' + line + '. Missing: a wallet that has never sent anything. To fix: publish a wallet before it sends. For one that already sent, make a new wallet.');
@@ -1932,7 +1943,7 @@
           var spent = 'The spend of ' + fh.fxnText(spend.amount) + ' from the ' + spend.label + ' safe, record ' + done.cid.slice(0, 12) + '\u2026: ';
           if (done.via === 'lane') {
             // Keeper network: Final only when this browser checked the gov lane keeper's receipt (flx-lane-send.mjs); anything else is Pending.
-            result('spendStatus', spent + (done.finality === 'final' ? "Final. Your browser checked the keeper's receipt." : 'Pending. The keeper took the record and this browser cannot prove it yet' + (done.pendingBecause && done.pendingBecause.failure ? ': ' + done.pendingBecause.failure : '') + '.'), done.finality === 'final' ? 'trust' : 'drift');
+            result('spendStatus', spent + (fh.spendIsFinal(done) ? "Final. Your browser checked the keeper's receipt." : 'Pending. The keeper took the record and this browser cannot prove it yet' + (done.pendingBecause && done.pendingBecause.failure ? ': ' + done.pendingBecause.failure : '') + '.'), fh.spendIsFinal(done) ? 'trust' : 'drift');
           } else {
             result('spendStatus', spent + 'Accepted by the node. Not final: no keeper receipt exists on this network to check.', 'drift');
           }

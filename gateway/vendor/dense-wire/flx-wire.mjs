@@ -465,6 +465,14 @@ export function parseChainProvidersReply(reply) {
 
 const hexOfText = (text) => Array.from(new TextEncoder().encode(text), (b) => b.toString(16).padStart(2, "0")).join("");
 
+/** Read a `KOBJ_FILL` reply line into `checkFillProof`'s proof fields (flx-finality-proof.mjs). The fill row has six tab separated fields and the lane entry nine,
+ *  so the line is read by position: head, result, row (6), path, receipt, entry (9), entry path, naming. Null when it is not that shape. */
+export function readFillReply(line) {
+  const f = String(line ?? "").replace(/[\r\n]+$/, "").split("\t");
+  if (f[0] !== "KOBJ_FILL" || f.length !== 21) return null;
+  return { result: f[1], fill: f.slice(2, 8).join("\t"), path: f[8], receipt: f[9], entry: f.slice(10, 19).join("\t"), entryPath: f[19], naming: f[20] };
+}
+
 /** The strict reader of a `RESOLVER_LIST` reply: the declared count and the END line are both checked, so a cut reply is an error and never a shorter list. One parser for the wire client and the launch panel. */
 export function parseResolverList(reply) {
   const frames = reply.split("\n");
@@ -970,26 +978,41 @@ export class WireClient {
     return { kind: "batches", batches };
   }
 
-  /** `KEEP_FETCH<TAB>list<TAB><key><TAB><position>` (K9, K24): a stored record with its path and receipt, for a proof this wallet
-   *  lost or never got. A node's answer here proves nothing until the wallet checks it.
+  /** `KEEP_FETCH<TAB>list<TAB><key><TAB><position>[<TAB><chain>]` (K9, K24): a stored record with its path and receipt, for a proof this wallet
+   *  lost or never got. With a `chain` (a chain box) it reads the key's list on that chain, which is how a token list's opening KKEEP1 is read.
+   *  A node's answer here proves nothing until the wallet checks it.
    *    -> KEEP_FETCH_OK<TAB><record><TAB><path><TAB><receipt>
    *    -> KEEP_FETCH_NONE<TAB><failure><TAB><missing><TAB><remedy> */
-  async keeperFetch(key, position) {
-    const parts = (await this._send(`KEEP_FETCH\tlist\t${key}\t${position}`)).replace(/[\r\n]+$/, "").split("\t");
+  async keeperFetch(key, position, chain = null) {
+    const parts = (await this._send(chain ? `KEEP_FETCH\tlist\t${key}\t${position}\t${chain}` : `KEEP_FETCH\tlist\t${key}\t${position}`)).replace(/[\r\n]+$/, "").split("\t");
     if (parts[0] === "KEEP_FETCH_OK") return { kind: "ok", record: parts[1], path: parts[2], receipt: parts[3] };
     if (parts[0] === "KEEP_FETCH_NONE") return { kind: "none", failure: parts[1], missing: parts[2], remedy: parts[3] };
     return { kind: "error", raw: parts.join("\t") };
   }
 
-  /** `KEEP_HEAD<TAB><key>`: the head of `key`'s list on the keeper this wire reaches, for building its next record.
+  /** `KEEP_HEAD<TAB><key>[<TAB><chain>]`: the head of `key`'s list on the keeper this wire reaches, for building its next record.
+   *  With no `chain` it reads the FXN list. With a token's chain it reads the key's list on that chain, which a sell's token lock builds on.
    *    -> KEEP_HEAD<TAB><position><TAB><cid><TAB><balance>
    *    -> KEEP_HEAD<TAB>none */
-  async keeperHead(key) {
-    const parts = (await this._send(`KEEP_HEAD\t${key}`)).replace(/[\r\n]+$/, "").split("\t");
+  async keeperHead(key, chain = null) {
+    const parts = (await this._send(chain ? `KEEP_HEAD\t${key}\t${chain}` : `KEEP_HEAD\t${key}`)).replace(/[\r\n]+$/, "").split("\t");
     if (parts[0] !== "KEEP_HEAD") return { kind: "error", raw: parts.join("\t") };
     if (parts[1] === "none") return { kind: "none" };
     if (!/^[0-9]+$/.test(parts[1] ?? "") || !/^[0-9a-f]{64}$/.test(parts[2] ?? "") || !/^[0-9]+$/.test(parts[3] ?? "")) return { kind: "error", raw: parts.join("\t") };
     return { kind: "head", position: Number(parts[1]), cid: parts[2], balance: BigInt(parts[3]) };
+  }
+
+  /** `KOBJ_FILL<TAB><lane><TAB><batch><TAB><commit>`: the fill of one commit under a pool result's settlement root, with the lane
+   *  receipt the result cites and the lane's naming. A read only. The fields are `checkFillProof`'s proof (`flx-finality-proof.mjs`).
+   *    -> KOBJ_FILL<TAB><KKPRES1><TAB><fill row><TAB><path><TAB><lane receipt><TAB><lane entry><TAB><entry path><TAB><naming KKEEP1>
+   *    -> KOBJ_FILL_ERR<TAB><failure><TAB><missing><TAB><remedy> */
+  async poolFill(lane, batch, commit) {
+    const reply = (await this._send(`KOBJ_FILL\t${lane}\t${batch}\t${commit}`)).replace(/[\r\n]+$/, "");
+    const proof = readFillReply(reply);
+    if (proof) return { kind: "fill", ...proof };
+    const parts = reply.split("\t");
+    if (parts[0] === "KOBJ_FILL_ERR") return { kind: "none", failure: parts[1], missing: parts[2], remedy: parts[3] };
+    return { kind: "error", raw: parts.join("\t") };
   }
 
   /** `KDIR_SINCE<TAB><position>`: the keeper directory's entries from `position`, oldest first (KT2, K17.1). The wallet folds
