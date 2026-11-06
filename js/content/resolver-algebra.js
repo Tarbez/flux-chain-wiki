@@ -84,7 +84,7 @@
         },
         {
           "letter": "G",
-          "name": "Ghost identity key",
+          "name": "Account key",
           "group": "manifest-core",
           "payload": "opaque-alphanumeric",
           "profile": "core",

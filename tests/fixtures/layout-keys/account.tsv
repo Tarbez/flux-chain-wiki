@@ -26,13 +26,13 @@ page:/div:1/header:1/div:2/div:2/h1:1/span:1	span	Your keys.
 page:/div:1/header:1/div:2/div:2/h1:1/span:2	span	Your world.
 page:/div:1/header:1/div:2/div:2/span:1	span	Signed out
 page:/div:1/header:1/p:2	p	One Auth Kit opens your identity, wallet, domains and publishing.
-page:/div:1/header:1/section:1	section	Root key—Ghost IDCopy—WalletCopyNot recorded in this kitSecurity—Sign in to verify your identity.
-page:/div:1/header:1/section:1/dl:1	dl	Root key—Ghost IDCopy—WalletCopyNot recorded in this kitSecurity—
+page:/div:1/header:1/section:1	section	Root key—FXN IDCopy—WalletCopyNot recorded in this kitSecurity—Sign in to verify your identity.
+page:/div:1/header:1/section:1/dl:1	dl	Root key—FXN IDCopy—WalletCopyNot recorded in this kitSecurity—
 page:/div:1/header:1/section:1/dl:1/div:1	div	Root key—
 page:/div:1/header:1/section:1/dl:1/div:1/dt:1	dt	Root key
 page:/div:1/header:1/section:1/dl:1/div:1/dd:1	dd	—
-page:/div:1/header:1/section:1/dl:1/div:2	div	Ghost IDCopy—
-page:/div:1/header:1/section:1/dl:1/div:2/dt:1	dt	Ghost ID
+page:/div:1/header:1/section:1/dl:1/div:2	div	FXN IDCopy—
+page:/div:1/header:1/section:1/dl:1/div:2/dt:1	dt	FXN ID
 page:/div:1/header:1/section:1/dl:1/div:2/button:1	button	Copy
 page:/div:1/header:1/section:1/dl:1/div:2/dd:1	dd	—
 page:/div:1/header:1/section:1/dl:1/div:3	div	WalletCopyNot recorded in this kit

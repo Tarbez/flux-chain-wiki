@@ -703,7 +703,7 @@ static scripts are not in the catalog, so they are still served as written.
 **The glossary is per route** (owner decision 2026-10-20; measured the same way, this Mac). Until then every route
 that glossed a word shipped the whole glossary: `js/content/glossary.js` was 2.88 KB gz for 44 terms (31.45 on a block+terms
 route, /stats 32.87), and the 14 terms the pages were missing (mesh, resolution, FXN, FXN chain, bundle, tier, ops/s, DAO,
-roster, threshold, substrate, Auth Kit, Ghost ID, miner presence) take it to 4.03 KB for 58 -- 32.6 and 34.0 if every route
+roster, threshold, substrate, Auth Kit, FXN ID, miner presence) take it to 4.03 KB for 58 -- 32.6 and 34.0 if every route
 still shipped all of it. The definitions alone compress to 3.08 KB, so the words could not be repacked into the room left
 (the tightest form saves 0.14), and shortening them would have made the definitions worse. What changed is who pays for which:
 `scripts/build-glossary.cjs` renders every route that loads a glossary (jsdom, the real scripts, the whole glossary behind its

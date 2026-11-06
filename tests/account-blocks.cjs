@@ -4,10 +4,10 @@
 
    Named regressions it holds:
    - /account had TWO H1-scale headings (the h1 "Your keys. Your world." and an h2 "Choose your Auth
-     Kit." the same size) and "Auth Kit" / "Ghost ID" / "Root key" with no explanation
+     Kit." the same size) and "Auth Kit" / "FXN ID" / "Root key" with no explanation
      (docs/ux-audit/ledger.md). It has ONE h1 now ("Sign in to DEFXN"), no heading beside it, and the
      jargon is explained where it first appears: the "What is an Auth Kit?" disclosure and the
-     "Developer details" disclosure (which names the Ghost ID and the root key).
+     "Developer details" disclosure (which names the FXN ID and the root key).
    - Its tabs were two hand-built strips with different ARIA models (role=tab buttons; aria-pressed
      buttons). They are Ark tabs: one model, arrow keys, Home and End (tests/browser/account-flows.mjs
      checks the keys in a real browser).
@@ -46,7 +46,7 @@ const reshaped = [
   [/^page:\/div:1\/header:1\/div:2$/, 'the profile (avatar, heading, status) is the hero block: the heading, its lede and its status'],
   [/^id:account-title$/, 'the page\'s one h1 now says what to do: "Sign in to DEFXN" (the name of the person once signed in)'],
   [/^page:\/div:1\/header:1\/p:2$/, 'the intro is the hero\'s lede, and says what an Auth Kit is'],
-  [/^page:\/div:1\/header:1\/section:1(\/dl:1(\/div:\d(\/(dt|dd|button):1)?)?)?$/, 'the identity details are Ark\'s facts, in plain words: "Ghost ID" is "Identity ID", "Root key" is "Public root key" (under Developer details, which also names the Ghost ID), "Security" is "Security level"; an unset value reads "Not recorded"; the copy buttons are Ark\'s actions, named for what they copy'],
+  [/^page:\/div:1\/header:1\/section:1(\/dl:1(\/div:\d(\/(dt|dd|button):1)?)?)?$/, 'the identity details are Ark\'s facts, in plain words: "FXN ID" is "Identity ID", "Root key" is "Public root key" (under Developer details, which also names the FXN ID), "Security" is "Security level"; an unset value reads "Not recorded"; the copy buttons are Ark\'s actions, named for what they copy'],
   [/^page:\/div:1\/section:1$/, 'the card holds Ark tabs; the views are its panels'],
   [/^page:\/div:1\/section:1\/section:1$/, 'the session view: the sign-in panel, what an Auth Kit is, the two ways on'],
   [/^page:\/div:1\/section:1\/section:1\/div:1\/(h2|p):1$/, 'the heading and sentence above the sign-in are one callout (the tab names the view; a second title as big as the page\'s was the defect); it says what waits on the person'],
@@ -154,8 +154,8 @@ const reworded = [
   assert.deepEqual(seen.offstage.sort(), ['contacts', 'defi', 'keys', 'mesh'], 'signed out, the wallet, keys, contacts and network views wait offstage');
   assert(seen.ways.includes('bundledeployer') && seen.ways.includes('account/domains'), 'the two ways on are links while signed out (they were display:none)');
   assert(/Credits/.test(seen.credits) && /Not built yet/.test(seen.credits) && !/Coming soon|\b0\b/.test(seen.credits), 'Credits is Ark\'s "Not built yet" stat, never "Coming soon" or 0');
-  assert(/FXN ID file/.test(seen.explain) && /Ghost ID/.test(seen.explain), '"What is an FXN ID file?" says what it is and that developers call the identity ID the Ghost ID');
-  assert(/Ghost ID/.test(seen.developer) && /root key/.test(seen.developer), '"Developer details" names the Ghost ID and the root key');
+  assert(/FXN ID file/.test(seen.explain) && /FXN ID/.test(seen.explain), '"What is an FXN ID file?" says what it is and that developers call the identity ID the FXN ID');
+  assert(/FXN ID/.test(seen.developer) && /root key/.test(seen.developer), '"Developer details" names the FXN ID and the root key');
   for (const block of ['hero', 'figure', 'facts', 'tabs', 'stats', 'actions', 'disclosure', 'callout', 'form', 'list', 'status-line']) assert(seen.blocks.includes(block), `the page uses Ark's ${block} block`);
 
   /* ---- the same page on the server render (the crawler's HTML) --------------------------------- */

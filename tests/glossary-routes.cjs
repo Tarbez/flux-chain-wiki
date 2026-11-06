@@ -31,7 +31,7 @@ const build = (...args) => {
 };
 
 /* The words the pages used and the glossary lacked (docs/ux-audit/ledger.md S5). Since 2026-10-25 (owner ruling D27,
-   commit b0dc2d7) "Auth Kit" is FXN ID and "Ghost ID" is the FXN ID number; Master ID and Public ID were added with it. */
+   commit b0dc2d7) "Auth Kit" is FXN ID and "FXN ID" is the FXN ID number; Master ID and Public ID were added with it. */
 const ADDED = ['mesh', 'resolution', 'fxn', 'fxn chain', 'bundle', 'tier', 'ops/s', 'dao', 'roster', 'threshold', 'substrate', 'fxn id', 'master id', 'public id', 'miner presence'];
 /* The routes the ledger names as jargon walls with no glossing, now wired. */
 /* 2026-10-24: stats and stats/ledger left this list: their pages (js/pages/stats.js, stats-ledger.js) are retired from the catalog, which carries the new 3D stats pages
