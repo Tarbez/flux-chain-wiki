@@ -230,8 +230,10 @@ export async function readSafes(wire, mine, nowSec = Math.floor(Date.now() / 100
  *  not shown as empty. Round 14 (wallet-final): every received or credited row is asked about with CONFIRMED through
  *  flx-payment-status.mjs `receivedStatus` (owner ruling 2026-10-31: money received shows final apart from not
  *  final). `payment` is the node's answer for that row, null when the node named no place to ask about (or the row is
- *  not money received); `received` is receivedStatus's sums. */
-export async function readHistory(wire, keys, limit = 50) {
+ *  not money received); `received` is receivedStatus's sums. `wallet` is the keeper check (`keeperWallet` in
+ *  dense-wire-wallet.mjs), null off a keeper network: there each row is checked from its proof, and a row with none reads
+ *  Pending, because `CONFIRMED` is never asked. */
+export async function readHistory(wire, keys, limit = 50, { wallet = null } = {}) {
   const rows = [];
   let unread = 0;
   for (const k of keys) {
@@ -242,7 +244,7 @@ export async function readHistory(wire, keys, limit = 50) {
     } catch { unread += 1; }
   }
   rows.sort((a, b) => b.at - a.at);
-  const received = await receivedStatus(wire, BASE_CHAIN_ID, rows);
+  const received = await receivedStatus(wire, BASE_CHAIN_ID, rows, { wallet });
   const asked = new Map(received.rows.map((r) => [r.row, r.status]));
   return { rows: rows.map((r) => ({ ...r, payment: asked.get(r) ?? null })), unread, received };
 }

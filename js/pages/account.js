@@ -1710,7 +1710,7 @@
         holdings.history = null; holdings.historyWhy = 'Reading your transfers\u2026'; paint('history', historyProps());
         try {
           var dw = await loadWalletModule(), fh = await loadHoldingsModule();
-          var got = await fh.readHistory(walletWire(dw), holdings.keys, 50);
+          var got = await fh.readHistory(walletWire(dw), holdings.keys, 50, { wallet: await dw.keeperWallet(walletWire(dw)).catch(function () { return null; }) });
           if (token !== historyGeneration || !page.isConnected) return;
           holdings.history = got;
           paint('history', historyProps());
@@ -1857,8 +1857,8 @@
           var reply = await dw.sendFxn({ who: who, wire: walletWire(dw), amount: units, recipient: recipient, signer: from ? from.signer() : dw.signerFor(who), show: fh.fxnText });
           say(dw.describeSendReply(reply, fh.fxnText), reply.kind === 'ok' ? 'drift' : 'danger');
           if (reply.kind === 'ok') {
-            // Round 14 (wallet-final): the words are the node's answer, read by flx-payment-status.mjs. "Final" only
-            // when the node's CONFIRMED says final; before, any CONFIRMED (one lead on the devnet) read as final.
+            // Round 14 (wallet-final): the words come from flx-payment-status.mjs. On a keeper network "Final" only
+            // when checkProof passes here (K17.1); CONFIRMED is not asked. Elsewhere only when the node says final.
             dw.watchSendConfirmed(walletWire(dw), reply).then(function (status) {
               say(dw.describePaymentStatus(status), dw.paymentTone(status));
             });
