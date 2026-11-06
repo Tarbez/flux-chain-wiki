@@ -38,11 +38,13 @@
 import { WireClient } from "../dense-wire/flx-wire.mjs";
 import { authKitSigner, base64ToHex } from "../dense-wire/flx-identity-bridge.mjs";
 import { BASE_CHAIN_ID } from "../dense-wire/flx-dao-builders.mjs";
+import * as nativeTransfer from "../dense-wire/flx-native-transfer.mjs";
 import { nativeBalance, nativeHistory, buildNativeTransfer, parseNativeSendReply } from "../dense-wire/flx-native-transfer.mjs";
 import { sha256Hex } from "../dense-wire/flx-crypto.mjs";
 import { parseDecimalsReply, pow10 } from "../dense-wire/flx-amount.mjs";
 import { chainPosition, submitAtPosition, nodeNetwork, withKeyLock } from "../dense-wire/flx-signing-guard.mjs";
 // Round 14 (wallet-final): the one rule for what a payment's state is called. This page never decides "final" itself.
+import * as paymentStatus from "../dense-wire/flx-payment-status.mjs";
 import { acceptedStatus, describePaymentStatus, paymentTone, watchPayment } from "../dense-wire/flx-payment-status.mjs";
 
 export { acceptedStatus, describePaymentStatus, paymentTone };
@@ -362,11 +364,74 @@ const SEND_FAILURE_MEANING = {
 
 /** `show` prints base units with their unit (js/ark/fxn-holdings.mjs `fxnText`); without it, base units are named as such. */
 export function describeSendReply(reply, show = (n) => `${n} base units`) {
+  if (reply.kind === "ok" && reply.keeper) return `${describePaymentStatus({ kind: "pending", final: false })} Your balance is now ${show(reply.senderBalance)}.`;
   if (reply.kind === "ok") return `${describePaymentStatus(acceptedStatus())} Your balance is now ${show(reply.senderBalance)}.`;
+  if (reply.kind === "refused" && reply.keeper) return `Not final yet. ${reply.failure} Missing: ${reply.missing}. To fix: ${reply.remedy}`;
   if (reply.kind === "refused") {
     return `${reply.failure}: ${SEND_FAILURE_MEANING[reply.failure] || "a reason this page does not recognise."} (${reply.remedy})`;
   }
   return `Unexpected reply from the chain-server: ${reply.raw}`;
+}
+
+
+/* ---- keeper network (K17, K17.1) ---------------------------------------------------------------------------
+   On a keeper network a KNXFER1 moves no value. The wallet pays with `payThroughKeeper` (a KKEEP1 that names the
+   keeper, then a KNXFER2) and calls the payment Final only when `checkProof` passes on bytes it checks itself.
+   `CONFIRMED` is never asked there: a node could say anything. The finality file and `payThroughKeeper` come from the
+   vendored dense-wire copy (js/dense-wire/), which this file never edits; until it is re-pinned to a head that holds
+   them, `keeperWallet` answers null and the seat path below runs as before. */
+const keeperWallets = new Map();
+
+/** The wallet's own keeper check for the network `wire` speaks, or null when this build holds no keeper code or this
+ *  network has no directory root filed (`KEEPER_DIRECTORY_ROOTS`). Opened once per network; its directory is kept in
+ *  localStorage by `openKeeperWallet`. */
+export async function keeperWallet(wire) {
+  if (typeof nativeTransfer.payThroughKeeper !== "function" || typeof paymentStatus.isKeeperNetwork !== "function") return null;
+  const network = await nodeNetwork(wire);
+  if (!network || !paymentStatus.isKeeperNetwork(network)) return null;
+  if (!keeperWallets.has(network)) {
+    keeperWallets.set(network, import("../dense-wire/flx-finality-proof.mjs").then(
+      (m) => m.openKeeperWallet({ network, storage: typeof localStorage === "undefined" ? null : localStorage }),
+      () => null,
+    ));
+  }
+  return keeperWallets.get(network);
+}
+
+const assignmentKey = (network, pubHex) => `fxn-keeper-assignment-${network}-${pubHex}`;
+const heldAssignment = (network, pubHex) => { try { return localStorage.getItem(assignmentKey(network, pubHex)); } catch { return null; } };
+const keepAssignment = (network, pubHex, text) => { try { localStorage.setItem(assignmentKey(network, pubHex), text); } catch { /* the wallet fetches it again */ } };
+
+/** A keeper payment. The review callback shows the exact signed text (`text`), the same bytes `payThroughKeeper` signs. */
+async function sendThroughKeeper({ who, wire, wallet, amount, toKeyHex, signer, show, warning, risk }) {
+  await wallet.refresh([wire]);
+  const keepers = wallet.lane.keepersOn(BASE_CHAIN_ID);
+  const network = wallet.network;
+  const assignment = heldAssignment(network, signer.pubHex);
+  if (!keepers.length && !assignment) {
+    return { kind: "refused", failure: "No keeper on this wallet's directory stands behind the FXN list.", missing: "a keeper with a bond on the directory this wallet holds", remedy: "refresh in a minute, or point the wallet at a node that serves the keeper directory. Nothing was signed." };
+  }
+  const now = Date.now();
+  const review = (shown) => reviewThen({
+    who, pubHex: signer.pubHex, wireUrl: wire.url, network,
+    title: shown.kind === "KKEEP1" ? `Name keeper ${short(shown.keeper)} for your FXN list` : (risk ? `Warning: send ${show(amount)} to your own ${risk.to}` : `Send ${show(amount)} to ${short(toKeyHex)}`),
+    description: (warning ? warning + " " : "") + (shown.kind === "KKEEP1"
+      ? "This opens your list: your signature names the keeper that receipts your payments."
+      : "Your signature moves the value through your keeper. The payment is final only when this wallet checks the keeper's receipt."),
+    claims: [`evidence recipient ${toKeyHex}`, `evidence amount ${amount} base units`, `evidence chain ${BASE_CHAIN_ID}`],
+    manifest: { schema: "dense-wire.keeper-payment/1", record: shown.kind, sender: signer.pubHex, recipient: toKeyHex, amount: amount.toString(), unit: "base units", chainId: BASE_CHAIN_ID, at: now },
+    facts: [{ label: "Amount", value: `${show(amount)} (${amount} base units)` }, { label: "Recipient", value: toKeyHex }, { label: "Signed text", value: shown.text }],
+    unsigned: shown.text,
+    configuration: `dense-wire keeper grammar · ${shown.kind}`,
+    run: async () => true,
+  }).then((ok) => ok === true);
+  const paid = await withKeyLock(signer.pubHex, () => nativeTransfer.payThroughKeeper(wire, {
+    signer, network, chainId: BASE_CHAIN_ID, keeper: keepers[0], assignment, toKeyHex, amount, fee: 0n, review, now,
+  }));
+  if (paid.assignment) keepAssignment(network, signer.pubHex, paid.assignment);
+  if (paid.kind === "ok") return { kind: "ok", keeper: true, senderBalance: paid.balanceAfter, record: paid.record, proof: paid.proof, holder: signer.pubHex, payee: toKeyHex };
+  if (paid.kind === "refused") return { kind: "refused", failure: paid.failure, missing: paid.missing, remedy: paid.remedy, keeper: true };
+  return { kind: "unexpected", raw: paid.raw ?? paid.kind };
 }
 
 /** Send `amount` base units (a BigInt: the page reads the typed FXN with js/ark/fxn-holdings.mjs `parseFxn`, at the
@@ -389,6 +454,8 @@ export async function sendFxn({ who, wire, amount, recipient, signer = signerFor
   // which the key already holds, and sent with a raw sendLine: no network check, no hold, so a refused send let the
   // holder sign a second record at the same position. The position now comes from the guard (the node and a witness
   // agree, or nothing is signed), and the send goes through submitAtPosition.
+  const keeper = await keeperWallet(wire);
+  if (keeper) return sendThroughKeeper({ who, wire, wallet: keeper, amount: units, toKeyHex, signer, show, warning, risk });
   const network = await nodeNetwork(wire);
   const at = await chainPosition(wire, signer.pubHex);
   const { pos, prevCid: prev } = at;
@@ -421,6 +488,14 @@ export async function sendFxn({ who, wire, amount, recipient, signer = signerFor
  *  be final), or the last `WAITING` or failed ask when `timeoutMs` passes (it may still confirm later). Show it with
  *  `describePaymentStatus` and `paymentTone`. A failed ask is retried; it never throws. */
 export async function watchSendConfirmed(wire, reply, { everyMs = 3000, timeoutMs = 5 * 60 * 1000, onWaiting } = {}) {
+  // On a keeper network `CONFIRMED` is never asked and nothing polls. The wallet checks the proof it holds, once, after
+  // folding any directory entries from its node; a payment with no proof reads Pending. Final only when `checkProof` passes.
+  const keeper = await keeperWallet(wire).catch(() => null);
+  if (keeper) {
+    if (!reply || !reply.proof) return paymentStatus.noProofStatus();
+    await keeper.refresh([wire]).catch(() => null);
+    return keeper.check(reply.proof, { payee: reply.payee ?? null });
+  }
   // A reply that carries its signed record (`reply.record`) is asked about by that text, whose list flx-payment-status.mjs
   // reads the way the node does (`listOfRecord`, the mirror of chain::lane_chain).
   const place = typeof reply.record === "string" ? reply.record : { holder: reply.holder, chain: reply.chain ?? null, position: reply.position, cid: reply.cid };
