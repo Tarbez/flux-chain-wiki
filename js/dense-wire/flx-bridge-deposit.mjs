@@ -67,3 +67,13 @@ export function canPayFromDeposit(balance, cost) {
 }
 
 export { formatAmount };
+
+/** `KOBJ_CREDITS` reply -> `[{ record, receipt, amount, chain }]`. The 5th column (the chain box the credit is on) is new: a reply from a node
+ *  without it gives `chain: null`, which means the base chain, so a mixed fleet is read the same by old and new nodes. Extra columns past the
+ *  5th are ignored, so a later column cannot break this reader either. */
+export function parseCreditsReply(reply) {
+  return String(reply).split("\n").filter((l) => l.startsWith("KOBJ_CREDIT\t")).map((l) => {
+    const c = l.split("\t");
+    return { record: c[1], receipt: c[2], amount: BigInt(c[3]), chain: c[4] && c[4].length ? c[4] : null };
+  });
+}
