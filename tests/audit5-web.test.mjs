@@ -61,3 +61,10 @@ test('F8: a keeper-swap lock is held before keeperSend', () => {
   const send = src.indexOf('wire.keeperSend(lock.record)');
   assert.ok(hold > 0 && send > hold, 'holdSigned must come first');
 });
+
+test('F10: received rows are checked against the key that holds them, so a proof paying another key cannot read Final here', () => {
+  const src = read('js/ark/fxn-holdings.mjs');
+  const at = src.indexOf('receivedStatus(wire, BASE_CHAIN_ID');
+  assert.ok(at > 0);
+  assert.match(src.slice(at - 400, at + 400), /payee: (key|k\.key)/, 'receivedStatus is asked once per holding key with that key as payee');
+});

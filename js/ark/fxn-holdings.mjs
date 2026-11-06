@@ -246,7 +246,13 @@ export async function readHistory(wire, keys, limit = 50, { wallet = null } = {}
     } catch { unread += 1; }
   }
   rows.sort((a, b) => b.at - a.at);
-  const received = await receivedStatus(wire, BASE_CHAIN_ID, rows, { wallet });
+  // Audit 5 F10: one ask per holding key with that key as payee, so a proof that pays another key never counts for this holder.
+  const received = { final: 0n, notFinal: 0n, conflict: 0n, refused: 0n, unchecked: 0n, rows: [] };
+  for (const k of keys) {
+    const part = await receivedStatus(wire, BASE_CHAIN_ID, rows.filter((r) => r.key === k.key), { wallet, payee: k.key });
+    for (const sum of ["final", "notFinal", "conflict", "refused", "unchecked"]) received[sum] += part[sum];
+    received.rows.push(...part.rows);
+  }
   const asked = new Map(received.rows.map((r) => [r.row, r.status]));
   return { rows: rows.map((r) => ({ ...r, payment: asked.get(r) ?? null })), unread, received };
 }
