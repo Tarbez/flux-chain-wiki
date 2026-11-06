@@ -131,13 +131,17 @@ test('ArkContentCrypto: envelopes made with tweetnacl open, and its new envelope
   });
   ctx.globalThis = ctx;
   vm.runInContext(boxSource, ctx);
+  vm.runInContext(readFileSync(site + 'js/vendor/flx-state-grammar.js', 'utf8'), ctx);
   vm.runInContext(readFileSync(site + 'js/admin/crypto.js', 'utf8'), ctx);
+  const G = vm.runInContext('ARK_FLX_STATE', ctx);
   const C = vm.runInContext('ArkContentCrypto', ctx);
   // A key stored by the round-13 editor (tweetnacl's nacl.box.keyPair, base64 in localStorage) loads unchanged.
   const old = nacl.box.keyPair();
   store['flux-admin-media-key:alice'] = JSON.stringify({ keyVersion: 1, publicKey: Buffer.from(old.publicKey).toString('base64'), secretKey: Buffer.from(old.secretKey).toString('base64') });
   const alice = await C.createOrLoadKeyPair('alice');
   assert.equal(alice.publicKey, Buffer.from(old.publicKey).toString('base64'));
+  assert.ok(store['flux-admin-media-key:alice'].charAt(0) !== '{', 'a key saved as JSON is written forward as FLX');
+  assert.equal(G.decodeState(store['flux-admin-media-key:alice']).secretKey, Buffer.from(old.secretKey).toString('base64'));
   const fileKey = rand(32);
   const eph = nacl.box.keyPair(), nonce = rand(24);
   const oldEnvelope = { recipientPublicKey: alice.publicKey, version: 1, algorithm: 'x25519-xsalsa20poly1305', nonce: Buffer.from(nonce).toString('base64'), ephemeralPublicKey: Buffer.from(eph.publicKey).toString('base64'), ciphertext: Buffer.from(nacl.box(fileKey, nonce, old.publicKey, eph.secretKey)).toString('base64') };
@@ -146,9 +150,10 @@ test('ArkContentCrypto: envelopes made with tweetnacl open, and its new envelope
   assert.equal(fresh.algorithm, 'x25519-xsalsa20poly1305');
   const opened = nacl.box.open(Buffer.from(fresh.ciphertext, 'base64'), Buffer.from(fresh.nonce, 'base64'), Buffer.from(fresh.ephemeralPublicKey, 'base64'), old.secretKey);
   assert.equal(hex(opened), hex(fileKey), 'tweetnacl unwraps a new envelope');
-  // A new browser key is made by fxn-box and stored in the round-13 shape, so a round-13 editor could still read it.
+  // A new browser key is made by fxn-box and stored as an FLX record with the same fields.
   const bob = await C.createOrLoadKeyPair('bob');
-  const kept = JSON.parse(store['flux-admin-media-key:bob']);
+  assert.ok(store['flux-admin-media-key:bob'].charAt(0) !== '{', 'a new key is FLX, not JSON');
+  const kept = G.decodeState(store['flux-admin-media-key:bob']);
   assert.equal(kept.publicKey, Buffer.from(nacl.box.keyPair.fromSecretKey(Buffer.from(kept.secretKey, 'base64')).publicKey).toString('base64'));
   assert.equal(bob.publicKey, kept.publicKey);
 });

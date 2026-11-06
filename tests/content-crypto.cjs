@@ -14,6 +14,7 @@ const context = vm.createContext({
 });
 context.globalThis = context; context.self = context;
 vm.runInContext(fs.readFileSync('js/admin/fxn-box.js', 'utf8'), context);
+vm.runInContext(fs.readFileSync('js/vendor/flx-state-grammar.js', 'utf8'), context); // crypto.js stores its key as FLX
 vm.runInContext(fs.readFileSync('js/admin/crypto.js', 'utf8'), context);
 const ArkContentCrypto = vm.runInContext('ArkContentCrypto', context);
 
