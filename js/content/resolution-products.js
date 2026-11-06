@@ -15,19 +15,39 @@ var ArkResolutionProducts = (function () {
     names: { name: '.fxn names', status: 'building', page: 'account/domains', line: 'A signed name like studio.fxn that points at your site, app or identity. Only the genesis key can claim names until a public access gate exists.' },
     gateway: { name: 'Site gateway', status: 'building', page: null, line: 'Opens a .fxn site at label.defxn.com after checking its owner’s signature. Names cannot be claimed in public yet, so few sites can use it.' },
     code: { name: 'Code manager', status: 'ready', page: null, line: 'Edit a deployed site’s code and content. Access comes from the signed owner record.' },
-    packages: { name: 'Packages', status: 'ready', page: null, line: 'Publish and install signed library packages by exact version. Apps ship as Bundles, not packages.' },
-    deployer: { name: 'Bundles', status: 'building', page: 'bundledeployer', line: 'Sign one exact release of a site or app, then point a name at it in Domains.' },
+    packages: { kit: 'packages', status: 'ready', page: null, tail: 'Apps ship as Bundles, not packages.' },
+    deployer: { kit: 'bundles', status: 'building', page: 'bundledeployer' },
     authkit: { name: 'FXN ID', status: 'ready', page: 'account', line: 'Your keys and recovery phrase, held by you. No password on a server.' },
     broker: { name: 'Identity broker', status: 'ready', page: null, line: 'Sign in once. Every defxn site can ask that one identity to sign.' },
     wallet: { name: 'FXN and credits', status: 'building', page: 'account', line: 'Signed value transfers and usage credits. Balances start at genesis.' },
     agreements: { name: 'Agreements resolver', status: 'building', page: 'lifecycle', line: 'Each side signs terms, work and receipt on its own chain. The resolver links them. Built in source. It is the earlier path, not the current direction.' },
     resolvers: { name: 'Resolvers', status: 'ready', page: 'resolver', line: 'Publish logic at an address so anyone can run it and get the same claim.' },
-    explorer: { name: 'Mesh Explorer', status: 'ready', page: 'explorer', line: 'Read records from a development-network node and check who signed them.' },
+    explorer: { kit: 'explore', status: 'ready', page: 'explorer' },
     networks: { name: 'Named networks', status: 'ready', page: 'deploy', line: 'Create or join a network by name. Today the name groups miners for discovery and isolates nothing else.' },
-    dao: { name: 'Network DAO', status: 'building', page: 'dao', line: 'A roster, a threshold and signed decisions for one network.' },
+    dao: { kit: 'dao', status: 'building', page: 'dao' },
     monitor: { name: 'Mesh monitor', status: 'building', page: 'explorer', line: 'Health and throughput of nodes, read in Explore on the development network.' },
-    treasury: { name: 'Treasury', status: 'building', page: 'treasury', line: 'Shared funds that move only under the group’s agreed rules.' }
+    treasury: { kit: 'treasury', status: 'building', page: 'treasury' }
   };
+
+  /* A product the kit also lists takes its name and line from the kit, so the family has one list. Own fields stay here:
+     `status` (what DEFXN has released), `page`, and `tail` (a sentence this page adds). kit:begin..kit:end is written by
+     scripts/kit-products.mjs from defxn-product-kit/dist/products.rec; edit the kit, then run it. */
+  // kit:begin
+  var kit = {
+    "packages": { name: "Packages", line: "Publish and install signed packages by exact version, from any healthy miner." },
+    "bundles": { name: "Bundles", line: "Approve one site bundle on this machine: pin it and sign its release. Bind a name to it in Domains." },
+    "explore": { name: "Explore", line: "Every launched resolver and capability, with its full history, verified in the page." },
+    "dao": { name: "DAO", line: "A roster, a threshold and signed decisions for one network." },
+    "treasury": { name: "Treasury", line: "Shared funds for every founded DAO, moving only under that DAO’s rules." }
+  };
+  // kit:end
+  Object.keys(products).forEach(function (key) {
+    var entry = products[key];
+    if (!entry.kit) return;
+    var held = kit[entry.kit];
+    entry.name = held.name;
+    entry.line = held.line + (entry.tail ? ' ' + entry.tail : '');
+  });
 
   function idea(name, audience, problem, product, builds) {
     return { name: name, audience: audience, problem: problem, product: product, builds: builds };
