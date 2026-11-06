@@ -396,7 +396,7 @@
         var rows = depositAssets || [];
         var chosen = rows.filter(function (a) { return a.assetId === depositPicked; })[0] || rows[0];
         return { label: 'Deposit', fields: [
-          { name: 'asset', label: 'Coin', type: 'select', options: (rows.length ? rows.map(function (a) { return { value: a.assetId, label: a.symbol + ' on ' + a.originChain }; }) : [{ value: '', label: depositAssets === null ? 'Loading the coins this network bridges\u2026' : 'This network bridges no coin yet' }]),
+          { name: 'asset', label: 'Coin', type: 'select', options: (rows.length ? rows.map(function (a) { return { value: a.assetId, label: a.symbol + ' on ' + a.originChain }; }) : [{ value: 'none', label: depositAssets === null ? 'Loading the coins this network bridges\u2026' : 'This network bridges no coin yet' }]),
             hint: chosen ? chosenDepositHint(chosen) : '' },
           { name: 'amount', label: 'Amount you sent', type: 'text', inputmode: 'decimal', required: true, placeholder: '0.01', autocomplete: 'off' },
           { name: 'txid', label: 'Transaction hash', type: 'text', required: true, autocomplete: 'off', placeholder: 'Paste the hash of your deposit transaction' }],
