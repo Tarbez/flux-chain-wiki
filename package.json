@@ -57,6 +57,11 @@
       "files": [
         "genesis-safes.js"
       ]
+    },
+    {
+      "into": "js/dense-wire",
+      "from": "../defxn-defi-rs/dense-wire/web",
+      "env": "DENSE_WIRE_WEB"
     }
   ]
 }
