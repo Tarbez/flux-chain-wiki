@@ -15,6 +15,7 @@ import { hexOfUtf8 } from "./flx-dumb-parser.mjs";
 import { formatAmount } from "./flx-amount.mjs";
 import { proposeDeposit, bridgedBalance } from "./flx-bridge-deposit.mjs";
 import { objSendLine } from "./flx-obj-send.mjs";
+import { sendGuarded } from "./flx-signing-guard.mjs";
 
 export const SALE_CHAIN = "fxnsale";
 export const SALE_KIND_BUY2 = "KFXSALEBUY2";
@@ -42,7 +43,7 @@ export async function buildBridgedOrder({ signer, safe, fxn, assetId, currency, 
 }
 
 /** The seam the launchpad's js/sale-bridge.mjs calls. `asset` is a row of `depositAssets`; `txid` the hash of the deposit the buyer sent;
- *  `quote` is `{ safe, fxn, currency, pay, pos, prevCid, m, depositAmountText? }` (`pay` in the asset's base units; the deposit amount
+ *  `quote` is `{ network, safe, fxn, currency, pay, pos, prevCid, m, depositAmountText? }` (`pay` in the asset's base units; the deposit amount
  *  defaults to it). Returns `{ lines, expect }`: `lines` are wire frames to send now (the mint proposal), `expect` says what to watch. */
 export async function buildBridgedBuy({ signer, asset, txid, quote }) {
   const refusedLines = (r) => ({ lines: [], expect: { refused: r } });
@@ -54,15 +55,16 @@ export async function buildBridgedBuy({ signer, asset, txid, quote }) {
   if (proposal.kind === "refused") return refusedLines(proposal);
   const record = await buildBridgedOrder({ signer, safe: quote.safe, fxn: quote.fxn, assetId: asset.assetId, currency: quote.currency, pay: quote.pay, pos: quote.pos, prevCid: quote.prevCid, m: quote.m });
   const orderLine = objSendLine("sale", record);
-  return { lines: [frame], expect: { record, depositRef: proposal.depositRef, assetId: asset.assetId, to: signer.pubHex, pay: count(quote.pay), orderLine, balanceFrame: `NATIVE_BALANCE\t${asset.assetId}\t${signer.pubHex}` } };
+  return { lines: [frame], expect: { record, network: quote.network, depositRef: proposal.depositRef, assetId: asset.assetId, to: signer.pubHex, pay: count(quote.pay), orderLine, balanceFrame: `NATIVE_BALANCE\t${asset.assetId}\t${signer.pubHex}` } };
 }
 
 /** Send the signed order once the buyer's bridged balance covers it. Polls the balance `tries` times, `delayMs` apart; never sends early,
  *  because an order judged before its mint is refused. Returns `{ sent: true, reply }` or a refusal naming what is missing. */
 export async function sendOrderWhenFunded(wire, expect, { tries = 30, delayMs = 2000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  if (!expect.network) return refuse("the order carries no network", "the network name the order was built for (quote.network)", "build the order with quote.network set, so the signing guard can check the node");
   for (let i = 0; i < tries; i += 1) {
     const balance = await bridgedBalance(wire, expect.assetId, expect.to);
-    if (balance !== null && balance >= expect.pay) return { sent: true, reply: String(await wire.send(expect.orderLine)) };
+    if (balance !== null && balance >= expect.pay) return { sent: true, reply: String(await sendGuarded(wire, expect.network, expect.orderLine)) };
     await sleep(delayMs);
   }
   return refuse("the deposit has not been credited to your account yet", `a bridged balance of at least ${expect.pay} base units of ${expect.assetId}`, "wait for the members' votes, then send the order again");
