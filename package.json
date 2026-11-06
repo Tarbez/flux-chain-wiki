@@ -47,5 +47,12 @@
       "site": "https://defxn.com",
       "local": "http://127.0.0.1:3438/"
     }
-  }
+  },
+  "pins": [
+    {
+      "into": "js/dense-wire",
+      "from": "../defxn-defi-rs/dense-wire/web",
+      "env": "DENSE_WIRE_WEB"
+    }
+  ]
 }
