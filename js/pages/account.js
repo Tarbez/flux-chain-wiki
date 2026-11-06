@@ -371,6 +371,7 @@
       function walletRowProps() {
         return { label: 'Wallet', items: [
           { label: 'Send FXN', action: 'wallet-send', tone: 'primary', disabled: !walletSendable },
+          { label: 'Deposit', action: 'wallet-deposit', tone: 'secondary', disabled: !walletSendable },
           { label: 'History', action: 'wallet-history', tone: 'ghost', disabled: !walletSendable },
           { label: 'Copy public key', action: 'wallet-copy-key', tone: 'ghost', disabled: !walletSendable },
           { label: 'Refresh', action: 'wallet-refresh', tone: 'ghost' }] };
@@ -384,6 +385,69 @@
           { name: 'recipient', label: 'Recipient key', type: 'text', required: true, autocomplete: 'off', placeholder: 'Paste the recipient\u2019s public key' }],
           submit: { label: 'Review & sign', action: 'wallet-send-submit', tone: 'primary', disabled: !walletSendable || walletBusy, busy: walletBusy, busyLabel: 'Signing\u2026' },
           actions: [{ label: '\u2190 Wallet', action: 'wallet-back', tone: 'ghost' }] };
+      }
+      /* the deposit form: coin sent to an asset's vault becomes a bridged balance on this account (js/dense-wire/flx-bridge-deposit.mjs, the one
+         module the sale page uses too). The asset list is what the node declares; with none declared the form says so and offers no submit. */
+      var depositAssets = null;
+      function depositFormProps() {
+        var rows = depositAssets || [];
+        var chosen = rows.filter(function (a) { return a.assetId === depositPicked; })[0] || rows[0];
+        return { label: 'Deposit', fields: [
+          { name: 'asset', label: 'Coin', type: 'select', options: (rows.length ? rows.map(function (a) { return { value: a.assetId, label: a.symbol + ' on ' + a.originChain }; }) : [{ value: '', label: depositAssets === null ? 'Loading the coins this network bridges\u2026' : 'This network bridges no coin yet' }]),
+            hint: chosen ? chosenDepositHint(chosen) : '' },
+          { name: 'amount', label: 'Amount you sent', type: 'text', inputmode: 'decimal', required: true, placeholder: '0.01', autocomplete: 'off' },
+          { name: 'txid', label: 'Transaction hash', type: 'text', required: true, autocomplete: 'off', placeholder: 'Paste the hash of your deposit transaction' }],
+          submit: { label: 'Start the deposit', action: 'wallet-deposit-submit', tone: 'primary', disabled: !walletSendable || walletBusy || !rows.length, busy: walletBusy, busyLabel: 'Asking\u2026' },
+          actions: [{ label: '\u2190 Wallet', action: 'wallet-back', tone: 'ghost' }] };
+      }
+      var depositPicked = '';
+      var depositModule = null;
+      function chosenDepositHint(asset) { return depositModule ? depositModule.depositInstruction(asset) : ''; }
+      function loadDepositModule() {
+        if (!depositModule) {
+          return Promise.resolve().then(function () {
+            return import(new URL((location.protocol === 'file:' ? '' : '/') + 'js/dense-wire/flx-bridge-deposit.mjs', document.baseURI).href);
+          }).then(function (m) { depositModule = m; return m; }, function (error) { throw new Error('The deposit module could not load (' + text(error && error.message, 'module error') + ').'); });
+        }
+        return Promise.resolve(depositModule);
+      }
+      async function loadDepositAssets() {
+        try {
+          var dep = await loadDepositModule(), dw = await loadWalletModule();
+          depositAssets = await dep.depositAssets(walletWire(dw));
+          if (depositAssets === null) say('This node did not answer the list of bridged coins. Try again in a moment.', 'danger');
+        } catch (error) {
+          depositAssets = [];
+          say(walletError(error, 'The bridged coins could not be listed.'), 'danger');
+        }
+        paint('depositForm', depositFormProps());
+      }
+      async function runDeposit(values) {
+        if (walletBusy || !wallet.key) return;
+        var asset = (depositAssets || []).filter(function (a) { return a.assetId === String(values && values.asset || ''); })[0];
+        depositPicked = asset ? asset.assetId : depositPicked;
+        walletBusy = true;
+        paintWalletControls();
+        try {
+          var dep = await loadDepositModule(), dw = await loadWalletModule();
+          var started = await dep.proposeDeposit(walletWire(dw), { asset: asset, to: wallet.key, amountText: values && values.amount, txid: values && values.txid });
+          if (started.kind === 'open') {
+            say('Deposit started: ' + started.votes.have + ' of ' + started.votes.need + ' members have voted. The coin is credited here when the vote is final.', 'drift');
+            var status = await dep.depositStatus(walletWire(dw), started.mintKey);
+            if (status.words) say(status.words, status.minted ? 'trust' : 'drift');
+            showWallet('home');
+          } else if (started.kind === 'refused') {
+            say(started.failure + '. Missing: ' + started.missing + '. To fix: ' + started.remedy + '.', 'danger');
+          } else {
+            say('The node answered in a form this page does not read. Nothing was changed.', 'danger');
+          }
+        } catch (error) {
+          say(walletError(error, 'That deposit could not be started. Nothing was sent.'), 'danger');
+        } finally {
+          walletBusy = false;
+          paintWalletControls();
+          loadWallet();
+        }
       }
       /* ---- your FXN: keys, safes, a spend from a safe, history (js/ark/fxn-holdings.mjs) ------------------------
          Owner, 2026-10-29: the page showed one key's balance, so it read 0 while the mint paid the genesis allocation
@@ -685,6 +749,11 @@
         refs.sendForm = make({ block: 'form', id: 'account-send-form', props: sendFormProps(), was: WAS['account-send-form'] }); remember('sendForm', sendFormProps());
         send.appendChild(refs.sendForm);
         node.appendChild(send);
+        var deposit = el('div', 'account-wallet-form'); deposit.setAttribute('data-account-wallet-view', 'deposit'); deposit.hidden = true;
+        deposit.appendChild(make({ block: 'callout', id: 'account-deposit-intro', props: { tone: 'info', title: 'Deposit a coin', body: 'Send the coin to the vault shown below, then paste the transaction hash. The same balance pays for FXN in the sale.' } }));
+        refs.depositForm = make({ block: 'form', id: 'account-deposit-form', props: depositFormProps() }); remember('depositForm', depositFormProps());
+        deposit.appendChild(refs.depositForm);
+        node.appendChild(deposit);
         /* depth, not length: each part of your FXN is its own view in the card, opened from its tile or button, with
            the way back to the wallet at its foot */
         var back = { label: '\u2190 Wallet', action: 'wallet-back', tone: 'ghost' };
@@ -1050,6 +1119,8 @@
           'forget': function () { session.signOut(); },
           'wallet-send': function () { showWallet('send'); },
           'wallet-back': function () { showWallet('home'); },
+          'wallet-deposit': function () { showWallet('deposit'); loadDepositAssets(); },
+          'wallet-deposit-submit': function (detail) { runDeposit(detail.values); },
           'wallet-send-submit': function (detail) { runSend(detail.values); },
           'wallet-copy-key': function () { copyText(wallet.key, 'Key copied.'); },
           'wallet-refresh': function () { loadWallet(); },
@@ -1167,7 +1238,7 @@
         if (first && first.focus) first.focus();
       }
       /* The glance rail's tiles are Ark's stats: each is repainted from the page's state. */
-      function paintWalletControls() { paint('walletRow', walletRowProps()); paint('sendForm', sendFormProps()); }
+      function paintWalletControls() { paint('walletRow', walletRowProps()); paint('sendForm', sendFormProps()); paint('depositForm', depositFormProps()); }
       function setSendable(enabled) { walletSendable = !!enabled; paintWalletControls(); }
       function syncRail() { paint('rail', railProps()); }
       /* a result under a form or a list, said in Ark's polite status line; `tone` is the outcome (trust = done, danger = refused) */
