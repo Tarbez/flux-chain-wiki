@@ -189,8 +189,62 @@ export function readReceipt(text) {
   const openValue = amountOf(b[o.next], "B", "the open value B");
   const position = positionOf(b[o.next + 1]);
   const cs = cidsOf(b.slice(o.next + 2), "the receipt");
-  if (cs.length !== 4) throw bad("a receipt has four C references: the previous receipt, the batch root, the head its open value counts from, and the directory head");
-  return { ...o, keeper: o.key, openValue, position, prev: cs[0], root: cs[1], cited: cs[2], directoryHead: cs[3] };
+  // A receipt from a keeper that cites no directory head has three C references. It is read, with an empty `directoryHead`, and
+  // `checkProof` answers it pending by name: it is not an unreadable proof, it is a proof that cannot be final yet.
+  if (cs.length !== 4 && cs.length !== 3) throw bad("a receipt has four C references: the previous receipt, the batch root, the head its open value counts from, and the directory head");
+  return { ...o, keeper: o.key, openValue, position, prev: cs[0], root: cs[1], cited: cs[2], directoryHead: cs[3] ?? "" };
+}
+
+/** Read an object lane's KKRCPT1 without checking its signature: `flx_cap_keeper::read_object_receipt`. It sits on lane `kobj`, carries no `B`,
+ *  and holds the lane id as its fourth C (prev, batch root, copy set, lane id, then the directory head when it cites one). A payment
+ *  receipt fails on its lane box here, so a lane receipt never opens a payment either. Throws. */
+export function readObjectReceipt(text) {
+  const o = open(text, "KKRCPT1", "kobj");
+  const b = o.boxes;
+  const batch = positionOf(b[o.next]);
+  const cs = cidsOf(b.slice(o.next + 1), "the object lane receipt");
+  if (cs.length !== 4 && cs.length !== 5) throw bad("an object lane receipt has four C references (previous receipt, batch root, copy set, lane id) and a fifth, the directory head");
+  return { ...o, keeper: o.key, batch, position: batch, prev: cs[0], root: cs[1], copySet: cs[2], laneId: cs[3], directoryHead: cs[4] ?? "" };
+}
+
+/** Read an object lane's naming KKEEP1 without checking its signature: `flx_cap_keeper::read_object_keep`. It names the keeper of one lane.
+ *  Throws. */
+export function readObjectKeep(text) {
+  const o = open(text, "KKEEP1", "kobj");
+  const b = o.boxes;
+  const keeper = b[o.next]?.startsWith("W") ? b[o.next].slice(1) : "";
+  if (!isHash(keeper)) throw bad("the lane KKEEP1's W is not the keeper's public key");
+  const position = positionOf(b[o.next + 1]);
+  const cs = cidsOf(b.slice(o.next + 2), "the lane KKEEP1");
+  if (cs.length !== 3) throw bad("an object lane KKEEP1 has exactly three C references: the previous naming, the lane id and the keeper's bond");
+  return { ...o, authority: o.key, keeper, position, prev: cs[0], laneId: cs[1], bondRef: cs[2] };
+}
+
+const ENTRY_HEADER = "FXN-KOBJ-ENTRY-V1";
+const ENTRY_DOMAIN = `${ENTRY_HEADER}\0`;
+const U128_MAX = (1n << 128n) - 1n;
+
+/** Read one lane entry line, in its one spelling: `flx_cap_keeper::ObjectEntry::parse`. Throws. */
+export function readLaneEntry(text) {
+  const f = String(text ?? "").split("\t");
+  if (f.length !== 9 || f[0] !== ENTRY_HEADER) throw bad(`an entry is ${ENTRY_HEADER} and eight tab separated fields`);
+  const [, laneId, pos, prior, own, word, act, amount, count] = f;
+  if (![laneId, prior, own, act].every(isHash)) throw bad("an entry's lane id, prior, own and act are not 64 lowercase hex");
+  if (!/^[a-z]{1,16}$/.test(word)) throw bad("an entry's act word is not 1 to 16 lowercase letters");
+  if (![pos, amount, count].every((d) => canonicalDigits(d, 39))) throw bad("an entry's position, amount and count are not plain digits");
+  const wide = (d) => {
+    const v = BigInt(d);
+    if (v > U128_MAX) throw bad("an entry's amount or count does not fit 128 bits");
+    return v;
+  };
+  if (BigInt(pos) > U64_MAX) throw bad("an entry's position does not fit 64 bits");
+  return { text, laneId, position: BigInt(pos), prior, own, word, act, amount: wide(amount), count: wide(count) };
+}
+
+/** `flx_cap_keeper::ObjectEntry::leaf`: every field at fixed width, the act word length-prefixed. */
+export async function entryLeafHash(entry) {
+  const word = enc.encode(entry.word);
+  return sha256(concat([enc.encode(ENTRY_DOMAIN), hexToBytes(entry.laneId), beBytes(entry.position, 8), hexToBytes(entry.prior), hexToBytes(entry.own), Uint8Array.of(word.length), word, hexToBytes(entry.act), beBytes(entry.amount, 16), beBytes(entry.count, 16)]));
 }
 
 /** Read a KKDIR1 without checking its signature: `flx_cap_keeper::directory::read_directory_entry`. Throws. */
@@ -441,6 +495,56 @@ function directoryFork(position) {
   return refused("DirectoryFork", `The keeper directory holds two signed entries at position ${position}.`, "one entry per position", "stop trusting new receipts on this network and report both entries to the foundation");
 }
 
+/** The directory half of every keeper check, shared by value records and object lane entries (`checkProof`, `checkObjectProof`):
+ *  the entries that ride with the proof, the head the receipt cites, the keeper's conviction, its bond, and the receipt's time.
+ *  `bondFor(lane)` names the bond this proof's keeper stands on: `{ bond, chain }`, `bond` null when it holds none. Answers
+ *  `{ verdict }` when a check stopped the proof, or `{ bond, cited }` when the keeper stands. */
+async function directoryStanding(wallet, proof, receipt, facts, bondFor) {
+  const lane = wallet.lane;
+  let head;
+  const moved = await lane.ingest(proof.entries);
+  if (moved) return { verdict: { ...moved, ...facts } };
+  if (proof.head) {
+    try {
+      head = readDirectoryEntry(proof.head);
+    } catch (e) {
+      return { verdict: unreadable("directory head", e) };
+    }
+    const cid = await sha256Hex(proof.head);
+    if (cid !== receipt.directoryHead) return { verdict: refused("WrongDirectoryHead", "The directory head in this proof is not the one the receipt cites.", `the head with CID ${receipt.directoryHead}`, "ask the keeper or a node for that head") };
+    const why = await lane.writerRefusal(head);
+    if (why) return { verdict: { ...why, ...facts } };
+    if (lane.head && head.position <= lane.head.position) {
+      const seen = lane.recent.get(head.position.toString());
+      if ((seen && seen !== cid) || (head.position === lane.head.position && lane.head.cid !== cid)) return { verdict: directoryFork(head.position) };
+    }
+  }
+  const cited = head ? { position: head.position, second: head.second } : lane.recent.get(receipt.directoryHead);
+  if (!cited || !lane.head || cited.position > lane.head.position) {
+    return { verdict: notYet("held", "DirectoryBehind", "This wallet's keeper directory is behind the head this receipt cites.", cited ? `the directory entries up to position ${cited.position}` : `the directory head with CID ${receipt.directoryHead}`, "connect to a node so the wallet can update its keeper directory", facts) };
+  }
+
+  // The keeper's standing, as the wallet's own fold says it. A conviction counts however old a head the receipt cites.
+  const convictedAt = lane.convicted.get(receipt.keeper);
+  if (convictedAt !== undefined) {
+    return { verdict: { ...refused("KeeperConvicted", `This keeper was convicted at directory position ${convictedAt}.`, "a receipt from a keeper in good standing", "if you hold goods against this payment, claim through that keeper's bond with this proof"), ...facts } };
+  }
+  const { bond, chain } = bondFor(lane);
+  if (!bond) {
+    const leftAt = lane.left.get(`${receipt.keeper}:${chain}`);
+    if (leftAt !== undefined) return { verdict: { ...refused("KeeperLeft", `This keeper left the directory at position ${leftAt}.`, "a receipt from a keeper whose bond is held", "ask the payer to pay through a bonded keeper"), ...facts } };
+    return { verdict: notYet("pending", "KeeperNotListed", "The key that signed this receipt is not a bonded keeper on the directory.", "a receipt from a keeper on the directory", "ask the payer to file this payment with a keeper on the directory", facts) };
+  }
+  if (cited.position < bond.from) {
+    return { verdict: { ...refused("DirectoryOld", `This receipt cites directory position ${cited.position}, older than this keeper's bond at position ${bond.from}.`, "a receipt citing a head at or past the keeper's bond", "ask the keeper for a receipt citing a current head"), ...facts } };
+  }
+  const receiptSecond = secondOf(Number(receipt.m));
+  if (receiptSecond < cited.second || receiptSecond > cited.second + SEGMENT_TIME_SKEW_SECS + DIRECTORY_HEARTBEAT_SECS) {
+    return { verdict: { ...refused("ReceiptTime", `This receipt is stamped ${receiptSecond}, outside what the directory head it cites allows.`, `a stamp from ${cited.second} to ${cited.second + SEGMENT_TIME_SKEW_SECS + DIRECTORY_HEARTBEAT_SECS}`, "keep this proof: it is evidence against the keeper"), ...facts } };
+  }
+  return { bond, cited };
+}
+
 const NO_RECEIPT_FAILURE = "No keeper on the directory has signed a receipt for this payment.";
 
 /** The one check. `wallet` is `{ network, lane }`, from `openKeeperWallet`. `proof` is the `FPROOF` above. `payee`, when
@@ -460,7 +564,7 @@ export async function checkProof(wallet, proof, { payee = null } = {}) {
   if (payee && record.to !== payee) return refused("WrongPayee", "This proof pays another key.", `a payment to ${payee}`, "ask the payer for the proof of the payment to you");
   if (!proof.receipt) return notYet("pending", "NoReceipt", NO_RECEIPT_FAILURE, "a receipt from the keeper this list names", "wait for the keeper's receipt, or file the signed record with that keeper", facts);
 
-  let receipt, path, assignment, head;
+  let receipt, path, assignment;
   try {
     receipt = readReceipt(proof.receipt);
   } catch (e) {
@@ -472,49 +576,12 @@ export async function checkProof(wallet, proof, { payee = null } = {}) {
     return unreadable("path", e);
   }
   facts.keeper = receipt.keeper;
-  const lane = wallet.lane;
+  if (!receipt.directoryHead) return notYet("pending", "NoDirectoryHead", "This receipt cites no keeper directory head, so no time or standing can be checked against the directory.", "a receipt that names the directory head its keeper held when it signed", "wait for the keeper's next receipt, or ask the keeper for a receipt that cites its directory head", facts);
 
-  // The directory: the entries that ride with the proof, then the head the receipt cites.
-  const moved = await lane.ingest(proof.entries);
-  if (moved) return { ...moved, ...facts };
-  if (proof.head) {
-    try {
-      head = readDirectoryEntry(proof.head);
-    } catch (e) {
-      return unreadable("directory head", e);
-    }
-    const cid = await sha256Hex(proof.head);
-    if (cid !== receipt.directoryHead) return refused("WrongDirectoryHead", "The directory head in this proof is not the one the receipt cites.", `the head with CID ${receipt.directoryHead}`, "ask the keeper or a node for that head");
-    const why = await lane.writerRefusal(head);
-    if (why) return { ...why, ...facts };
-    if (lane.head && head.position <= lane.head.position) {
-      const seen = lane.recent.get(head.position.toString());
-      if ((seen && seen !== cid) || (head.position === lane.head.position && lane.head.cid !== cid)) return directoryFork(head.position);
-    }
-  }
-  const cited = head ? { position: head.position, second: head.second } : lane.recent.get(receipt.directoryHead);
-  if (!cited || !lane.head || cited.position > lane.head.position) {
-    return notYet("held", "DirectoryBehind", "This wallet's keeper directory is behind the head this receipt cites.", cited ? `the directory entries up to position ${cited.position}` : `the directory head with CID ${receipt.directoryHead}`, "connect to a node so the wallet can update its keeper directory", facts);
-  }
-
-  // The keeper's standing, as the wallet's own fold says it. A conviction counts however old a head the receipt cites.
-  const convictedAt = lane.convicted.get(receipt.keeper);
-  if (convictedAt !== undefined) {
-    return { ...refused("KeeperConvicted", `This keeper was convicted at directory position ${convictedAt}.`, "a receipt from a keeper in good standing", "if you hold goods against this payment, claim through that keeper's bond with this proof"), ...facts };
-  }
-  const bond = lane.bondOf(receipt.keeper, record.chain);
-  if (!bond) {
-    const leftAt = lane.left.get(`${receipt.keeper}:${record.chain}`);
-    if (leftAt !== undefined) return { ...refused("KeeperLeft", `This keeper left the directory at position ${leftAt}.`, "a receipt from a keeper whose bond is held", "ask the payer to pay through a bonded keeper"), ...facts };
-    return notYet("pending", "KeeperNotListed", "The key that signed this receipt is not a bonded keeper on the directory.", "a receipt from a keeper on the directory", "ask the payer to file this payment with a keeper on the directory", facts);
-  }
-  if (cited.position < bond.from) {
-    return { ...refused("DirectoryOld", `This receipt cites directory position ${cited.position}, older than this keeper's bond at position ${bond.from}.`, "a receipt citing a head at or past the keeper's bond", "ask the keeper for a receipt citing a current head"), ...facts };
-  }
-  const receiptSecond = secondOf(Number(receipt.m));
-  if (receiptSecond < cited.second || receiptSecond > cited.second + SEGMENT_TIME_SKEW_SECS + DIRECTORY_HEARTBEAT_SECS) {
-    return { ...refused("ReceiptTime", `This receipt is stamped ${receiptSecond}, outside what the directory head it cites allows.`, `a stamp from ${cited.second} to ${cited.second + SEGMENT_TIME_SKEW_SECS + DIRECTORY_HEARTBEAT_SECS}`, "keep this proof: it is evidence against the keeper"), ...facts };
-  }
+  // The directory and the keeper's standing: one check for a value record and an object lane entry alike.
+  const stood = await directoryStanding(wallet, proof, receipt, facts, (lane) => ({ bond: lane.bondOf(receipt.keeper, record.chain), chain: record.chain }));
+  if (stood.verdict) return stood.verdict;
+  const bond = stood.bond;
 
   // The sender named this keeper under its own signature, so a bonded key the sender never named cannot make it final.
   if (!proof.assignment) return notYet("held", "NoAssignment", "This wallet does not hold the record that names this list's keeper.", `the KKEEP1 with CID ${record.keeperRef}`, "ask the payer for it, or a node with KEEP_GET", facts);
@@ -560,6 +627,98 @@ export async function checkProof(wallet, proof, { payee = null } = {}) {
   return { kind: "proven", final: true, ...proved };
 }
 
+/** The lane name a lane kind and object id make: `flx_cap_keeper::object_lane_name`. */
+export function objectLaneName(kind, id) {
+  const kindOk = /^[a-z]{1,64}$/.test(kind ?? "");
+  const idOk = typeof id === "string" && id.length > 0 && id.length <= 64 && /^[\x21-\x7e]+$/.test(id) && !id.includes(":");
+  return kindOk && idOk ? `obj:${kind}:${id}` : null;
+}
+
+/** The check of a receipt on an object lane (`docs/design/FXN_KEEPERS.md` K6, lane L8): the same standing, caps and signatures as
+ *  `checkProof`, on the lane's entry in place of a value record. Never throws.
+ *
+ *  `proof` is `{ record, lane, entry, path, receipt, naming, head, entries }`:
+ *    record   the signed record the sender filed, as the lane took it (for `gov`, `name`, `sale` the record itself)
+ *    lane     the lane's name, `obj:<kind>:<id>`
+ *    entry    the lane entry line the receipt's batch holds for it (`KOBJ_GET`, entry `index` of its batch)
+ *    path     the Merkle path from the entry's leaf to the receipt's root (the `KOBJ_SEND_OK` path)
+ *    receipt  the keeper's lane KKRCPT1
+ *    naming   the lane's KKEEP1: it names the keeper, the lane id and the keeper's bond
+ *  `authority`, when given, is the key (or keys) that may name this lane; without it the verdict says the naming's signer was not
+ *  checked against anyone, in `notChecked`. */
+export async function checkObjectProof(wallet, proof, { authority = null } = {}) {
+  if (!wallet?.lane) return notYet("pending", "NoRoot", "This wallet has no keeper directory root for this network.", "the root, built into the wallet at the genesis ceremony", "update the wallet once this network has held its genesis");
+  if (!proof?.record) return notYet("pending", "NoProof", "This wallet holds no proof for this record.", "the record, its entry, its path, the keeper's receipt and the lane's naming", "send the record to the lane's keeper again, or ask it with KOBJ_GET");
+  const facts = { lane: proof.lane, kindWord: "lane-entry" };
+  if (!proof.receipt || !proof.entry) return notYet("pending", "NoReceipt", NO_RECEIPT_FAILURE, "a receipt from the keeper this lane names, and the entry it covers", "wait for the keeper's receipt, or ask the lane's keeper with KOBJ_GET", facts);
+
+  let receipt, path, entry, naming;
+  try {
+    receipt = readObjectReceipt(proof.receipt);
+  } catch (e) {
+    return unreadable("receipt", e);
+  }
+  try {
+    path = readPath(proof.path);
+  } catch (e) {
+    return unreadable("path", e);
+  }
+  try {
+    entry = readLaneEntry(proof.entry);
+  } catch (e) {
+    return unreadable("lane entry", e);
+  }
+  facts.keeper = receipt.keeper;
+  facts.laneId = receipt.laneId;
+  if (!receipt.directoryHead) return notYet("pending", "NoDirectoryHead", "This receipt cites no keeper directory head, so no time or standing can be checked against the directory.", "a receipt that names the directory head its keeper held when it signed", "wait for the keeper's next receipt, or ask the keeper for a receipt that cites its directory head", facts);
+  if (!proof.naming) return notYet("held", "NoNaming", "This wallet does not hold the record that names this lane's keeper.", `the lane KKEEP1 for lane id ${receipt.laneId}`, "ask a node with KOBJ_LANES, which lists each lane's naming", facts);
+  try {
+    naming = readObjectKeep(proof.naming);
+  } catch (e) {
+    return unreadable("lane naming", e);
+  }
+  const wrongKeeper = (what) => ({ ...refused("WrongKeeper", `This receipt's keeper is not the keeper the lane names: ${what}.`, "a receipt from the keeper the lane's own KKEEP1 names", "keep the proof: it is evidence against that keeper"), ...facts });
+
+  const stood = await directoryStanding(wallet, proof, receipt, facts, (lane) => {
+    // The naming cites the keeper's bond by CID, so the bond is the one it names, on whatever chain that bond stands.
+    for (const [slot, held] of lane.bonds) {
+      const [keeper, chain] = slot.split(":");
+      if (keeper === receipt.keeper && held.bondRef === naming.bondRef && !lane.convicted.has(keeper)) return { bond: held, chain };
+    }
+    return { bond: null, chain: [...lane.left.keys()].find((k) => k.startsWith(`${receipt.keeper}:`))?.split(":")[1] };
+  });
+  if (stood.verdict) return stood.verdict;
+  const bond = stood.bond;
+
+  // The lane's naming, the receipt, the entry and the record are one lane and one act.
+  const laneId = proof.lane ? await sha256Hex(proof.lane) : null;
+  if (!laneId) return { ...refused("NoLane", "This proof names no lane.", "the lane's name, obj:<kind>:<id>", "send the lane with the proof"), ...facts };
+  if (naming.laneId !== laneId) return wrongKeeper("that KKEEP1 names another lane");
+  if (receipt.laneId !== laneId) return { ...refused("WrongLane", "This receipt is for another lane.", `a receipt for lane ${proof.lane}`, "ask the lane's keeper for the receipt of this record"), ...facts };
+  if (entry.laneId !== laneId) return { ...refused("WrongLane", "This entry is on another lane.", `an entry on lane ${proof.lane}`, "ask the lane's keeper for this record's entry"), ...facts };
+  if (naming.keeper !== receipt.keeper) return wrongKeeper("that KKEEP1 names another keeper");
+  const recordCid = await sha256Hex(proof.record);
+  if (entry.own !== recordCid && entry.act !== recordCid) return { ...refused("WrongRecord", "This entry covers another record.", `an entry whose own or act is ${recordCid}`, "ask the lane's keeper for the entry of this record"), ...facts };
+  if (authority) {
+    const allowed = Array.isArray(authority) ? authority : [authority];
+    if (!allowed.includes(naming.authority)) return wrongKeeper("the naming was signed by a key that may not name this lane");
+  }
+
+  // Hashes: the entry to its leaf, the leaf up its path, to the root the keeper signed.
+  const root = await rootFromPath(await entryLeafHash(entry), path);
+  if (root !== receipt.root) return { ...refused("BadPath", "This entry's path does not lead to the root of this receipt.", "the entry's own Merkle path to the receipt's root", "ask the keeper for this entry's path"), ...facts };
+
+  // Signatures: the naming's authority, and the keeper over its receipt on this network.
+  if (!(await verify(naming.authority, enc.encode(naming.prefix), naming.signature))) return wrongKeeper("the naming's signature does not verify");
+  if (!(await verify(receipt.keeper, networkCovered(wallet.network, enc.encode(receipt.prefix)), receipt.signature))) {
+    return { ...refused("BadReceipt", `The keeper's signature on this receipt does not verify on ${wallet.network}.`, `a receipt the keeper signed on ${wallet.network}`, "ask the keeper of this network for the receipt; a receipt from another network never verifies here"), ...facts };
+  }
+
+  const proved = { ...facts, recordCid, receiptCid: await sha256Hex(proof.receipt), batch: receipt.batch, lanePosition: entry.position, word: entry.word, amount: entry.amount, count: entry.count, bond: bond.amount, cap: bond.amount / INSTANT_DIVISOR, authority: naming.authority, notChecked: authority ? [] : ["who may name this lane"] };
+  if (entry.amount > proved.cap) return notYet("above-cap", "AboveCap", `This entry moves ${entry.amount}, above this keeper's instant cap of ${proved.cap}.`, "the pin statements for the segment that carries this receipt", "wait for its batch to be pinned", proved);
+  return { kind: "proven", final: true, ...proved };
+}
+
 /** The root this wallet ships for `network`, or "" when none is filed. */
 export function keeperRootOf(network = PAGE_NETWORK) {
   return Object.hasOwn(KEEPER_DIRECTORY_ROOTS, network) ? KEEPER_DIRECTORY_ROOTS[network] : "";
@@ -591,6 +750,12 @@ export async function openKeeperWallet({ network = PAGE_NETWORK, storage = null,
   const wallet = {
     network,
     lane,
+    /** `checkObjectProof` on this wallet (an object lane's receipt), and keep any directory entries it folded. */
+    async checkObject(proof, options) {
+      const verdict = await checkObjectProof(wallet, proof, options);
+      save();
+      return verdict;
+    },
     /** `checkProof` on this wallet, and keep any directory entries it folded. */
     async check(proof, options) {
       const verdict = await checkProof(wallet, proof, options);
