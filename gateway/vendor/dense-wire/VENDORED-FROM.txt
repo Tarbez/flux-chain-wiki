@@ -46,3 +46,8 @@ One copy was behind it: flx-dumb-parser.mjs. The parity lane moved every box rea
 
 Re-vendored 2026-11-05 (release-ready). The source is defxn-defi-rs release-ready (36d729c), read with git show.
 One copy was behind it: flx-identity-bridge.mjs. Its comment named tweetnacl as the key source; the code is unchanged.
+
+Re-vendored 2026-11-06 (keeper-swap). The source is keepers-v1 (d54e666e), read with git show. The site wallet pays and swaps through
+keepers, and the old copies held no keeper code. js/dense-wire gained flx-finality-proof.mjs, flx-pool-keeper-builders.mjs,
+flx-delegation.mjs, flx-ed25519.mjs and flx-safe-seal.mjs; every other copy in both folders was re-copied. This folder gained flx-ed25519.mjs.
+tests/lib/dense-wire-source.mjs names the commit.

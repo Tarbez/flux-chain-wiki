@@ -246,7 +246,7 @@
       var wallet = { symbol: 'FXN', logo: null, balance: null, display: '—', message: 'Sign in to check', key: '' };
       var mesh = null;
       var page = null;
-      var walletSendable = false, walletBusy = false, meshBusy = false, contactsWorking = false;
+      var swapPools = [], swapBusy = false, walletSendable = false, walletBusy = false, meshBusy = false, contactsWorking = false;
       var rail = { contacts: null, invites: null, domains: ArkUI.localDomains ? ArkUI.localDomains.list().length : 0 };
       var contactRows = { accepted: [], incoming: [], outgoing: [], found: [] };
       /* your FXN: the keys' balances, the safes, the transfers (null = not read yet. Each read's own `why` says what failed),
@@ -371,6 +371,7 @@
       function walletRowProps() {
         return { label: 'Wallet', items: [
           { label: 'Send FXN', action: 'wallet-send', tone: 'primary', disabled: !walletSendable },
+          { label: 'Swap', action: 'wallet-swap', tone: 'ghost', disabled: !walletSendable },
           { label: 'History', action: 'wallet-history', tone: 'ghost', disabled: !walletSendable },
           { label: 'Copy public key', action: 'wallet-copy-key', tone: 'ghost', disabled: !walletSendable },
           { label: 'Refresh', action: 'wallet-refresh', tone: 'ghost' }] };
@@ -383,6 +384,18 @@
           { name: 'amount', label: 'Amount (FXN)', type: 'text', inputmode: 'decimal', required: true, placeholder: '0.5', autocomplete: 'off' },
           { name: 'recipient', label: 'Recipient key', type: 'text', required: true, autocomplete: 'off', placeholder: 'Paste the recipient\u2019s public key' }],
           submit: { label: 'Review & sign', action: 'wallet-send-submit', tone: 'primary', disabled: !walletSendable || walletBusy, busy: walletBusy, busyLabel: 'Signing\u2026' },
+          actions: [{ label: '\u2190 Wallet', action: 'wallet-back', tone: 'ghost' }] };
+      }
+      /* the swap form (js/ark/keeper-swap.mjs): a pool the node keeps a lane for, the FXN to pay and the least tokens to accept. A
+         pool whose lane is not ready is listed with its reason, and picking it is refused by name in runSwap. */
+      function swapFormProps() {
+        var ready = swapPools.filter(function (p) { return !p.unready; });
+        var options = swapPools.length ? swapPools.map(function (p) { return { value: p.pool, label: p.unready ? p.pool + ' (not ready)' : p.pool }; }) : [{ value: '', label: 'No pool on this network' }];
+        return { label: 'Swap FXN for a pool\u2019s token', fields: [
+          { name: 'pool', label: 'Pool', type: 'select', options: options, value: (ready[0] || swapPools[0] || {}).pool || '' },
+          { name: 'amount', label: 'You pay (FXN)', type: 'text', inputmode: 'decimal', required: true, placeholder: '0.5', autocomplete: 'off' },
+          { name: 'least', label: 'Least tokens you accept', type: 'text', inputmode: 'numeric', required: true, placeholder: '0', autocomplete: 'off' }],
+          submit: { label: 'Review & sign', action: 'wallet-swap-submit', tone: 'primary', disabled: !walletSendable || swapBusy, busy: swapBusy, busyLabel: 'Swapping\u2026' },
           actions: [{ label: '\u2190 Wallet', action: 'wallet-back', tone: 'ghost' }] };
       }
       /* ---- your FXN: keys, safes, a spend from a safe, history (js/ark/fxn-holdings.mjs) ------------------------
@@ -685,6 +698,11 @@
         refs.sendForm = make({ block: 'form', id: 'account-send-form', props: sendFormProps(), was: WAS['account-send-form'] }); remember('sendForm', sendFormProps());
         send.appendChild(refs.sendForm);
         node.appendChild(send);
+        var swap = el('div', 'account-wallet-form'); swap.setAttribute('data-account-wallet-view', 'swap'); swap.hidden = true;
+        swap.appendChild(make({ block: 'callout', id: 'account-swap-intro', props: { tone: 'info', title: 'Swap through a pool', body: 'Your keeper holds the lock and the pool\u2019s keeper settles each batch. You sign once.' } }));
+        refs.swapForm = make({ block: 'form', id: 'account-swap-form', props: swapFormProps() }); remember('swapForm', swapFormProps());
+        swap.appendChild(refs.swapForm);
+        node.appendChild(swap);
         /* depth, not length: each part of your FXN is its own view in the card, opened from its tile or button, with
            the way back to the wallet at its foot */
         var back = { label: '\u2190 Wallet', action: 'wallet-back', tone: 'ghost' };
@@ -1051,6 +1069,8 @@
           'wallet-send': function () { showWallet('send'); },
           'wallet-back': function () { showWallet('home'); },
           'wallet-send-submit': function (detail) { runSend(detail.values); },
+          'wallet-swap': function () { showWallet('swap'); loadSwapPools(); },
+          'wallet-swap-submit': function (detail) { runSwap(detail.values); },
           'wallet-copy-key': function () { copyText(wallet.key, 'Key copied.'); },
           'wallet-refresh': function () { loadWallet(); },
           'wallet-keys': function () { showWallet('keys'); },
@@ -1167,7 +1187,7 @@
         if (first && first.focus) first.focus();
       }
       /* The glance rail's tiles are Ark's stats: each is repainted from the page's state. */
-      function paintWalletControls() { paint('walletRow', walletRowProps()); paint('sendForm', sendFormProps()); }
+      function paintWalletControls() { paint('walletRow', walletRowProps()); paint('sendForm', sendFormProps()); paint('swapForm', swapFormProps()); }
       function setSendable(enabled) { walletSendable = !!enabled; paintWalletControls(); }
       function syncRail() { paint('rail', railProps()); }
       /* a result under a form or a list, said in Ark's polite status line; `tone` is the outcome (trust = done, danger = refused) */
@@ -1289,7 +1309,7 @@
          switcher (`fields.fxnNetwork`): the old hardcoded production-only
          endpoint had no way to point this tab at a local devnet node for
          testing, found the same day this balance bug was. */
-      var WALLET_MODULE = 'js/ark/dense-wire-wallet.mjs?v=20261029-decimals1';
+      var WALLET_MODULE = 'js/ark/dense-wire-wallet.mjs?v=20261106-keeperswap1';
       var FXN_META_MODULE = 'js/ark/fxn-meta.mjs?v=20261016-fxnmeta1';
       var CREDITS_UNAVAILABLE = 'Credit balances are not available yet.';
       var walletModule = null;
@@ -1336,6 +1356,15 @@
         setWallet({ symbol: symbol ? String(symbol) : 'FXN', logo: meta && meta.image || null });
       }
 
+      var swapModule = null;
+      function loadSwapModule() {
+        if (!swapModule) {
+          swapModule = Promise.resolve().then(function () {
+            return import(new URL((location.protocol === 'file:' ? '' : '/') + 'js/ark/keeper-swap.mjs?v=20261106-keeperswap1', document.baseURI).href);
+          }).catch(function (error) { swapModule = null; throw new Error('The swap module could not load (' + text(error && error.message, 'module error') + ').'); });
+        }
+        return swapModule;
+      }
       function loadWalletModule() {
         if (!walletModule) {
           walletModule = Promise.resolve().then(function () {
@@ -1876,6 +1905,43 @@
         }
       }
 
+      /* The pools this network's node keeps a lane for. A refusal from the node is said in full, so the screen never shows an empty
+         list as if no pool existed. */
+      async function loadSwapPools() {
+        try {
+          var dw = await loadWalletModule(), ks = await loadSwapModule();
+          var listed = await ks.listPools(walletWire(dw));
+          if (listed.kind !== 'ok') { swapPools = []; say(listed.failure + ' Missing: ' + listed.missing + '. To fix: ' + listed.remedy, 'danger'); }
+          else { swapPools = listed.pools; if (!swapPools.length) say('This node keeps no pool lane yet. Missing: a pool whose keeper filed its naming. To fix: ask the pool\u2019s keeper to file it, or pick another network.', 'drift'); }
+        } catch (error) { swapPools = []; say(walletError(error, 'The pools could not be read.'), 'danger'); }
+        paint('swapForm', swapFormProps());
+      }
+      /* One swap at a time; the review modal is opened by the module. After it ends the balance is read again. */
+      async function runSwap(values) {
+        var who = ArkUI.accountSession.current();
+        if (!who || swapBusy) return;
+        swapBusy = true; paint('swapForm', swapFormProps());
+        try {
+          var dw = await loadWalletModule(), fh = await loadHoldingsModule(), ks = await loadSwapModule();
+          await fh.readDecimals(walletWire(dw));
+          var pool = swapPools.filter(function (p) { return p.pool === String(values && values.pool || ''); })[0];
+          var least = String(values && values.least != null ? values.least : '').trim();
+          if (!/^[0-9]+$/.test(least)) { say('The least tokens you accept is not a whole number. Missing: a whole number of the pool\u2019s token, 0 or more. To fix: type it again.', 'danger'); return; }
+          var done = await ks.runKeeperSwap(dw, {
+            who: who, wire: walletWire(dw), signer: dw.signerFor(who), pool: pool,
+            amountIn: fh.parseFxn(String(values && values.amount || '').trim()), minOut: BigInt(least),
+            deposit: fh.parseFxn(ks.POOL_CLOCK_DEFAULTS.depositFxn), show: fh.fxnText,
+            onStep: function (step, detail) { say(ks.describeSwapStep(step, detail), 'drift'); }
+          });
+          if (done.kind === 'ok') say(ks.describeSwapStep(done.status.stage, { batch: done.batch }) + ' Missing: ' + done.status.missing + '.', 'drift');
+          else say(done.failure ? done.failure + ' Missing: ' + done.missing + '. To fix: ' + done.remedy : 'Unexpected reply from the pool keeper: ' + done.raw, 'danger');
+        } catch (error) {
+          say(walletError(error, 'That swap could not be completed.'), 'danger');
+        } finally {
+          swapBusy = false; paint('swapForm', swapFormProps());
+          loadWallet();
+        }
+      }
       function copyText(value, done) {
         if (!value) return;
         var clip = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(value) : Promise.reject(new Error('no clipboard'));

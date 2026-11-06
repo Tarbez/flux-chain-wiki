@@ -47,7 +47,7 @@ import { chainPosition, submitAtPosition, nodeNetwork, withKeyLock } from "../de
 import * as paymentStatus from "../dense-wire/flx-payment-status.mjs";
 import { acceptedStatus, describePaymentStatus, paymentTone, watchPayment } from "../dense-wire/flx-payment-status.mjs";
 
-export { acceptedStatus, describePaymentStatus, paymentTone };
+export { acceptedStatus, describePaymentStatus, paymentTone, BASE_CHAIN_ID };
 
 const WIRE_TIMEOUT_MS = 15000;
 
@@ -217,6 +217,13 @@ export class WalletWire {
    *  can take a `WalletWire` directly, the same connection-management
    *  every other balance/send call here already gets. */
   blobGet(cid) { return this._call((c) => c.blobGet(cid)); }
+  /** The keeper calls (K17, K26), passed to WireClient with the same drop-on-failure rule as every call here. Before
+   *  2026-11-06 this class had none of them, so `payThroughKeeper` (which asks its `wire` for `keeperHead` and `keeperSend`)
+   *  threw "not a function" on the first real send and `keeperWallet().refresh([wire])` could never fold a directory entry. */
+  keeperHead(key) { return this._call((c) => c.keeperHead(key)); }
+  keeperSend(record, options) { return this._call((c) => c.keeperSend(record, options)); }
+  keeperFetch(key, position) { return this._call((c) => c.keeperFetch(key, position)); }
+  directorySince(position) { return this._call((c) => c.directorySince(position)); }
   close() { if (this.client) this.client.close(); this.client = null; }
 }
 
@@ -431,7 +438,7 @@ export async function buildSwapThroughKeeper({ wire, signer, ...swap }) {
 }
 
 const assignmentKey = (network, pubHex) => `fxn-keeper-assignment-${network}-${pubHex}`;
-const heldAssignment = (network, pubHex) => { try { return localStorage.getItem(assignmentKey(network, pubHex)); } catch { return null; } };
+export const heldAssignment = (network, pubHex) => { try { return localStorage.getItem(assignmentKey(network, pubHex)); } catch { return null; } };
 const keepAssignment = (network, pubHex, text) => { try { localStorage.setItem(assignmentKey(network, pubHex), text); } catch { /* the wallet fetches it again */ } };
 
 /** A keeper payment. The review callback shows the exact signed text (`text`), the same bytes `payThroughKeeper` signs. */
