@@ -152,17 +152,17 @@ for (const file of fs.readdirSync('api', { recursive: true }).filter((f) => /\.m
     let run = build('--check');
     assert.equal(run.status, 0, 'a clean copy checks clean:\n' + run.stdout + run.stderr);
 
-    edit('js/min/pages/about.js', (text) => text.replace('function', 'function /* hand edit */'));
+    edit('js/min/pages/intro.js', (text) => text.replace('function', 'function /* hand edit */'));
     run = build('--check');
     assert.equal(run.status, 1, 'a hand-edited output fails the check');
-    assert(drift(run).some((line) => line.includes('js/min/pages/about.js')), 'and the output is named: ' + drift(run).join(' | '));
-    fs.copyFileSync(path.join(ROOT, 'js/min/pages/about.js'), path.join(copy, 'js/min/pages/about.js'));
+    assert(drift(run).some((line) => line.includes('js/min/pages/intro.js')), 'and the output is named: ' + drift(run).join(' | '));
+    fs.copyFileSync(path.join(ROOT, 'js/min/pages/intro.js'), path.join(copy, 'js/min/pages/intro.js'));
 
-    edit('js/pages/about.js', (text) => text + '\nArkUI.handEditedSource = 1;\n');
+    edit('js/pages/intro.js', (text) => text + '\nArkUI.handEditedSource = 1;\n');
     run = build('--check');
     assert.equal(run.status, 1, 'a source edited without rebuilding fails the check');
-    assert(drift(run).some((line) => line.includes('js/min/pages/about.js')), 'the stale copy is named');
-    fs.copyFileSync(path.join(ROOT, 'js/pages/about.js'), path.join(copy, 'js/pages/about.js'));
+    assert(drift(run).some((line) => line.includes('js/min/pages/intro.js')), 'the stale copy is named');
+    fs.copyFileSync(path.join(ROOT, 'js/pages/intro.js'), path.join(copy, 'js/pages/intro.js'));
 
     edit('index.html', (text) => text.replace(pages.MANIFEST_TAG, '$1ffffffff$3'));
     run = build('--check');
