@@ -39,6 +39,13 @@
 //                    and every later record of the key was refused HELD_OTHER_RECORD. No answer, a reply that is not a
 //                    named refusal, and a refusal whose bytes may still land (held here to wait, a replication or store
 //                    failure whose remedy is the same bytes again) keep the hold: the safe side.
+//   releaseRefused   Keepers K22 (2026-11-05): a lying node could keep the bytes it refused, wait for the user to sign
+//                    another record at that position, then publish the first and freeze the key. So a refusal releases a
+//                    hold only when it carries the node's signed statement: signature good, this network, this list, this
+//                    position, this record's CID, and the key on the keeper list at the statement's M, by the node and every
+//                    witness. The statement is kept where the hold was (keptRefusal): it is what a REFUSEDPUBLISHED filing
+//                    cites. A refusal from any other node releases nothing: the hold stays until a second node shows the
+//                    position filled (releaseHeld).
 // Callers that chain on a reply (round 12 list): submitAtPosition here (every door that uses it: genesis
 // genesis-distribute.js, genesis-dao.js, genesis-release.js, genesis-network.js, genesis-dao-records.js, genesis-app.js
 // mint; defxn-dao fxn-dao-app.mjs; deploy post-launch-flow.mjs; defxn fxn-holdings.mjs), genesis-authorization.js's
@@ -49,7 +56,7 @@
 // `agreedRead` is the read side: a value a page shows or acts on comes from the node and every witness, or not at all.
 // Pure and browser-first (Node-compatible): no node: imports.
 import { GENESIS_PREV, NOT_NETWORK_BOUND, networkRoot, signingNetworkRefusal } from "./flx-builders.mjs";
-import { sha256Hex } from "./flx-crypto.mjs";
+import { sha256Hex, verifyHex } from "./flx-crypto.mjs";
 import { WITNESS_NODES } from "./flx-network-witnesses.mjs";
 export { NOT_NETWORK_BOUND, WITNESS_NODES };
 
@@ -314,8 +321,9 @@ export async function submitAtPosition(wire, { pubHex, at, kind, text, chain, ne
   }
   if (reply?.kind === "ok") return { ...reply, cid: await admittedCid(reply, text) };
   if (refusedByName(reply)) {
-    const released = await releaseRefused(wire, { network, pubHex, chain, at, text });
-    return { ...reply, released };
+    const { reason, statement } = withoutStatement(reply);
+    const released = await releaseRefused(wire, { network, pubHex, chain, at, text, statement });
+    return { ...reply, reason, statement, released };
   }
   return reply;
 }
@@ -336,12 +344,78 @@ export function refusedByName(reply) {
   return /Missing:/.test(reply.reason) && /To fix:/.test(reply.reason);
 }
 
-/** 2026-11-05: drops the hold of `text` at `at.pos` after the node refused it by name, when the node and every witness
- *  still show that position empty at the same previous record (chainPosition). Returns true when dropped. A hold of
- *  other bytes, a moved head, or a head that cannot be read keeps the hold, and false is returned. */
-export async function releaseRefused(wire, { network, pubHex, chain, at, text }) {
+/** K22: the word before a refusal statement on an `ERR` line, then the statement as hex of its UTF-8. */
+const REFUSED_FIELD = "REFUSED";
+
+/** K22: a refusal's reason and its statement apart. A wire that parsed `ERR` keeps both in `reason`. */
+function withoutStatement(reply) {
+  const parts = String(reply.reason ?? "").split("\t");
+  const at = parts.lastIndexOf(REFUSED_FIELD);
+  if (at < 0 || at !== parts.length - 2) return { reason: reply.reason, statement: reply.statement ?? null };
+  const hex = parts[at + 1];
+  if (!/^([0-9a-f]{2})+$/.test(hex)) return { reason: reply.reason, statement: null };
+  const text = new TextDecoder().decode(Uint8Array.from(hex.match(/../g), (h) => parseInt(h, 16)));
+  return { reason: parts.slice(0, at).join("\t"), statement: text };
+}
+
+/** K22: the statement's seven signed fields and its signature, or null when it does not read as one. */
+export function readRefusalStatement(text) {
+  const parts = String(text ?? "").split("\t");
+  if (parts.length !== 8 || parts[0] !== "FXN-REFUSED-V1") return null;
+  const [, network, keeper, list, pos, record, m, sig] = parts;
+  if (!/^[0-9a-f]{64}$/.test(keeper) || !/^[0-9a-f]{64}$/.test(record) || !/^[0-9a-f]{128}$/.test(sig) || !/^(0|[1-9][0-9]*)$/.test(pos) || !/^(0|[1-9][0-9]*)$/.test(m)) return null;
+  return { network, keeper, list, pos: Number(pos), record, m: Number(m), signature: sig, signed: parts.slice(0, 7).join("\t") };
+}
+
+/** K22: the keepers the network lists at second `at`: its `keepernodes` as a node states it. */
+async function keepersAt(node, at) {
+  const ask = node.sendLine ?? node.send;
+  const reply = await ask.call(node, `NETPARAMS\t${at}`);
+  const line = String(reply).split("\n").find((l) => l.startsWith("NETPARAM\tkeepernodes\t"));
+  const value = line?.split("\t")[2];
+  return !value || value === "-" ? [] : value.split(",");
+}
+
+/** K22: true when `statement` is one this guard may release a hold on: the signature verifies, it names this network,
+ *  this list, this position and this record's CID, and its key is on the keeper list at its M by the node and every
+ *  witness. A node's own word about its own listing counts for nothing, so a disagreement or a read that fails is false. */
+export async function refusalStatementHolds(wire, { network, pubHex, chain, at, text, statement }) {
+  const s = readRefusalStatement(statement);
+  if (!s || s.network !== network || s.list !== (chain ? `${pubHex}:${chain}` : pubHex) || s.pos !== at.pos || s.record !== (await sha256Hex(text))) return false;
+  try {
+    if (!(await verifyHex(s.keeper, s.signed, s.signature))) return false;
+  } catch {
+    return false;
+  }
+  const second = s.m > 100000000000 ? Math.floor(s.m / 1000) : s.m;
+  try {
+    const listed = await agreedRead(wire, (node) => keepersAt(node, second), { what: "the keeper list" });
+    return listed.includes(s.keeper);
+  } catch {
+    return false;
+  }
+}
+
+function refusalKey({ network, pubHex, chain, pos }) {
+  const net = typeof network === "string" ? network : "unbound";
+  return `flx-refused:${net}:${pubHex}:${chain || "base"}:${pos}`;
+}
+
+/** K22: the refusal statement kept for this position, or null: what a REFUSEDPUBLISHED filing cites. */
+export function keptRefusal({ network, pubHex, chain, pos }) {
+  const raw = holds().get(refusalKey({ network, pubHex, chain, pos }));
+  return typeof raw === "string" ? raw : null;
+}
+
+/** K22: drops the hold of `text` at `at.pos` after the node refused it by name, when its signed statement holds
+ *  (refusalStatementHolds) and the node and every witness still show that position empty at the same previous record
+ *  (chainPosition). The statement stays where the hold was. Returns true when dropped. No statement, a statement that
+ *  does not hold, a hold of other bytes, a moved head, or a head that cannot be read keeps the hold, and false is
+ *  returned: the hold stays until a second node shows the position filled (releaseHeld). */
+export async function releaseRefused(wire, { network, pubHex, chain, at, text, statement }) {
   const held = heldAt({ network, pubHex, chain });
   if (!held || held.pos !== at.pos || held.text !== text) return false;
+  if (!statement || !(await refusalStatementHolds(wire, { network, pubHex, chain, at, text, statement }))) return false;
   let now;
   try {
     now = await chainPosition(wire, pubHex, chain);
@@ -350,6 +424,7 @@ export async function releaseRefused(wire, { network, pubHex, chain, at, text })
   }
   if (now.pos !== at.pos || now.prevCid !== at.prevCid) return false;
   holds().delete(holdKey({ network, pubHex, chain }));
+  holds().set(refusalKey({ network, pubHex, chain, pos: at.pos }), statement);
   return true;
 }
 

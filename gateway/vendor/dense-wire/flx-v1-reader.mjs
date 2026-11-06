@@ -7,9 +7,9 @@
 // dense-wire src/v1_reader_parity_tests.rs and web/test/v1-reader-parity.test.mjs hold it to the door on every
 // parity vector and on every record they derive from them.
 //
-// Definition: 94288745c2a9e00bb6624d164c738495400fa63c6edb0ef691fbfbe666110f45 ("ledger entry, as the V1 door reads it", version 1).
+// Definition: 97c287cb264a1aebea0474907823f0385e0a860dbb1d1981df576bc5527780f1 ("ledger entry, as the V1 door reads it", version 1).
 
-export const DEFINITION = "94288745c2a9e00bb6624d164c738495400fa63c6edb0ef691fbfbe666110f45";
+export const DEFINITION = "97c287cb264a1aebea0474907823f0385e0a860dbb1d1981df576bc5527780f1";
 const I64_MAX = 9223372036854775807n;
 const U64_MAX = 18446744073709551615n;
 export const LIMIT = 65536;
@@ -17,7 +17,7 @@ export const REFUSE_BOX = 1;
 export const REFUSE_KIND = 2;
 export const ADMITS = Object.freeze(["LEDGERENTRY","1A"]);
 /** The V1 labels, in the definition's order. */
-export const LABELS = Object.freeze(["I","B","A","T","R","G","Y","S","C","M","V","H","P","D","Q","O","L","W","U","E","KK","KIND","CHAIN","J","N"]);
+export const LABELS = Object.freeze(["I","B","A","T","R","G","Y","S","C","M","V","H","P","D","Q","O","L","W","U","E","KK","KIND","CHAIN","J","N","F"]);
 const REPEAT = new Set(["S","C"]);
 const REQUIRED = ["G","Y","S","C","M","V","H","J"];
 const GROUP = Object.freeze({"KK":1,"KIND":1,"CHAIN":2,"N":2});
@@ -31,6 +31,7 @@ export function labelOf(block) {
     case "C": if (block.startsWith("CHAIN")) return "CHAIN"; return "C";
     case "D": return "D";
     case "E": return "E";
+    case "F": return "F";
     case "G": return "G";
     case "H": return "H";
     case "I": return "I";
@@ -80,6 +81,7 @@ function valueOk(label, p) {
     case "CHAIN": return lowercaseAlphanumeric(p, 3, 32);
     case "J": return digits(p, 1, Infinity, false);
     case "N": return lowercaseAlphanumeric(p, 3, 32);
+    case "F": return numericUnitOrOpaque(p);
     default: return false;
   }
 }

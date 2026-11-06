@@ -26,11 +26,13 @@
 // Exports only; no top-level work. Native Web Crypto only.
 
 import { MAX_AMOUNT } from "./flx-amount.mjs";
-import { resolverRecordBody, isChainIdShape } from "./flx-builders.mjs";
+import { networkCovered, resolverRecordBody, isChainIdShape } from "./flx-builders.mjs";
 import { sha256Hex } from "./flx-crypto.mjs";
+import { verifyEd25519 } from "./flx-ed25519.mjs";
 import { utf8OfHex } from "./flx-dumb-parser.mjs";
 import { readLaunchPrice } from "./flx-launch-blobs.mjs";
 import * as shadow from "./flx-v1-shadow.mjs";
+import { objSendLine } from "./flx-obj-send.mjs";
 // Migration step 3: this file's box readers, in shadow beside the generated V1 reader.
 const SHADOW_DOOR_0 = new shadow.Door("flx-native-locks readNativeLock");
 
@@ -42,6 +44,8 @@ export const KIND_LOCK = "KNLOCK1";
 export const KIND_RELEASE = "KNRELEASE1";
 export const KIND_REFUND = "KNREFUND1";
 export const KIND_PAYOUT = "KNPAYOUT1";
+/** `voucher_lock::KIND_VOUCHER_CLOSE`: the receiver files its newest voucher on the lane `obj:vouch:<lock CID>`. */
+export const KIND_VOUCHER_CLOSE = "KNVCLOSE1";
 /** `native_locks::PURPOSE_MAX`. */
 export const PURPOSE_MAX = 32;
 /** The purposes `native_locks.rs` and `native_swap.rs` name. */
@@ -60,6 +64,8 @@ export const PURPOSE = Object.freeze({
   REGISTRY_BOND: "registry-bond",
   /** `native_locks::PURPOSE_LAUNCH_FEE` (round 14): a chain launch's fee, paid to the network fund by the launch. */
   LAUNCH_FEE: "launch-fee",
+  /** `native_locks::PURPOSE_VOUCHER` (K27.3): one receiver, paid by vouchers a named device signs. */
+  VOUCHER: "voucher",
 });
 /** How long a registry bond's lock runs before its locker may refund it: past the launch that cites it. While the id
  *  lives its launch holds the lock, so no refund comes before the id expires, whatever the deadline. */
@@ -99,7 +105,7 @@ export function lockHolder(lockCid) {
 }
 
 /** The payload of a `KNLOCK1`, checked as `native_locks::read` checks it. `nowSec` is the record's `M`. */
-export function lockPayload({ chain = BASE_CHAIN_ID, amount, beneficiary, deadline, purpose, nowSec }) {
+export function lockPayload({ chain = BASE_CHAIN_ID, amount, beneficiary, deadline, purpose, device, nowSec }) {
   const units = wholeAmount(amount, "the amount");
   if (!isChainIdShape(chain)) throw refuse(`the chain ${JSON.stringify(chain)} is not a chain id`, "3-32 lowercase letters or digits", `lock on ${BASE_CHAIN_ID}, the base chain`);
   if (!KEY64.test(String(beneficiary))) throw refuse("the beneficiary is not a key", "a 64-hex beneficiary key", "pass the pool escrow (poolEscrowHolder) or the seller's key");
@@ -109,7 +115,12 @@ export function lockPayload({ chain = BASE_CHAIN_ID, amount, beneficiary, deadli
   if (typeof purpose !== "string" || purpose.length === 0 || purpose.length > PURPOSE_MAX || !/^[a-z0-9-]+$/.test(purpose)) {
     throw refuse(`the purpose ${JSON.stringify(purpose)} does not read`, `1 to ${PURPOSE_MAX} lowercase letters, digits or -`, "pass one of PURPOSE");
   }
-  return `${chain}\t${units}\t${beneficiary}\t${deadline}\t${purpose}`;
+  if (purpose !== PURPOSE.VOUCHER) {
+    if (device !== undefined) throw refuse(`a ${purpose} lock names no device`, "the purpose voucher, the only lock with a device", "leave the device out");
+    return `${chain}\t${units}\t${beneficiary}\t${deadline}\t${purpose}`;
+  }
+  if (!KEY64.test(String(device))) throw refuse("the device is not a key", "the 64-hex key of the device that signs this lock's vouchers", "pass the device key the person approved");
+  return `${chain}\t${units}\t${beneficiary}\t${deadline}\t${purpose}\t${device}`;
 }
 
 async function signed(signer, { pos, prev, kind, payload, nowSec }) {
@@ -123,8 +134,8 @@ async function signed(signer, { pos, prev, kind, payload, nowSec }) {
 
 /** `native_locks::build_lock`: the signer locks `amount` of `chain` for `beneficiary` until `deadline`.
  *  -> `{ text, cid, line }`; `cid` is the lock's id everywhere (a buy's fund_credit, a purchase's C[6]). */
-export async function buildNativeLock(signer, { pos, prev, chain = BASE_CHAIN_ID, amount, beneficiary, deadline, purpose, nowSec }) {
-  const payload = lockPayload({ chain, amount, beneficiary, deadline, purpose, nowSec });
+export async function buildNativeLock(signer, { pos, prev, chain = BASE_CHAIN_ID, amount, beneficiary, deadline, purpose, device, nowSec }) {
+  const payload = lockPayload({ chain, amount, beneficiary, deadline, purpose, device, nowSec });
   return signed(signer, { pos, prev, kind: KIND_LOCK, payload, nowSec });
 }
 
@@ -188,6 +199,59 @@ export async function buildRegistryBondLock(signer, wire, { pos, prev, nowSec, d
   return { ...(await buildNativeLock(signer, { pos, prev, ...terms, nowSec })), amount: bond };
 }
 
+/** A voucher lock's terms (K27.3): the payer locks `amount` for one receiver and names the device that signs. Feed the
+ *  result to `buildNativeLock`, once. The person approves this one lock, and the device signs each voucher after it. */
+export function voucherLockTerms({ receiver, device, amount, deadline }) {
+  if (!KEY64.test(String(receiver))) throw refuse("the receiver is not a key", "the receiver's 64-hex key", "ask the receiver for its key");
+  return { chain: BASE_CHAIN_ID, amount: wholeAmount(amount, "the amount"), beneficiary: receiver, deadline, purpose: PURPOSE.VOUCHER, device };
+}
+
+/** `flx_cap_keeper::voucher::voucher_body`: the text a device signs. */
+function voucherBody(device, lock, total, count) {
+  return `G${device}-YVOUCH-V1-C${lock}-T${total}-J${count}`;
+}
+
+/** Sign one voucher: `total` is everything paid on this lock so far. `device` is `{ pubHex, signBytes(bytes) -> hex }`.
+ *  No keeper sees this line. It goes to the receiver's browser. -> the line. */
+export async function buildVoucher(device, { network, lock, total, count }) {
+  if (!KEY64.test(String(lock))) throw refuse("the lock is not a CID", "the lock record's 64-hex CID", "pass the cid buildNativeLock returned");
+  const units = wholeAmount(total, "the total");
+  if (!Number.isSafeInteger(count) || count < 1) throw refuse(`the count ${count} is not a voucher count`, "a whole number from 1", "count this lock's vouchers from 1");
+  const body = voucherBody(device.pubHex, lock, units, count);
+  return `${body}-S${await device.signBytes(networkCovered(network, new TextEncoder().encode(body)))}`;
+}
+
+/** The receiver's check before it gives anything: the lock's device signed this on `network`, the total is above the
+ *  last one it holds and at or under the lock. -> `{ total, count }`. `lock` is `readNativeLock`'s row plus its `cid`.
+ *  The lock's own proof is checked once, by the caller, before the first voucher. */
+export async function checkVoucher(line, { network, lock, lastTotal = 0n }) {
+  const m = /^G([0-9a-f]{64})-YVOUCH-V1-C([0-9a-f]{64})-T([1-9][0-9]*)-J([1-9][0-9]*)-S([0-9a-f]{128})$/.exec(String(line ?? ""));
+  if (!m) throw refuse("the voucher does not read", "G the device, C the lock, T the total, J the count, then the signature", "ask the payer's device for a new voucher");
+  const [, device, lockCid, total, count, signature] = m;
+  const units = BigInt(total);
+  if (lockCid !== lock.cid || device !== lock.device) throw refuse("the voucher is for another lock or from another device", "a voucher on this lock, signed by the device it names", "accept vouchers only on this lock");
+  if (units > lock.amount) throw refuse(`the total ${units} is more than the lock's ${lock.amount}`, "a total at or under the lock", "give nothing for this voucher");
+  if (units <= BigInt(lastTotal)) throw refuse(`the total ${units} is not above the last one, ${lastTotal}`, "a total above the newest voucher held", "keep the newest voucher");
+  const covered = networkCovered(network, new TextEncoder().encode(voucherBody(device, lockCid, units, count)));
+  if (!(await verifyEd25519(device, covered, signature))) throw refuse(`the voucher's signature does not verify on ${network}`, "a voucher its device signed on this network", "give nothing for this voucher");
+  return { total: units, count: Number(count) };
+}
+
+/** `voucher_lock::build_voucher_close`: the receiver files its newest voucher before the deadline. -> `{ text, cid, line }`,
+ *  `line` for the keeper of the lane `obj:vouch:<lock>`. It pays the total to the receiver and the rest to the payer. */
+export async function buildVoucherClose(signer, { pos, prev, lock, voucher, nowSec }) {
+  if (!KEY64.test(String(lock))) throw refuse("the lock is not a CID", "the lock record's 64-hex CID", "pass the voucher lock's cid");
+  const built = await signed(signer, { pos, prev, kind: KIND_VOUCHER_CLOSE, payload: `${lock}\t${voucher}`, nowSec });
+  return { ...built, line: objSendLine("vouch", built.text) };
+}
+
+/** The locker's refund of a voucher lock, from its deadline on, for the whole amount. Same record as `buildNativeRefund`,
+ *  sent to the lane's keeper, because the ordinary door refuses it there. -> `{ text, cid, line }`. */
+export async function buildVoucherRefund(signer, { pos, prev, lock, amount, nowSec }) {
+  const built = await buildNativeRefund(signer, { pos, prev, lock, amount, nowSec });
+  return { ...built, line: objSendLine("vouch", built.text) };
+}
+
 /** `native_locks::read` for a lock or a refund: what the signed text says, or null when it is not one. Checks no
  *  signature. `at` is the record's own M. */
 export function readNativeLock(text) {
@@ -207,10 +271,11 @@ export function readNativeLock(text) {
   }
   const f = payload.split("\t");
   const whole = (s) => (/^\d+$/.test(s ?? "") ? BigInt(s) : null);
-  if (one("K") === KIND_LOCK && f.length === 5) {
-    const [chain, amount, beneficiary, deadline, purpose] = f;
+  if (one("K") === KIND_LOCK && (f.length === 5 || (f.length === 6 && f[4] === PURPOSE.VOUCHER && KEY64.test(f[5])))) {
+    const [chain, amount, beneficiary, deadline, purpose, device] = f;
     if (!isChainIdShape(chain) || whole(amount) === null || !KEY64.test(beneficiary) || !/^\d+$/.test(deadline)) return null;
-    return { kind: "lock", locker: signer, chain, amount: whole(amount), beneficiary, deadline: Number(deadline), purpose, at };
+    if (purpose === PURPOSE.VOUCHER && device === undefined) return null;
+    return { kind: "lock", locker: signer, chain, amount: whole(amount), beneficiary, deadline: Number(deadline), purpose, at, ...(device === undefined ? {} : { device }) };
   }
   if (one("K") === KIND_REFUND && f.length === 2 && KEY64.test(f[0]) && whole(f[1]) !== null) {
     return { kind: "refund", locker: signer, lock: f[0], amount: whole(f[1]), at };

@@ -1503,8 +1503,8 @@ export function isNetworkId(value) {
  *  A key has one record chain, and every later record links back to its first one, so the first record's root binds
  *  the whole chain to one network: a record signed on one network is never admitted on another. A local test node
  *  keeps the 64-zero sentinel (round 14; the devnet kept it until then, and its stores are empty, so nothing replays).
- *  Every other network's root, the devnet's included, is the SHA-256 of `fxn-network-root-` and its id. A node names
- *  its root in `HEAD_NONE`; prefer that answer to computing it. */
+ *  Every other network's root, the devnet's included, is the SHA-256 of `fxn-network-root-` and its id, until
+ *  `setNetworkFounding` names its founding: then the root is the founding CID (K7.5). */
 export async function networkRoot(network) {
   if (!isNetworkId(network)) {
     throw new Error(
@@ -1513,8 +1513,31 @@ export async function networkRoot(network) {
         `To fix: pass the network the page is connected to (BUILD_INFO's fifth field), or the root HEAD_NONE names.`,
     );
   }
+  const founding = NETWORK_FOUNDINGS.get(network);
+  if (founding) return founding;
   return network === NETWORK_LOCAL ? GENESIS_PREV : sha256Hex(`fxn-network-root-${network}`);
 }
+
+/** A network's founding CID as this page holds it (`flx_release::founding_of`). The seam: the wallet fills this at load
+ *  from its shipped table, the one that holds KEEPER_DIRECTORY_ROOTS, and never from a node's answer. */
+const NETWORK_FOUNDINGS = new Map();
+
+/** Name `network`'s founding CID. The root and the signature tag use it from now on, so a record or vote from an earlier
+ *  genesis under the same id never counts here. */
+export function setNetworkFounding(network, foundingCid) {
+  if (!isNetworkId(network) || network === NETWORK_LOCAL || !/^[0-9a-f]{64}$/.test(String(foundingCid))) {
+    throw new Error(
+      `The founding ${JSON.stringify(foundingCid)} of ${JSON.stringify(network)} does not read. ` +
+        "Missing: a network id other than fxn-local and a founding CID of 64 lowercase hex. " +
+        "To fix: use the CID netparam-file network-founding states; nothing was changed.",
+    );
+  }
+  NETWORK_FOUNDINGS.set(network, foundingCid);
+}
+
+/** The tag `networkCovered` puts first on a founded network, then 13 bytes of its founding CID, the same bytes as
+ *  `flx_release::network_covered`. */
+export const NETWORK_FOUNDED_TAG = "FXNNET2";
 
 /** The tag `networkCovered` puts first on every network but a local test node, the same bytes as `chain::NETWORK_COVERED_TAG`. */
 export const NETWORK_COVERED_TAG = "FXNNET1";
@@ -1543,7 +1566,10 @@ export function networkCovered(network, bytes) {
         `To fix: pass the network the page is connected to (BUILD_INFO's fifth field).`,
     );
   }
-  const head = new TextEncoder().encode(`${NETWORK_COVERED_TAG}\0${network}\0`);
+  const founding = NETWORK_FOUNDINGS.get(network);
+  const head = founding
+    ? Uint8Array.from([...new TextEncoder().encode(NETWORK_FOUNDED_TAG), ...founding.slice(0, 26).match(/../g).map((b) => parseInt(b, 16))])
+    : new TextEncoder().encode(`${NETWORK_COVERED_TAG}\0${network}\0`);
   const out = new Uint8Array(head.length + bytes.length);
   out.set(head, 0);
   out.set(bytes, head.length);

@@ -1,4 +1,4 @@
-// Web Crypto: Ed25519 keygen + sign + SHA-256 CID.
+// Web Crypto: Ed25519 keygen + sign + SHA-256 CID. Verifying goes through the one verifier, `flx-ed25519.mjs`.
 //
 // LAW: no WASM. Native Web Crypto SubtleCrypto only.
 //
@@ -9,6 +9,7 @@
 // If a device lacks native Ed25519, `supportsEd25519()` returns false and
 // the page tells the user which browser version is required.
 
+import { verifyEd25519 } from "./flx-ed25519.mjs";
 const KEYGEN_ALG = { name: "Ed25519" };
 
 /** True if this browser can generate/sign with Ed25519 natively. */
@@ -64,9 +65,7 @@ export async function signHex(privateKey, messageAscii) {
  *  malformed key or signature, never a throw: a signature that cannot be read does not verify. */
 export async function verifyHex(pubHex, messageAscii, sigHex) {
   try {
-    if (!/^[0-9a-f]{64}$/.test(pubHex) || !/^[0-9a-f]{128}$/.test(sigHex)) return false;
-    const key = await crypto.subtle.importKey("raw", hexToBytes(pubHex), KEYGEN_ALG, false, ["verify"]);
-    return await crypto.subtle.verify("Ed25519", key, hexToBytes(sigHex), new TextEncoder().encode(messageAscii));
+    return await verifyEd25519(pubHex, new TextEncoder().encode(messageAscii), sigHex);
   } catch {
     return false;
   }
@@ -75,9 +74,7 @@ export async function verifyHex(pubHex, messageAscii, sigHex) {
 /** [`verifyHex`] over bytes: a signature over a message bound to a network (`networkCovered`). False, never a throw. */
 export async function verifyBytesHex(pubHex, bytes, sigHex) {
   try {
-    if (!/^[0-9a-f]{64}$/.test(pubHex) || !/^[0-9a-f]{128}$/.test(sigHex)) return false;
-    const key = await crypto.subtle.importKey("raw", hexToBytes(pubHex), KEYGEN_ALG, false, ["verify"]);
-    return await crypto.subtle.verify("Ed25519", key, hexToBytes(sigHex), bytes);
+    return await verifyEd25519(pubHex, bytes, sigHex);
   } catch {
     return false;
   }
