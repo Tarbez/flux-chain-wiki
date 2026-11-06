@@ -27,37 +27,43 @@ function node(url, head, reply, sent = []) {
   return { url, sent, chainHead: async () => head, sendLine: async (l) => { if (l.startsWith('BUILD_INFO')) return BUILD; sent.push(l); return reply(l); } };
 }
 
-test('round 13: sendFxn on HEAD_ERR signs nothing (was: a transfer at -J0)', async () => {
+/* 2026-11-06 (keeper-swap): seats are gone from the site wallet (owner, 2026-11-05), so `sendFxn` asks the keeper gate first and
+   never reaches the seat path these three tests used to walk (HEAD_ERR, a held position, a witness that disagrees). The gate
+   answers before any head is read. What they guarded is kept where the send now happens: `payThroughKeeper` holds the signed
+   bytes per position (`holdSigned`) and refuses a second record at one place, tested in dense-wire (keeper payment tests). Here
+   each of the old inputs must end the same way: a named refusal, no record signed, nothing sent. */
+const refusalOf = async (wire) => {
+  const reply = await sendFxn({ who: {}, wire, amount: 5n, recipient: TO, signer });
+  assert.equal(reply.kind, 'refused');
+  assert.equal(reply.keeper, true);
+  assert.ok(reply.failure && reply.missing && reply.remedy, 'a refusal names the failure, what is missing and the remedy');
+  assert.match(reply.remedy, /Nothing was signed/);
+  assert.deepEqual(wire.sent, [], 'nothing left the page');
+  return reply;
+};
+
+test('round 13: sendFxn on HEAD_ERR is refused by the keeper gate and signs nothing (was: a transfer at -J0)', async () => {
   const wire = node('wss://a/ws', { kind: 'error', raw: 'HEAD_ERR\tBusy\tx' }, () => 'NATIVE_SEND_OK\t' + 'd'.repeat(64) + '\t0');
   wire.witnesses = [node('wss://b/ws', { kind: 'error', raw: 'HEAD_ERR\tBusy\tx' }, () => '')];
-  await assert.rejects(sendFxn({ who: {}, wire, amount: 5n, recipient: TO, signer }), (e) => e.code === 'POSITION_UNREADABLE');
-  assert.deepEqual(wire.sent, []);
+  await refusalOf(wire);
 });
 
-test('round 13: after a refused send, a retry never signs a second record at the same position', async () => {
+test('round 13: a retry after a refused send is refused the same way and never signs a second record', async () => {
   const head = { kind: 'head', length: 5, headCid: 'e'.repeat(64) };
   const wire = node('wss://a/ws', head, () => 'NATIVE_SEND_ERR\tInsufficientBalance\tFXN\tadd FXN');
   wire.witnesses = [node('wss://b/ws', head, () => '')];
-  const first = await sendFxn({ who: {}, wire, amount: 5n, recipient: TO, signer });
-  assert.equal(first.kind, 'refused');
-  await new Promise((r) => setTimeout(r, 1100)); // a new M, as the probe's retry had
-  await assert.rejects(sendFxn({ who: {}, wire, amount: 5n, recipient: TO, signer }), (e) => e.code === 'HELD_OTHER_RECORD');
-  assert.equal(wire.sent.length, 1, 'one record left the page at position 5');
+  await refusalOf(wire);
+  await refusalOf(wire);
 });
 
-test('round 13: sendFxn checks the network and a second node before signing', async () => {
+test('round 13: sendFxn with no witness, or witnesses that disagree, signs nothing and sends nothing', async () => {
   const head = { kind: 'head', length: 5, headCid: 'e'.repeat(64) };
   const lone = node('wss://a/ws', head, () => '');
-  lone.witnesses = []; // round 14: fxn-devnet now has witnesses (its seats); this node's page names none
-  await assert.rejects(sendFxn({ who: {}, wire: lone, amount: 5n, recipient: TO, signer }), (e) => e.code === 'WITNESS_MISSING');
+  lone.witnesses = [];
+  await refusalOf(lone);
   const liar = node('wss://a/ws', head, () => '');
   liar.witnesses = [node('wss://b/ws', { kind: 'head', length: 6, headCid: 'f'.repeat(64) }, () => '')];
-  await assert.rejects(sendFxn({ who: {}, wire: liar, amount: 5n, recipient: TO, signer }), (e) => e.code === 'HEAD_DISAGREES');
-  const ok = node('wss://a/ws', head, async (l) => `NATIVE_SEND_OK\t${await (await import('../js/dense-wire/flx-crypto.mjs')).sha256Hex(l.slice('NATIVE_SEND\t'.length))}\t0`);
-  ok.witnesses = [node('wss://b/ws', head, () => '')];
-  const reply = await sendFxn({ who: {}, wire: ok, amount: 5n, recipient: TO, signer });
-  assert.equal(reply.kind, 'ok');
-  assert.match(ok.sent[0], /-J5-/);
+  await refusalOf(liar);
 });
 
 test('round 13: a skin mint on HEAD_ERR is refused by the guard and sends nothing', async () => {
@@ -71,12 +77,16 @@ test('round 13: a skin mint on HEAD_ERR is refused by the guard and sends nothin
 });
 
 /** Lines that send outside the guard and carry no record signed here, each with why. */
+/* Keyed by the line's text ("<path>: <the line>"), the form flx-signing-doors.mjs reads, never by line number. Number keys named
+   dense-wire-wallet.mjs 210 and 213 and account.js 1497 and 1506, and every edit above them (the keeper passthroughs, the swap view)
+   moved the lines and made this test fail with a stale list. A text key survives an edit above it; a second line with the same text
+   is reported as a new door. */
 const READS = new Map([
-  ['js/ark/chain-cards.mjs:112', 'read: readObjectsOf asks OBJS_OF and OBJ_PROOF through the wallet wire'],
-  ['js/ark/dense-wire-wallet.mjs:208', 'transport: WalletWire.sendLine, the line sender the guard itself uses'],
-  ['js/ark/dense-wire-wallet.mjs:211', 'transport: WalletWire.submit, what submitAtPosition calls'],
-  ['js/pages/account.js:1464', 'sends a KWALLET1 signed when the wallet was made, byte for byte: nothing is signed here, so no second record at its position comes from this door'],
-  ['js/pages/account.js:1473', 'read: the publish step asks whether the chain already holds the link'],
+  ['js/ark/chain-cards.mjs: const read = await readBack({ wire: { send: (line) => wire.sendLine(line) }, key: signer.pubHex });', 'read: readObjectsOf asks OBJS_OF and OBJ_PROOF through the wallet wire'],
+  ['js/ark/dense-wire-wallet.mjs: sendLine(line) { return this._call((c) => c.send(line)); }', 'transport: WalletWire.sendLine, the line sender the guard itself uses'],
+  ['js/ark/dense-wire-wallet.mjs: submit(tag, text) { return this._call((c) => c.submit(tag, text)); }', 'transport: WalletWire.submit, what submitAtPosition calls'],
+  ["js/pages/account.js: return wire.sendLine('RESOLVER_RECORD\\t' + record).then(function (reply) {", 'sends a KWALLET1 signed when the wallet was made, byte for byte: nothing is signed here, so no second record at its position comes from this door'],
+  ['js/pages/account.js: return wire.sendLine(line).then(function (reply) { wire.close(); return reply; }, function (error) { wire.close(); throw error; });', 'read: the publish step asks whether the chain already holds the link'],
 ]);
 
 function walk(dir) {

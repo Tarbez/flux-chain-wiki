@@ -850,6 +850,54 @@ export class WireClient {
     return { kind: "error", raw: reply };
   }
 
+  /** `KEEP_SEND<TAB><record>[<TAB><recipient's keeper or ->[<TAB><receipt><TAB><path><TAB><cited record>]...]]` (K17, K26). The
+   *  keeper's reply is the proof itself; `flx-finality-proof.mjs` checks it, and nothing here calls it final. `cited` attaches
+   *  the proof of each credit the record spends.
+   *    -> KEEP_SEND_OK<TAB><record cid><TAB><path><TAB><receipt>
+   *    -> KEEP_SEND_ERR<TAB><failure><TAB><missing><TAB><remedy> */
+  async keeperSend(record, { recipientKeeper = null, cited = [] } = {}) {
+    const fields = ["KEEP_SEND", record];
+    if (recipientKeeper || cited.length > 0) fields.push(recipientKeeper || "-");
+    for (const c of cited) fields.push(c.receipt, c.path, c.record);
+    const parts = (await this._send(fields.join("\t"))).replace(/[\r\n]+$/, "").split("\t");
+    if (parts[0] === "KEEP_SEND_OK") return { kind: "ok", recordCid: parts[1], path: parts[2], receipt: parts[3] };
+    if (parts[0] === "KEEP_SEND_ERR") return { kind: "refused", failure: parts[1], missing: parts[2], remedy: parts[3] };
+    return { kind: "error", raw: parts.join("\t") };
+  }
+
+  /** `KEEP_FETCH<TAB>list<TAB><key><TAB><position>` (K9, K24): a stored record with its path and receipt, for a proof this wallet
+   *  lost or never got. A node's answer here proves nothing until the wallet checks it.
+   *    -> KEEP_FETCH_OK<TAB><record><TAB><path><TAB><receipt>
+   *    -> KEEP_FETCH_NONE<TAB><failure><TAB><missing><TAB><remedy> */
+  async keeperFetch(key, position) {
+    const parts = (await this._send(`KEEP_FETCH\tlist\t${key}\t${position}`)).replace(/[\r\n]+$/, "").split("\t");
+    if (parts[0] === "KEEP_FETCH_OK") return { kind: "ok", record: parts[1], path: parts[2], receipt: parts[3] };
+    if (parts[0] === "KEEP_FETCH_NONE") return { kind: "none", failure: parts[1], missing: parts[2], remedy: parts[3] };
+    return { kind: "error", raw: parts.join("\t") };
+  }
+
+  /** `KEEP_HEAD<TAB><key>`: the head of `key`'s list on the keeper this wire reaches, for building its next record.
+   *    -> KEEP_HEAD<TAB><position><TAB><cid><TAB><balance>
+   *    -> KEEP_HEAD<TAB>none */
+  async keeperHead(key) {
+    const parts = (await this._send(`KEEP_HEAD\t${key}`)).replace(/[\r\n]+$/, "").split("\t");
+    if (parts[0] !== "KEEP_HEAD") return { kind: "error", raw: parts.join("\t") };
+    if (parts[1] === "none") return { kind: "none" };
+    if (!/^[0-9]+$/.test(parts[1] ?? "") || !/^[0-9a-f]{64}$/.test(parts[2] ?? "") || !/^[0-9]+$/.test(parts[3] ?? "")) return { kind: "error", raw: parts.join("\t") };
+    return { kind: "head", position: Number(parts[1]), cid: parts[2], balance: BigInt(parts[3]) };
+  }
+
+  /** `KDIR_SINCE<TAB><position>`: the keeper directory's entries from `position`, oldest first (KT2, K17.1). The wallet folds
+   *  each from the root it ships, so a node can only withhold them.
+   *    -> KDIR_SINCE<TAB><entry>...
+   *    -> KDIR_SINCE_NONE<TAB><failure><TAB><missing><TAB><remedy> */
+  async directorySince(position) {
+    const parts = (await this._send(`KDIR_SINCE\t${position}`)).replace(/[\r\n]+$/, "").split("\t");
+    if (parts[0] === "KDIR_SINCE") return { kind: "entries", entries: parts.slice(1) };
+    if (parts[0] === "KDIR_SINCE_NONE") return { kind: "none", failure: parts[1], missing: parts[2], remedy: parts[3] };
+    return { kind: "error", raw: parts.join("\t") };
+  }
+
   /** `DAO_LIST<TAB>` — a multi-line reply arriving as one WS frame:
    *    DAO_LIST<TAB><count>\n
    *    DAO<TAB><dao_id><TAB><quorum_threshold><TAB><signer_count><TAB><treasury_pubkey|->\n

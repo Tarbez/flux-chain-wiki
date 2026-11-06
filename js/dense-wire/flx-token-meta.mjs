@@ -25,6 +25,7 @@
 // each image by CID, so the signature commits to every image's exact
 // bytes too, the same way flux-launchpad's own copy documents.
 
+import { verifyEd25519 } from "./flx-ed25519.mjs";
 import { sha256Hex } from "./flx-crypto.mjs";
 
 // Built from numeric code points, never written as a literal escape
@@ -91,7 +92,6 @@ export async function signAndBuildDocument({ signer, creatorB64, identityId, dis
 }
 
 const enc = new TextEncoder();
-const hexToBytes = (hex) => Uint8Array.from(hex.match(/../g) ?? [], (h) => parseInt(h, 16));
 
 /** Verifies a metadata blob. Never throws; returns what was and was not
  *  established so a UI can word each state truthfully rather than
@@ -116,18 +116,12 @@ export async function verifyDocument(text, expectedCid) {
   let signature = "unchecked";
   if (!issues.length) {
     try {
-      const pub = await crypto.subtle.importKey(
-        "raw",
-        Uint8Array.from(atob(doc.creator.publicKeyB64), (c) => c.charCodeAt(0)),
-        { name: "Ed25519" },
-        false,
-        ["verify"],
-      );
+      const publicHex = Array.from(atob(doc.creator.publicKeyB64), (c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
       const msg = enc.encode(claimMessage({
         symbol: doc.launch.symbol, distributedSupply: doc.launch.distributedSupply,
         bodyDigest: doc.bodyDigest, signedAt: doc.launch.signedAt,
       }));
-      signature = (await crypto.subtle.verify({ name: "Ed25519" }, pub, hexToBytes(doc.sig), msg)) ? "verified" : "invalid";
+      signature = (await verifyEd25519(publicHex, msg, doc.sig)) ? "verified" : "invalid";
     } catch {
       signature = "unchecked";
     }

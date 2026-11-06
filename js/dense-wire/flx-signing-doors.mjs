@@ -39,7 +39,11 @@ export const RECORD_TAGS = Object.freeze([
   "BRIDGE_MINT_SIGN", "BRIDGE_SUBMIT", "BAL_CLAIM", "BAL_RESULT", "BAL_STORE", "NATIVE_SEND", "SEGMENT_ADOPT",
   "SWAP_SIGNER_RECORD", "FEE_CLAIM", "TREASURY_CLAIM", "MANIFEST_SUBMIT", "SWAP", "POSITION", "CURVE_SWAP",
   "SUPPORTER_WITNESS", "STORAGE_WITNESS",
+  // wire_table.rs KEEPER_COMMANDS, Auth::SignedRecord (feature keeper)
+  "KEEP_SEND", "KEEP_HOLD", "KOBJ_KEEP", "KOBJ_SEND", "KXNET_DIR", "KDIR_PUT", "KEEP_FRAUD", "KEEP_FRAUD_PASS", "KEEP_MOVE",
+  "KEEP_STOP", "KEEP_SILENT", "KEEP_FILE", "KEEP_FORCE", "KEEP_CREDITS",
 ]);
+// KEEP_COPY is retired (keeper_pull_tests pins it out of KEEPER_COMMANDS): a pinner copies by its own pull, so no page signs for it.
 
 const TAGS = new Set(RECORD_TAGS);
 const COMMENT = /^\s*(\/\/|\*|\/\*)/;

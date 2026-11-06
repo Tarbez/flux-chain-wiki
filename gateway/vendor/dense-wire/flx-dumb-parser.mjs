@@ -171,7 +171,8 @@ function admitV1(text) {
       if (!/^\d+$/.test(block.slice(1))) throw new ParseError(ErrGrammar, `label J, box ${index}: the position is not decimal digits`);
       return;
     }
-    const rule = RULE[label];
+    // F, the fee (keepers v1.1 K2), meets the rule of the amount label T, as the kernel's door reads it.
+    const rule = label === "F" ? RULE.T : RULE[label];
     if (!rule) throw new ParseError(ErrGrammar, `box ${index}: no resolver for label ${label}`);
     if (!rule(block.slice(1))) throw new ParseError(ErrGrammar, `label ${label}, box ${index}: failed its payload rule`);
   });

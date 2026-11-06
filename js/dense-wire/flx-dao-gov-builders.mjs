@@ -13,6 +13,7 @@
 // Nothing here signs on its own. A builder takes a signer shaped `{ pubHex, signText, signBytes }`
 // (flx-identity-bridge.mjs); the page calls these only from inside its full review modal.
 // Hashing is WebCrypto SHA-256, so every address function is async.
+import { verifyEd25519 } from "./flx-ed25519.mjs";
 import { hexOfUtf8, utf8OfHex, admit, signaturePrefix } from "./flx-dumb-parser.mjs";
 import { networkCovered } from "./flx-builders.mjs";
 import { FXN_DECIMALS, MAX_DECIMALS } from "./flx-amount.mjs";
@@ -523,10 +524,9 @@ export const executePayload = proposalRefPayload;
 // `paramdao` may run one; the node checks that, and the value's own rule, and refuses by name.
 export const KIND_NETPARAM_PROPOSAL = "KDAONETPROP1";
 /** `netparams::Param::ALL`, by name, in the Rust's order. */
-// money-sale-4 (2026-11-01): `ledgeroperators` and `ledgerrequired` added, so the DAO can change the set after the
-// handover; the base mint files their first values. Round 14: the whole list, since the launch fee left the fee votes
+// Round 14: the whole list, since the launch fee left the fee votes
 // and a page offered 14 of the node's 31 names. test/chain-founding.test.mjs holds this list to src/netparams.rs.
-export const NETPARAMS = ["stakefloor", "platformdao", "segmentsigners", "segmentrequired", "splitprograms", "issuers", "network", "devnetkeys", "gateoperators", "segmentheartbeat", "paramdao", "bootnodes", "apikeycut", "releasenotice", "releasenoticemoney", "releasenoticeemergency", "ledgeroperators", "ledgerrequired", "rebuildauditors", "genesiskeyend", "personattesters", "personrequired", "personvotecap", "registrybond", "registryexpiry", "unstakequiet", "resolverproviderfloor", "launchfee", "seatfloor", "communitysplit", "relayclass"];
+export const NETPARAMS = ["stakefloor", "platformdao", "segmentsigners", "segmentrequired", "splitprograms", "issuers", "network", "devnetkeys", "gateoperators", "segmentheartbeat", "paramdao", "bootnodes", "apikeycut", "releasenotice", "releasenoticemoney", "releasenoticeemergency", "rebuildauditors", "genesiskeyend", "personattesters", "personrequired", "personvotecap", "registrybond", "registryexpiry", "unstakequiet", "resolverproviderfloor", "launchfee", "seatfloor", "communitysplit", "relayclass", "keeperstopgrace", "unbonddelay", "feefloor", "feesplit", "fraudbounty", "feebyte", "feevalue", "payfree", "poolbatchsecs", "poolclockdelta", "poolrevealsecs", "poolrevealdeposit", "keepernodes"];
 /** A vote on who signs segments, on which DAO holds the parameters, or on the entry nodes needs 10% turnout and a 7-day delay. */
 export const STRICT_TURNOUT_BPS = 1000;
 export const STRICT_DELAY_SECS = 7 * 24 * 3600;
@@ -535,7 +535,7 @@ export const STRICT_DELAY_SECS = 7 * 24 * 3600;
  *  `FLX-CHAIN-LEADS-V1 TAB <K> TAB <lead>,<lead>,...`. Strict tier. */
 export const LEAD_PARAM_PREFIX = "chainleads:";
 const isLeadParam = (name) => typeof name === "string" && name.startsWith(LEAD_PARAM_PREFIX) && /^[a-z0-9]{3,32}$/.test(name.slice(LEAD_PARAM_PREFIX.length));
-export const isStrictParam = (name) => ["segmentsigners", "segmentrequired", "paramdao", "bootnodes"].includes(name) || isLeadParam(name);
+export const isStrictParam = (name) => ["segmentsigners", "segmentrequired", "paramdao", "bootnodes", "keepernodes"].includes(name) || isLeadParam(name);
 /** When a parameter proposal's result may be run: the deadline plus its tier's delay. It is in force from the execute. */
 export const netParamDelayEndOf = (param, deadline) => Number(deadline) + (isStrictParam(param) ? STRICT_DELAY_SECS : DELAY_SECS);
 
@@ -588,7 +588,6 @@ export function readVoteRecord(text) {
 /** Check a record's one signature by its `G` with WebCrypto Ed25519. true or false; null when this runtime has no
  *  Ed25519 (the page then says the signature was not checked here). */
 export async function verifyGovRecord(text) {
-  const hexBytes = (h) => Uint8Array.from(h.match(/../g) || [], (b) => parseInt(b, 16));
   let raw, body, sig;
   try {
     raw = admit(String(text));
@@ -596,13 +595,11 @@ export async function verifyGovRecord(text) {
     sig = raw.text.slice(body.length + 2);
   } catch { return false; }
   if (!isHex64(raw.g()) || !isSig(sig)) return false;
-  let key;
   try {
-    key = await crypto.subtle.importKey("raw", hexBytes(raw.g()), { name: "Ed25519" }, false, ["verify"]);
+    return await verifyEd25519(raw.g(), enc.encode(body), sig);
   } catch (error) {
     return error?.name === "NotSupportedError" ? null : false;
   }
-  try { return await crypto.subtle.verify("Ed25519", key, hexBytes(sig), enc.encode(body)); } catch { return false; }
 }
 
 // ---- records ---------------------------------------------------------------------------------------------------
@@ -652,12 +649,11 @@ export function parseApprovalLines(text) {
 // and the council that signs every safe the mint pays (owner decision 3, 2026-10-22: a council of both
 // founders and three independent signers).
 //   FLX-GENESIS-MINT-V1 TAB dao TAB <id> TAB threshold TAB <count> {TAB council TAB <hex64>} {TAB founder TAB <hex64>}
-//                       {TAB operator TAB <hex64>} [TAB ledgerrequired TAB <count>]   (2026-11-01, money-sale-4: the
-//                       ledger operators and their K, which the mint files as `ledgeroperators` / `ledgerrequired`)
 //                       [TAB decimals TAB <count>]   (2026-10-29: FXN declares its decimals here, once; absent = 0)
 // `buildGenesisMint` mirrors `GenesisMint::new` and `render`, and `checkGenesisMintParams` mirrors `read_params`, the
 // check the chain applies on every path, with the same refusal words. `web/test/fixtures/genesis-mint-vectors.tsv`
-// (printed by genesis_mint.rs) pins both, byte for byte.
+// (printed by genesis_mint.rs) pins both, byte for byte. Keepers v1 K10.2: the mint names no ledger operators. A blob
+// that names them is refused by name, and K of this council approve every payout.
 export const GENESIS_MINT_HEADER = "FLX-GENESIS-MINT-V1";
 /** `genesis_mint::MIN_COUNCIL_SIGNERS`, `MIN_COUNCIL_THRESHOLD`, `MIN_INDEPENDENT_SIGNERS`, `MAX_COUNCIL_SIGNERS`. */
 export const MIN_COUNCIL_SIGNERS = 5;
@@ -694,8 +690,8 @@ function rustDebug(s) {
 }
 
 /** `GenesisMint::new`: the params for `daoId` at `threshold`, the council and the founders sorted and listed once. */
-export function genesisMint({ daoId, threshold, council = [], founders = [], decimals = FXN_DECIMALS, operators = [], ledgerRequired = 0 }) {
-  return { daoId: String(daoId), threshold: String(threshold), council: sortedOnce(council), founders: sortedOnce(founders), decimals, operators: sortedOnce(operators), ledgerRequired: Number(ledgerRequired) };
+export function genesisMint({ daoId, threshold, council = [], founders = [], decimals = FXN_DECIMALS }) {
+  return { daoId: String(daoId), threshold: String(threshold), council: sortedOnce(council), founders: sortedOnce(founders), decimals };
 }
 
 /** `GenesisMint::render`: the blob's one line, no trailing newline. */
@@ -703,8 +699,6 @@ export function renderGenesisMint(mint) {
   const f = [GENESIS_MINT_HEADER, "dao", mint.daoId, "threshold", String(mint.threshold)];
   for (const k of mint.council) f.push("council", k);
   for (const k of mint.founders) f.push("founder", k);
-  for (const k of mint.operators ?? []) f.push("operator", k);
-  if (Number(mint.ledgerRequired ?? 0) > 0) f.push("ledgerrequired", String(mint.ledgerRequired));
   if (Number(mint.decimals ?? 0) > 0) f.push("decimals", String(mint.decimals));
   return f.join("\t");
 }
@@ -732,85 +726,31 @@ export function parseGenesisMint(blob) {
     decimals = Number(d);
     rest = rest.slice(0, -2);
   }
-  let ledgerRequired = 0;
-  if (rest.length >= 2 && rest[rest.length - 2] === "ledgerrequired") {
-    const k = rest[rest.length - 1];
-    if (!/^[1-9][0-9]*$/.test(k) || BigInt(k) > USIZE_MAX) return { ok: false, why: "ledgerrequired is not a whole number above 0" };
-    ledgerRequired = Number(k);
-    rest = rest.slice(0, -2);
-  }
   if (rest.length % 2 !== 0) return { ok: false, why: "each council or founder key follows its own label" };
+  // Keepers v1 K10.2: the ledger operator list is retired, so a blob that names one is refused by name.
+  for (let i = 0; i < rest.length; i += 2) {
+    if (rest[i] === "operator" || rest[i] === "ledgerrequired") return { ok: false, why: "the params name ledger operators, a list keepers v1 retired: the council's FXN IDs approve every payout" };
+  }
   const council = [];
   const founders = [];
-  const operators = [];
   let inFounders = false;
-  let inOperators = false;
   for (let i = 0; i < rest.length; i += 2) {
     const [label, key] = [rest[i], rest[i + 1]];
     if (!isHex64(key)) return { ok: false, why: `a ${label} key is not 64 lowercase hex characters` };
-    if (label === "council" && !inFounders && !inOperators) council.push(key);
-    else if (label === "founder" && !inOperators) { inFounders = true; founders.push(key); }
-    else if (label === "operator") { inOperators = true; operators.push(key); }
-    else if (label === "council" && inOperators) return { ok: false, why: "a council key comes after an operator key" };
+    if (label === "council" && !inFounders) council.push(key);
+    else if (label === "founder") { inFounders = true; founders.push(key); }
     else if (label === "council") return { ok: false, why: "a council key comes after a founder key" };
-    else if (label === "founder") return { ok: false, why: "a founder key comes after an operator key" };
-    else return { ok: false, why: `${rustDebug(label)} is not council, founder or operator` };
+    else return { ok: false, why: `${rustDebug(label)} is not council or founder` };
   }
-  for (const list of [council, founders, operators]) {
+  for (const list of [council, founders]) {
     if (list.some((k, i) => i > 0 && list[i - 1] >= k)) return { ok: false, why: "keys are listed once each, in sorted order" };
   }
-  if (ledgerRequired > 0 && operators.length === 0) return { ok: false, why: "ledgerrequired comes with the operator keys it counts" };
-  return { ok: true, mint: { daoId: f[2], threshold: Number(t), council, founders, decimals, operators, ledgerRequired } };
-}
-
-/** `GenesisMint::operators_refusal` (money-sale-4): `null` when the params name a ledger operator set and a K it can
- *  reach, else `[failure, missing, remedy]`. */
-export function genesisOperatorsRefusal(mint) {
-  const n = (mint.operators ?? []).length;
-  const k = Number(mint.ledgerRequired ?? 0);
-  if (n === 0) {
-    return [
-      "the mint params name no ledger operators, so each node would trust only its own operator key, with K = 1",
-      "operator <hex64> pairs and ledgerrequired <K> in the params: the set every node counts payouts, attestations and fills by",
-      "render the params with GenesisMint::with_ledger_operators (web: buildGenesisMint with operators and ledgerRequired), publish them with BLOB_PUT, and sign the mint over the new CID",
-    ];
-  }
-  // Owner ruling 2026-11-01 (DEVNET K >= 2): no single key pays out, on any network. Round 12 (flooder ZD3-2): and K
-  // obeys the one quorum rule (`operator_quorum::required_for`).
-  const floor = MIN_LEDGER_REQUIRED;
-  if (n < floor) {
-    return [`the mint params name ${n} ledger operator`, `at least ${floor} operators named, on every network, devnet included`, `name at least ${floor} operators, publish the params again, and sign the mint over the new CID`];
-  }
-  const needK = Math.max(floor, quorumFor(n));
-  if (k < needK || k > n) {
-    return [
-      `the mint params: ${k} of ${n} ledger operators must sign each payout`,
-      `K from ${needK} to ${n}: above 2N/3 of the operators named (the one quorum rule) and at least ${floor}, on every network`,
-      `set ledgerrequired to at least ${needK} in the params, publish them again, and sign the mint over the new CID`,
-    ];
-  }
-  return null;
+  return { ok: true, mint: { daoId: f[2], threshold: Number(t), council, founders, decimals } };
 }
 
 /** `chain_segment::quorum_for`: the one quorum rule, K > 2N/3 (0 seats need 0). One copy, in flx-quorum.mjs (round 12
  *  merge); re-exported here for this module's callers. */
 export { quorumFor };
-
-/** `operator_quorum::MIN_LEDGER_REQUIRED` (owner ruling 2026-11-01): the fewest ledger operators that authorize one
- *  payout, on every network, devnet included. It supersedes round 1's mainnet-only `MAINNET_MIN_LEDGER_REQUIRED`. */
-export const MIN_LEDGER_REQUIRED = 2;
-
-/** `GenesisMint::concentration_refusal` (round 12, breaker H2-7): `null` unless one key is both a council seat and a
- *  ledger operator. It counts keys, not people: person-level concentration is not built (the person gate). */
-export function genesisConcentrationRefusal(mint) {
-  const both = (mint.operators ?? []).filter((k) => (mint.council ?? []).includes(k));
-  if (both.length === 0) return null;
-  return [
-    `${both.length} key${both.length === 1 ? " is" : "s are"} both a council seat and a ledger operator (first ${both[0].slice(0, 16)})`,
-    "council seats and ledger operators held by different keys, so no one key is in both K-of-N sets",
-    "make a separate key for each ledger operator, name those keys as the operators, publish the params again, and sign the mint over the new CID",
-  ];
-}
 
 /** `GenesisMint::decimals_refusal`: `null` when the params declare FXN's decimals, else `[failure, missing, remedy]`. */
 export function genesisDecimalsRefusal(mint) {
@@ -872,15 +812,15 @@ export function checkGenesisMintParams(blob) {
   if (!parsed.ok) {
     return { ok: false, refusal: [`the genesis mint params do not read: ${parsed.why}`, `an ${GENESIS_MINT_HEADER} blob`, "render it with genesis_mint::GenesisMint::render"] };
   }
-  const refusal = genesisCouncilRefusal(parsed.mint) ?? genesisOperatorsRefusal(parsed.mint) ?? genesisConcentrationRefusal(parsed.mint) ?? genesisDecimalsRefusal(parsed.mint);
+  const refusal = genesisCouncilRefusal(parsed.mint) ?? genesisDecimalsRefusal(parsed.mint);
   return refusal ? { ok: false, refusal } : { ok: true, mint: parsed.mint };
 }
 
 /** Build the mint's params blob from a page's inputs (any order, repeats dropped) and check it exactly as the chain
  *  will: `{ ok: true, text, mint }`, where `text` is the blob to publish with BLOB_PUT and cite in the mint, or
  *  `{ ok: false, refusal: [failure, missing, remedy] }`. Nothing is signed or sent here. */
-export function buildGenesisMint({ daoId, threshold, council = [], founders = [], operators = [], ledgerRequired = 0 }) {
-  const text = renderGenesisMint(genesisMint({ daoId, threshold, council, founders, operators, ledgerRequired }));
+export function buildGenesisMint({ daoId, threshold, council = [], founders = [] }) {
+  const text = renderGenesisMint(genesisMint({ daoId, threshold, council, founders }));
   const checked = checkGenesisMintParams(text);
   return checked.ok ? { ok: true, text, mint: checked.mint } : checked;
 }
