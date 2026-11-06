@@ -32,7 +32,11 @@ function boot() {
 }
 
 const A = 'https://alice-site.defxn.com', B = 'https://genesis.defxn.com';
-const K1 = { publicKeyB64: 'K1', displayName: 'one', sign() {} }, K2 = { publicKeyB64: 'K2', displayName: 'two', sign() {} };
+/* An unlocked file holds public ids (js/broker/broker.js shares one id's key and name, never the file's own).
+   The key is hex; a site receives it as base64, so 'K1' below is the text whose hex is the id's key. */
+const stand = (text, name) => { const id = { key: Buffer.from(text).toString('hex'), name }; return { publicIds: [id], publicId: id, usePublicId() {}, sign() {} }; };
+const b64 = (text) => Buffer.from(text).toString('base64');
+const K1 = stand('K1', 'one'), K2 = stand('K2', 'two');
 
 { /* The defect itself: an identity request was answered with no prompt. */
   const t = boot();
@@ -40,10 +44,10 @@ const K1 = { publicKeyB64: 'K1', displayName: 'one', sign() {} }, K2 = { publicK
   t.ask(A);
   assert.equal(t.replies.length, 0, 'no identity leaves before the person says yes');
   assert.equal(t.box().hidden, false, 'the share prompt is shown');
-  assert.match(t.box().textContent, /alice-site\.defxn\.com asks for your public key and name/, 'the prompt names the exact origin');
+  assert.match(t.box().textContent, /alice-site\.defxn\.com asks which public id you are/, 'the prompt names the exact origin');
   t.button('Share with').click();
   assert.equal(t.replies.length, 1);
-  assert.deepEqual({ ...t.replies[0].message.identity }, { publicKeyB64: 'K1', displayName: 'one' }, 'only the public fields are shared');
+  assert.deepEqual({ ...t.replies[0].message.identity }, { publicKeyB64: b64('K1'), displayName: 'one' }, 'only the public fields are shared');
   assert.equal(t.replies[0].target, A, 'the reply goes to the asking origin only');
   assert.equal(t.box().hidden, true, 'the prompt closes after the answer');
   /* A yes lasts for this tab and identity, so one site does not ask twice. */
@@ -84,7 +88,7 @@ const K1 = { publicKeyB64: 'K1', displayName: 'one', sign() {} }, K2 = { publicK
   assert.equal(t.replies.length, 1, 'a yes for K1 does not share K2');
   assert.equal(t.box().hidden, false);
   t.button('Share with').click();
-  assert.equal(t.replies[1].message.identity.publicKeyB64, 'K2');
+  assert.equal(t.replies[1].message.identity.publicKeyB64, b64('K2'));
 }
 
 { /* Signed out while the prompt is open: a late yes shares nothing, and the request waits. */

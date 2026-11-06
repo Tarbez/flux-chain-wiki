@@ -39,8 +39,10 @@ function tweetnaclMarks(text) {
   return MARKS.filter((mark) => s.includes(mark));
 }
 
-/** Folders no FXN site serves. Everything else under a site root is walked. */
-const NOT_SERVED = Object.freeze(['node_modules', '.git', '.vendor', 'test', 'tests', 'scripts', 'docs', 'ops', 'planning', 'proposals', 'target']);
+/** Folders no FXN site serves. Everything else under a site root is walked. `.claude` holds agent worktrees (whole
+ *  copies of the site on other branches, 2026-11-06: one stale copy there failed this check on code that is not served);
+ *  any other folder that carries its own `.git` is a worktree or a nested repo and is skipped by the same reasoning. */
+const NOT_SERVED = Object.freeze(['node_modules', '.git', '.vendor', 'test', 'tests', 'scripts', 'docs', 'ops', 'planning', 'proposals', 'target', '.claude']);
 const SERVED_EXT = /\.(?:m?js|cjs|html?)$/i;
 
 /** Every script and page under `root` outside NOT_SERVED: { files, skipped } (paths relative to root, sorted). */
@@ -50,7 +52,7 @@ function servedFiles(root) {
   const walk = (rel) => {
     for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
       const child = rel ? rel + '/' + entry.name : entry.name;
-      if (entry.isDirectory()) { if (NOT_SERVED.includes(entry.name)) skipped.push(child); else walk(child); }
+      if (entry.isDirectory()) { if (NOT_SERVED.includes(entry.name) || fs.existsSync(path.join(root, child, '.git'))) skipped.push(child); else walk(child); }
       else if (entry.isFile() && SERVED_EXT.test(entry.name)) files.push(child);
     }
   };

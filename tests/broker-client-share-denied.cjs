@@ -40,7 +40,8 @@ function boot() {
   return { site, broker, unlock: (id) => auth.onChange(id), shareBox, click, until };
 }
 
-const K1 = { publicKeyB64: 'K1', displayName: 'one', sign() {} };
+/* An unlocked file holds public ids; the broker shares one id's key (hex, sent as base64) and name. */
+const K1 = (() => { const id = { key: Buffer.from('K1').toString('hex'), name: 'one' }; return { publicIds: [id], publicId: id, usePublicId() {}, sign() {} }; })();
 
 (async () => {
   { /* The defect: a "no" read as "not signed in". */
@@ -63,7 +64,7 @@ const K1 = { publicKeyB64: 'K1', displayName: 'one', sign() {} };
     await t.until(() => !t.shareBox().hidden);
     t.click('Share with');
     const identity = await asked;
-    assert.deepEqual({ ...identity }, { publicKeyB64: 'K1', displayName: 'one' });
+    assert.deepEqual({ ...identity }, { publicKeyB64: Buffer.from('K1').toString('base64'), displayName: 'one' });
   }
   console.log('broker client share denied: ok');
   process.exit(0);
