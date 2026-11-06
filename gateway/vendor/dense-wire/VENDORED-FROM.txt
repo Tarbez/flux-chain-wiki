@@ -51,3 +51,7 @@ Re-vendored 2026-11-06 (keeper-swap). The source is keepers-v1 (d54e666e), read 
 keepers, and the old copies held no keeper code. js/dense-wire gained flx-finality-proof.mjs, flx-pool-keeper-builders.mjs,
 flx-delegation.mjs, flx-ed25519.mjs and flx-safe-seal.mjs; every other copy in both folders was re-copied. This folder gained flx-ed25519.mjs.
 tests/lib/dense-wire-source.mjs names the commit.
+
+2026-11-06: now a pin in package.json ("pins"), managed by `npm run pins`; SOURCE.txt here records the commit.
+Source: dense-wire keepers-v1 at 34b53f94. Final repin awaits kv1-genesis-set.
+Files in this folder that the pin no longer lists (not reachable from its 8 roots) are left in place, not deleted.

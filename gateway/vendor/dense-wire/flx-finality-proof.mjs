@@ -39,19 +39,18 @@ import { sha256Hex, hexToBytes, bytesToHex } from "./flx-crypto.mjs";
 import { verifyEd25519 } from "./flx-ed25519.mjs";
 import { networkCovered, networkRoot, SEGMENT_TIME_SKEW_SECS } from "./flx-builders.mjs";
 import { PAGE_NETWORK } from "./fxn-network.mjs";
+import { KEEPER_DIRECTORY_ROOTS } from "./fxn-network-pins.mjs";
 import * as shadow from "./flx-v1-shadow.mjs";
 // Migration step 3: this file's record readers, in shadow beside the generated V1 reader.
 const OPEN_DOOR = new shadow.Door("flx-finality-proof open");
 const VALUE_DOOR = new shadow.Door("flx-finality-proof readValueRecord");
 import { openSafe, readSafeBox, renderSafeBox } from "./flx-safe-seal.mjs";
 
-/** OWNER VALUE, one per network: the directory root every wallet ships, 64 lowercase hex: foundation node 0's key, made
- *  by the genesis ceremony (`keeper_genesis.rs`). A wallet takes it from here and from nowhere else, as it takes the
- *  network tag. Empty means not filed: this network has no keeper directory yet, so no payment on it reads as a keeper's
- *  final, and its pages keep the seat path until the ceremony fills this in. Filling it in retires `CONFIRMED`. */
-export const KEEPER_DIRECTORY_ROOTS = Object.freeze({
-  "fxn-devnet": "",
-});
+/** The directory root every wallet ships per network, 64 lowercase hex: foundation node 0's key, made by the genesis
+ *  ceremony (`keeper_genesis.rs`). It lives in `fxn-network-pins.mjs`, written by `scripts/pin-network.mjs` from the file
+ *  the ceremony tool writes; a wallet takes it from there and from nowhere else, as it takes the network tag. A network
+ *  absent from the table is not filed: no payment on it reads as a keeper's final. Filling it in retires `CONFIRMED`. */
+export { KEEPER_DIRECTORY_ROOTS };
 
 /** `Params::instant_divisor`, D: one payment is final on a bare receipt up to bond / D (K20). */
 export const INSTANT_DIVISOR = 10n;
@@ -75,7 +74,11 @@ const TEXT_LIMIT = 65536;
 const MAX_PATH_STEPS = 64;
 /** `flx_wire::stamp::MILLIS_CUT`. */
 const MILLIS_CUT = 100_000_000_000;
-const VALUE_KINDS = Object.freeze(["KNXFER2", "KNLOCK1", "KSTAKE1", "KLOCK1", "KDOMBUY1", "KDOMRENT1", "KCRBUY1", "KSALE1"]);
+const VALUE_KINDS = Object.freeze(["KNXFER2", "KNLOCK1", "KSTAKE1", "KLOCK1", "KDOMBUY1", "KDOMRENT1", "KCRBUY1", "KSALE1", "KKHEAD1", "KKCLAIM1"]); // all ten of flx_cap_ledger ValueKind::ALL; the last two are K27.0 (an anchored head, and the claim of one leaf)
+/** `list.rs MOST_CLAIM_W`: the longest hex a claim's W may hold. */
+const MOST_CLAIM_W = 40_000;
+/** `list.rs MOST_LOCK_W`: a lock's W, which a voucher lock adds its device key to (K27.3). */
+const MOST_LOCK_W = 364;
 const DIRECTORY_USES = Object.freeze(["BOND", "CONVICT", "LEAVE", "HEAD", "ROOT"]);
 const LEAF_DOMAIN = "FXN-KRCPT-LEAF-V1\0";
 const NODE_DOMAIN = "FXN-KRCPT-NODE-V1\0";
@@ -157,7 +160,10 @@ export function readValueRecord(text) {
   const o = open(text, kind, null);
   const b = o.boxes;
   const to = b[6]?.startsWith("W") ? b[6].slice(1) : "";
-  const okTo = kind === "KNXFER2" ? isHash(to) : to.length >= 2 && to.length <= 256 && to.length % 2 === 0 && /^[0-9a-f]+$/.test(to);
+  // `list.rs is_to`: W by kind. A payment names a key; a head names its tree root and leaf count (64 hex and 16 hex); a claim carries its
+  // proof as hex (up to MOST_CLAIM_W); any other kind a key or a holder name in hex (2..256).
+  const mostTo = kind === "KKCLAIM1" ? MOST_CLAIM_W : kind === "KNLOCK1" ? MOST_LOCK_W : 256;
+  const okTo = kind === "KNXFER2" ? isHash(to) : kind === "KKHEAD1" ? /^[0-9a-f]{80}$/.test(to) : to.length >= 2 && to.length <= mostTo && to.length % 2 === 0 && /^[0-9a-f]+$/.test(to);
   if (!okTo) throw bad("W is not where T goes");
   const amount = amountOf(b[7], "T", "T");
   const fee = amountOf(b[8], "F", "F");

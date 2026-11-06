@@ -62,6 +62,21 @@
       "into": "js/dense-wire",
       "from": "../defxn-defi-rs/dense-wire/web",
       "env": "DENSE_WIRE_WEB"
+    },
+    {
+      "into": "gateway/vendor/dense-wire",
+      "from": "../defxn-defi-rs/dense-wire/web",
+      "env": "DENSE_WIRE_WEB",
+      "files": [
+        "flx-builders.mjs",
+        "flx-crypto.mjs",
+        "flx-domain-proof.mjs",
+        "flx-network-witnesses.mjs",
+        "flx-resolver-record-client.mjs",
+        "flx-state-grammar.js",
+        "flx-wire.mjs",
+        "fxn-network.mjs"
+      ]
     }
   ]
 }

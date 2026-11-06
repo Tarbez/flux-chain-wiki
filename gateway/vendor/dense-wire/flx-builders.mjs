@@ -6,6 +6,7 @@
 import { hexOfUtf8, utf8OfHex, signaturePrefix } from "./flx-dumb-parser.mjs";
 import { sha256Hex, signHex, signBytesHex } from "./flx-crypto.mjs";
 import { mulDivCeil } from "./flx-amount.mjs";
+import { NETWORK_FOUNDING_CIDS } from "./fxn-network-pins.mjs";
 
 export const ROSTER_KIND_ANNOUNCE = "KRSTR1";
 export const ROSTER_KIND_LEAVE = "KRSTR1LEAVE";
@@ -1519,8 +1520,8 @@ export async function networkRoot(network) {
 }
 
 /** A network's founding CID as this page holds it (`flx_release::founding_of`). The seam: the wallet fills this at load
- *  from its shipped table, the one that holds KEEPER_DIRECTORY_ROOTS, and never from a node's answer. */
-const NETWORK_FOUNDINGS = new Map();
+ *  from its shipped table, `fxn-network-pins.mjs` (the one that holds KEEPER_DIRECTORY_ROOTS), and never from a node's answer. */
+const NETWORK_FOUNDINGS = new Map(Object.entries(NETWORK_FOUNDING_CIDS));
 
 /** Name `network`'s founding CID. The root and the signature tag use it from now on, so a record or vote from an earlier
  *  genesis under the same id never counts here. */
