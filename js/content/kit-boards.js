@@ -44,7 +44,7 @@ var DefxnKitBoards = (function () {
       'No data state', 'Verification checklist', 'Security level indicator', 'Signature valid state', 'Offline state', 'Endpoint unavailable',
       'Retry module', 'Locked state', 'Expired state', 'Revoked state', 'Permission gate', 'Upload state']],
     ['05', 'identity', 'Identity, Network & Micrographics', '3d', [
-      'FXN ID card', 'Minimal ID card', 'ID card (stacked)', 'Wallet tile', 'Ghost identity token', 'Resolver stack',
+      'FXN ID card', 'Minimal ID card', 'ID card (stacked)', 'Wallet tile', 'Account identity token', 'Resolver stack',
       'Chain ring', 'Network node cluster', 'Chain link', 'Bundle tile', 'Domain tile', 'Record tile',
       'Permissions tile', 'Key object', 'Lock object', 'Shield object', 'Endpoint object', 'Node beacon',
       'Signature glyph', 'Encrypted packet', 'Explorer cube', 'Connection hub', 'Resource loader', 'Profile card',
