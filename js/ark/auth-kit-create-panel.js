@@ -145,8 +145,8 @@
     /* ---- screens ---- */
     function body() {
       var st = STAGE_OF[screen], needed, n;
-      if (screen === 'welcome') return '<div class="fxn-welcome"><h3>Create your FXN ID</h3><p class="fxn-create-lede">You make one file and a PIN on this device. The file signs you in to every DEFXN app, and it stays on this device.</p>' + card() +
-        '<div class="fxn-create-actions fxn-create-actions-stack">' + btn(actionClass, 'type="button" data-fxn-go="name"', arrow('Create a new FXN ID')) + btn(quietClass, 'type="button" data-fxn-have', arrow('I have an FXN ID')) + '</div>' +
+      if (screen === 'welcome') return '<div class="fxn-welcome"><h3>Initiate your FXN ID</h3><p class="fxn-create-lede">You make one file and a PIN on this device. The file signs you in to every DEFXN app, and it stays on this device.</p>' + card() +
+        '<div class="fxn-create-actions fxn-create-actions-stack">' + btn(actionClass, 'type="button" data-fxn-go="name"', arrow('Initiate FXN ID')) + btn(quietClass, 'type="button" data-fxn-have', arrow('I have an FXN ID')) + '</div>' +
         '<p class="fxn-welcome-foot">Five steps. The recovery words are shown once, so have paper ready.</p></div>';
       if (screen === 'name') return '<form class="fxn-create" data-fxn-create>' + stepper(st) + head(st, 'Name your identity', 'This name is for you. Sites see your Public ID, which this file makes next.') +
         checkField('displayName', 'text', 'maxlength="80" autocomplete="nickname" aria-label="Name" autofocus', Boolean(values.displayName.trim())) +
@@ -192,9 +192,9 @@
         }).join('') + '</div>' +
         '<div class="fxn-words-tools"><span class="fxn-hint" data-fxn-counter aria-live="polite">' + picked.length + ' / ' + words.length + ' correct</span>' + btn(quietClass + ' fxn-btn-small', 'type="button" data-fxn-restart', 'Start over') + '</div>' + notice() +
         nav('Next', picked.length === words.length ? '' : ' disabled') + '</form>';
-      if (screen === 'file') return '<form class="fxn-create" data-fxn-create>' + stepper(st) + head(st, 'Create your FXN ID file', 'The file holds your identity, locked with your PIN' + (values.password ? ' and password' : '') + '.') +
+      if (screen === 'file') return '<form class="fxn-create" data-fxn-create>' + stepper(st) + head(st, 'Save your FXN ID file','The file holds your identity, locked with your PIN' + (values.password ? ' and password' : '') + '.') +
         fileRow() + '<div class="fxn-save-row"><span>Save to</span><b>Downloads</b><small>Set in Settings › Downloads</small></div>' +
-        '<div class="fxn-info">Your FXN ID stays on this device and is never uploaded.</div>' + notice() + nav('Create FXN ID') + '</form>';
+        '<div class="fxn-info">Your FXN ID stays on this device and is never uploaded.</div>' + notice() + nav('Initiate FXN ID') + '</form>';
       if (screen === 'success') return '<div class="fxn-create fxn-success"><div class="fxn-success-tile" aria-hidden="true">' + ICON_CHECK + '</div><h3>Your FXN ID is ready</h3>' +
         '<p class="fxn-create-lede">' + esc(savedName) + ' is in your Downloads folder. Keep the file, and keep the words apart from it.</p>' + fileRow() +
         '<div class="fxn-create-actions fxn-create-actions-stack">' + (opts.onOpenDownloads ? btn(actionClass, 'type="button" data-fxn-open-downloads', arrow('Open Downloads')) : '') + btn(opts.onOpenDownloads ? quietClass : actionClass, 'type="button" data-fxn-open-kit', arrow('View my FXN ID')) + '</div>' +
