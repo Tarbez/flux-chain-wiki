@@ -209,7 +209,7 @@ export function readReleaseRecord(text) {
   const body = readReleaseBody(bodyText);
   let votesCid = null;
   if (c[2] !== undefined) {
-    if (!isCidShape(c[2])) throw new Error(`the record's C[2] ${dbg(c[2])} is not a CID. Missing: the council's votes blob CID, or no C[2] for release 1. To fix: publish the votes blob and name its CID`);
+    if (!isCidShape(c[2])) throw new Error(`the record's C[2] ${dbg(c[2])} is not a CID. Missing: the multisig's votes blob CID, or no C[2] for release 1. To fix: publish the votes blob and name its CID`);
     votesCid = c[2];
   }
   return { signer, m, chain, body, votesCid };
@@ -224,6 +224,6 @@ export function readCancelRecord(text) {
   const { signer, m, chain } = readSignerAndClock(text);
   const c = recordCBlocks(text);
   if (c[1] === undefined || !isCidShape(c[1])) throw new Error(`the record's C[1] ${dbg(c[1] ?? "-")} is not the release's CID. Missing: C[1] = the KNODEREL1's CID. To fix: name the release to cancel`);
-  if (c[2] === undefined || !isCidShape(c[2])) throw new Error(`the record's C[2] ${dbg(c[2] ?? "-")} is not a CID. Missing: the council's votes blob CID (2 of the 5 council keys over the cancel's covered bytes). To fix: publish the votes blob and name its CID`);
+  if (c[2] === undefined || !isCidShape(c[2])) throw new Error(`the record's C[2] ${dbg(c[2] ?? "-")} is not a CID. Missing: the multisig's votes blob CID (2 of the 5 multisig keys over the cancel's covered bytes). To fix: publish the votes blob and name its CID`);
   return { signer, m, chain, releaseCid: c[1], votesCid: c[2] };
 }

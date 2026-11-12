@@ -19,10 +19,14 @@
 // that names its keeper, and both are built below with this same signer shape: `signText` is native Web Crypto Ed25519 in
 // every wallet, no WASM and no tweetnacl. `buildKeeperAssignment` and `buildKeeperTransfer` sign the text and nothing but the
 // text, so `reviewedBody` (flx-signing-guard.mjs) can show a page the exact bytes before anything is signed.
+//
+// Stamp at signature (2026-11-10): `sendOnList` takes each keeper record's M when the person approves its review, not once before the
+// first review, so a person may take as long as they need over both reviews of a first send and the node's +-10 s window still holds.
+// `now` there is a clock (a function of no arguments that answers unix ms); a number is a fixed time, which only a test or a replay passes.
 
 import { networkRoot } from "./flx-builders.mjs";
-import { readValueRecord } from "./flx-finality-proof.mjs";
-import { holdSigned, reviewedBody, signedAsReviewed, SigningGuardRefusal } from "./flx-signing-guard.mjs";
+import { readAssignment, readValueRecord } from "./flx-finality-proof.mjs";
+import { holdSigned, releaseRefused, restampedAsReviewed, reviewedBody, signedAsReviewed, SigningGuardRefusal } from "./flx-signing-guard.mjs";
 
 import { verifyEd25519 } from "./flx-ed25519.mjs";
 import * as shadow from "./flx-v1-shadow.mjs";
@@ -436,7 +440,7 @@ function keeperCommon({ pos, prev, chainBox, now }) {
   if (!Number.isSafeInteger(pos) || pos < 0) refuseKeeperDraft(`Position ${pos} is not a place on a list.`, "the list's next position.", "read it with KEEP_HEAD. Nothing was signed.");
   if (!isKeeperHash(prev)) refuseKeeperDraft("The record before this one is not named by its CID.", "64 lowercase hex: the list's head, or the network root at position 0.", "read it with KEEP_HEAD. Nothing was signed.");
   if (!isKeeperHash(chainBox)) refuseKeeperDraft("The chain box is not 64 lowercase hex.", "the box `chainBoxOf` makes from a chain id.", "build it with chainBoxOf. Nothing was signed.");
-  if (!Number.isSafeInteger(now) || now < 100_000_000_000) refuseKeeperDraft(`The time ${now} is not unix milliseconds.`, "Date.now(), captured once before the review.", "pass milliseconds. Nothing was signed.");
+  if (!Number.isSafeInteger(now) || now < 100_000_000_000) refuseKeeperDraft(`The time ${now} is not unix milliseconds.`, "Date.now(), read when the person approves the review.", "pass milliseconds. Nothing was signed.");
 }
 
 /** The chain box every keeper record carries: a chain id's hex of UTF-8, padded with zeros to 64 (`launched_keepers::chain_box`). */
@@ -462,11 +466,22 @@ export async function buildKeeperAssignment(signer, { pos, prev, keeper, chainBo
 
 /** What each credit proof `{ record, path, receipt }` cites: its record's CID, its receipt's CID and its amount. Refuses a credit
  *  this list cannot cite, by the step rule (`flx_cap_ledger::list::step_refusal`). The keeper judges the proof itself. */
-async function citedCredits(signer, chainBox, credits) {
+export async function citedCredits(signer, chainBox, credits) {
   if (credits.length > MAX_KEEPER_CREDITS) refuseKeeperDraft(`This payment cites ${credits.length} credits.`, `at most ${MAX_KEEPER_CREDITS} credits per record.`, "spend the credits over several payments. Nothing was signed.");
   const seen = new Set();
   const out = [];
   for (const credit of credits) {
+    // A lane credit (a pool or curve fill's payout, K28) is a digest the keeper holds in its unspent map: its record is the settlement's CID and its receipt the result's CID, with no
+    // value-record text to read. `KOBJ_CREDITS` states its chain and amount, so they are checked here against this list; the keeper judges the credit itself (kv1-token-sell).
+    if (credit.lane) {
+      const here = credit.chain ?? chainBoxOf("defxn");
+      if (!isKeeperHash(credit.record) || !isKeeperHash(credit.receipt)) refuseKeeperDraft("A lane credit is not a pair of digests.", "the record and receipt CIDs KOBJ_CREDITS states.", "read the credits again. Nothing was signed.");
+      if (here !== chainBox) refuseKeeperDraft(`Credit ${credit.record} is on another chain.`, "a credit of this list's chain.", "cite only credits paid on this chain. Nothing was signed.");
+      if (seen.has(credit.record)) refuseKeeperDraft(`Credit ${credit.record} is cited twice.`, "each credit once.", "cite each credit once. Nothing was signed.");
+      seen.add(credit.record);
+      out.push({ cid: credit.record, receiptCid: credit.receipt, amount: BigInt(credit.amount) });
+      continue;
+    }
     let read;
     try {
       read = readValueRecord(credit.record);
@@ -515,26 +530,61 @@ export function keeperFeeOwed({ feefloor = 0n, feebyte = 0n, feevalue = 0n }, te
   return total > BigInt(feefloor) ? total : BigInt(feefloor);
 }
 
+/** audit120 50: a keeper that refuses a record finally signs a statement of it (K22). When the reply carries one, the hold on that position is
+ *  released if the statement verifies (signature, this network, this list, this position, these exact bytes, a keeper the network lists), so the
+ *  remedy the keeper gives ("sign the record again") works instead of meeting HELD_OTHER_RECORD. Returns true when the hold was dropped. */
+async function releaseOnRefusal(wire, reply, { network, pubHex, slot, pos, text, prev = "" }) {
+  if (reply.kind !== "refused" || !reply.statement) return false;
+  return releaseRefused(wire, { network, pubHex, chain: slot, at: { pos, prevCid: prev }, text, statement: reply.statement, onKeeperList: true });
+}
+
+/** The `KKEEP1` that opened `pubHex`'s list on `chainBox`, read back from the node (`KEEP_FETCH list <key> 0`). A node's answer proves
+ *  nothing, so it is kept only when it reads as a KKEEP1 at position 0 on this chain, signed by `pubHex` itself over its own text (as
+ *  `checkProof` checks an assignment). -> the record's text, or null when the node does not give one that passes. Never throws. */
+export async function keptAssignment(wire, pubHex, chainBox) {
+  try {
+    const got = await wire.keeperFetch(pubHex, 0, chainBox === chainBoxOf("defxn") ? null : chainBox);
+    if (got?.kind !== "ok") return null;
+    const read = readAssignment(got.record);
+    if (read.key !== pubHex || read.position !== 0n || read.chain !== chainBox) return null;
+    return (await verifyEd25519(pubHex, new TextEncoder().encode(read.prefix), read.signature)) ? got.record : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Send one record on a keeper list: read the list's head, open the list with a `KKEEP1` if it has none, then build, review, hold and
  *  `KEEP_SEND` the record `build` makes. The ONE list sender: a payment (`payThroughKeeper`) and a lock (`lockThroughKeeper`,
  *  `flx-keeper-lock-send.mjs`) both go through it, so the opening, the review, the hold and the fee step are written once.
  *
  *  `build(signer, draft)` resolves to `{ text }`, the record signed by `signer`; `draft` is `{ pos, prev, chainBox, keeperRef,
- *  balanceBefore, fee, now }` for the list's next place. `owedOn(text bytes)` answers the fee the record owes, or null to use `fee` as given.
- *  `keeper` is `{ keeper, bondRef }` from `DirectoryLane.keepersOn`; `assignment` is the list's `KKEEP1` text, required once the list is open.
+ *  balanceBefore, fee, now }` for the list's next place, and `build` must stamp the record with `draft.now`, which is read at signature.
+ *  `owedOn(text bytes)` answers the fee the record owes, or null to use `fee` as given. `now` is the clock (a function answering unix ms).
+ *  `keeper` is `{ keeper, bondRef }` from `DirectoryLane.keepersOn`; `assignment` is the list's `KKEEP1` text. When the list is open and no
+ *  assignment is passed, the list's own KKEEP1 is read back from the node (`keptAssignment`) and returned as `assignment`.
  *  `facts` is what the review shows beside the text; `kind` names the record in a refusal.
  *  Resolves to `{ kind: "ok", record, assignment, head, proof }` (`head` the list's head before the record), or the keeper's own refusal
  *  `{ kind: "refused", failure, missing, remedy, step }`. Nothing here calls the record final: hand `proof` to the wallet's check. */
-export async function sendOnList(wire, { signer, network, chainId, keeper, assignment = null, openingBalance = 0n, review, now = Date.now(), build, fee = null, feeRule = null, owedOn = null, facts = {}, kind, recipientKeeper = null, cited = [] }) {
+export async function sendOnList(wire, { signer, network, chainId, keeper, assignment = null, openingBalance = 0n, review, now = Date.now, build, fee = null, feeRule = null, owedOn = null, facts = {}, kind, recipientKeeper = null, cited = [] }) {
   if (typeof review !== "function") throw new SigningGuardRefusal("REVIEW_MISSING", "This record has no review screen, so nobody would see what is signed.", "a review that shows the exact text.", "pass review. Nothing was signed.");
   const chainBox = chainBoxOf(chainId);
   const slot = `keeper-${chainBox}`;
-  const reviewedRecord = async (builder, shown) => {
-    const text = await reviewedBody(signer.pubHex, builder);
-    if ((await review({ text, ...shown })) !== true) throw new SigningGuardRefusal("REVIEW_DECLINED", "The review was not approved.", "an approved review.", "review the record again. Nothing was signed.");
-    return signedAsReviewed(text, (await builder(signer)).text);
+  const clock = typeof now === "function" ? now : () => now;
+  // `builderAt(signer, stamp)` builds the record at time `stamp`. The review is handed the text built when it opens, with
+  // `stampAtSignature: true` so the screen can say the time is set on approval. Once approved, the time is read again and the record is
+  // built at that time; `restampedAsReviewed` refuses it unless M is the only box that moved, and `signedAsReviewed` refuses a signed
+  // record that is not that text plus one signature.
+  const reviewedRecord = async (builderAt, shown) => {
+    const shownAt = clock();
+    const text = await reviewedBody(signer.pubHex, (s) => builderAt(s, shownAt));
+    if ((await review({ text, stampAtSignature: true, ...shown })) !== true) throw new SigningGuardRefusal("REVIEW_DECLINED", "The review was not approved.", "an approved review.", "review the record again. Nothing was signed.");
+    const signedAt = clock();
+    const body = restampedAsReviewed(text, await reviewedBody(signer.pubHex, (s) => builderAt(s, signedAt)));
+    return signedAsReviewed(body, (await builderAt(signer, signedAt)).text);
   };
-  let head = await wire.keeperHead(signer.pubHex);
+  // A key has one list per chain. The key-only head answers for its base-chain list, so a list on a token's chain asks by chain: otherwise a buyer with an FXN list looked open on the token
+  // chain and the record that opens that list was never sent (kv1-token-sell, s20 T9: "does not hold the record that names this list's keeper").
+  let head = await wire.keeperHead(signer.pubHex, chainBox === chainBoxOf("defxn") ? null : chainBox);
   if (head.kind === "error") return { kind: "error", raw: head.raw };
 
   let opened = assignment;
@@ -542,46 +592,55 @@ export async function sendOnList(wire, { signer, network, chainId, keeper, assig
     const prev = await networkRoot(network);
     // The list opens funded only when the genesis set says its owner holds supply (`openingBalance`, from the genesis list's head).
     // The keeper refuses a funded opening from any other key, so a wallet cannot fund itself by asking.
-    const draft = { pos: 0, prev, keeper: keeper?.keeper, chainBox, bondRef: keeper?.bondRef, balanceAfter: BigInt(openingBalance), now };
-    opened = await reviewedRecord((s) => buildKeeperAssignment(s, draft), { kind: KIND_KEEPER_ASSIGNMENT, keeper: keeper?.keeper });
+    const draft = { pos: 0, prev, keeper: keeper?.keeper, chainBox, bondRef: keeper?.bondRef, balanceAfter: BigInt(openingBalance) };
+    opened = await reviewedRecord((s, at) => buildKeeperAssignment(s, { ...draft, now: at }), { kind: KIND_KEEPER_ASSIGNMENT, keeper: keeper?.keeper });
     holdSigned({ network, pubHex: signer.pubHex, chain: slot, pos: 0, text: opened });
     const reply = await wire.keeperSend(opened);
-    if (reply.kind !== "ok") return { ...reply, step: KIND_KEEPER_ASSIGNMENT, assignment: opened };
+    if (reply.kind !== "ok") return { ...reply, step: KIND_KEEPER_ASSIGNMENT, assignment: opened, released: await releaseOnRefusal(wire, reply, { network, pubHex: signer.pubHex, slot, pos: 0, text: opened }) };
     head = { kind: "head", position: 0, cid: reply.recordCid, balance: BigInt(openingBalance) };
   }
-  if (!opened) return { kind: "refused", step: kind, failure: "This wallet does not hold the record that names this list's keeper.", missing: "the list's KKEEP1", remedy: "keep it from the day the list opened, or fetch it with KEEP_GET. Nothing was signed." };
+  // A list opened by an earlier try that failed after its KKEEP1 was filed (or opened in another browser) is open while this wallet holds
+  // no KKEEP1. The list's own first record is read back from the node and kept (2026-11-10 UI check rerun: every later send said "does not
+  // hold the record", and each failed try cost a new FXN ID).
+  if (!opened && head.kind === "head") opened = await keptAssignment(wire, signer.pubHex, chainBox);
+  if (!opened) return { kind: "refused", step: kind, failure: "This wallet does not hold the record that names this list's keeper, and the node did not give it back.", missing: "the list's KKEEP1 (KEEP_FETCH list, position 0), signed by this key", remedy: "ask the list's keeper, or another node that holds it. Nothing was signed." };
 
   const keeperRef = await sha256Hex(opened);
-  const draft = { pos: head.position + 1, prev: head.cid, chainBox, balanceBefore: head.balance, keeperRef, now };
+  const draft = { pos: head.position + 1, prev: head.cid, chainBox, balanceBefore: head.balance, keeperRef };
   let paying = fee;
   if (paying === null) {
     if (!feeRule || !owedOn) throw new SigningGuardRefusal("FEE_MISSING", "This record names no fee.", "a fee, or the network's fee rule.", "pass fee or feeRule. Nothing was signed.");
-    // The fee's digits and the balance's are bytes the fee pays for, so step until the record owes what it states.
+    // The fee's digits and the balance's are bytes the fee pays for, so step until the record owes what it states. A stamp has the
+    // same digit count from 2001 to 2286, so the fee found here holds for the stamp taken at signature.
+    const at = clock();
     paying = 0n;
     for (;;) {
-      const body = await reviewedBody(signer.pubHex, (s) => build(s, { ...draft, fee: paying }));
+      const body = await reviewedBody(signer.pubHex, (s) => build(s, { ...draft, fee: paying, now: at }));
       const owed = owedOn(feeRule, body.length + SIGNATURE_BOX_BYTES);
       if (owed <= paying) break;
       paying = owed;
     }
   }
-  const record = await reviewedRecord((s) => build(s, { ...draft, fee: paying }), { kind, fee: BigInt(paying), ...facts });
+  const record = await reviewedRecord((s, at) => build(s, { ...draft, fee: paying, now: at }), { kind, fee: BigInt(paying), ...facts });
   holdSigned({ network, pubHex: signer.pubHex, chain: slot, pos: draft.pos, text: record });
-  const reply = await wire.keeperSend(record, { recipientKeeper, cited });
-  if (reply.kind !== "ok") return { ...reply, step: kind, record, assignment: opened };
+  // A lane credit carries no path to attach; it is cited in the record and the keeper holds it.
+  const reply = await wire.keeperSend(record, { recipientKeeper, cited: cited.filter((c) => !c.lane) });
+  if (reply.kind !== "ok") return { ...reply, step: kind, record, assignment: opened, released: await releaseOnRefusal(wire, reply, { network, pubHex: signer.pubHex, slot, pos: draft.pos, text: record, prev: draft.prev }) };
   return { kind: "ok", record, assignment: opened, head: draft, fee: paying, proof: { record, path: reply.path, receipt: reply.receipt, assignment: opened, head: null } };
 }
 
 /** Make one keeper payment: read the list's head, open the list with a `KKEEP1` if it has none, then send the `KNXFER2`. `review`
  *  is required and is the page's own screen: `await review({ text, kind, ... })` is handed the exact text the real builder
- *  asks to sign (`reviewedBody`) and answers true to sign it. The signed record is refused unless it is that text
- *  (`signedAsReviewed`), and the bytes are held per position before they are sent (`holdSigned`), so a refused send
- *  cannot lead to a second record at one place. Nothing here calls the payment final: hand `proof` to `checkProof`.
+ *  asks to sign (`reviewedBody`) and answers true to sign it. The time (M) is read again when the review is approved, and the signed
+ *  record is refused unless it is that text with only M moved (`restampedAsReviewed`) plus one signature (`signedAsReviewed`). The bytes
+ *  are held per position before they are sent (`holdSigned`), so a refused send cannot lead to a second record at one place. Nothing
+ *  here calls the payment final: hand `proof` to `checkProof`.
  *
- *  `keeper` is `{ keeper, bondRef }`, from `DirectoryLane.keepersOn`. `assignment` is the list's `KKEEP1` text, required once the
- *  list is open. `credits` are proofs of what this list spends. `fee`, or `feeRule` to pay the least it owes. Resolves to
+ *  `keeper` is `{ keeper, bondRef }`, from `DirectoryLane.keepersOn`. `assignment` is the list's `KKEEP1` text; when the list is open and
+ *  none is passed, it is read back from the node (`keptAssignment`) and returned. `credits` are proofs of what this list spends. `fee`, or
+ *  `feeRule` to pay the least it owes. `now` is the clock (unix ms) read at each signature. Resolves to
  *  `{ kind: "ok", record, assignment, proof, balanceAfter }`, or the keeper's own refusal `{ kind: "refused", failure, missing, remedy, step }`. */
-export async function payThroughKeeper(wire, { signer, network, chainId, keeper, assignment = null, toKeyHex, amount, fee = null, feeRule = null, memo = "", credits = [], recipientKeeper = null, openingBalance = 0n, review, now = Date.now() }) {
+export async function payThroughKeeper(wire, { signer, network, chainId, keeper, assignment = null, toKeyHex, amount, fee = null, feeRule = null, memo = "", credits = [], recipientKeeper = null, openingBalance = 0n, review, now = Date.now }) {
   const sent = await sendOnList(wire, {
     signer, network, chainId, keeper, assignment, openingBalance, review, now, fee, feeRule, recipientKeeper, cited: credits, kind: KIND_KEEPER_TRANSFER,
     build: (s, d) => buildKeeperTransfer(s, { ...d, toKeyHex, chainBox: d.chainBox, memo, amount, credits }),
@@ -590,4 +649,18 @@ export async function payThroughKeeper(wire, { signer, network, chainId, keeper,
   });
   if (sent.kind !== "ok") return sent;
   return { kind: "ok", record: sent.record, assignment: sent.assignment, balanceAfter: readValueRecord(sent.record).balanceAfter, proof: sent.proof };
+}
+
+/** The lane credits `key` holds on one chain, from `KOBJ_CREDITS<TAB><key>`: a fill's payout (a bought token on the token's chain, a sold token's FXN on the base chain). Each is
+ *  `{ lane: true, record, receipt, amount, chain }`, ready to pass as `credits` to `payThroughKeeper`, which cites it in the record. A reply from a node that states no chain
+ *  means the base chain. -> the credits on `chainBox`, oldest first; empty when there are none (never a guess). */
+export async function laneCreditsFor(wire, key, chainBox) {
+  const reply = String(await wire.send(`KOBJ_CREDITS\t${key}`));
+  const base = chainBoxOf("defxn");
+  return reply
+    .split("\n")
+    .filter((l) => l.startsWith("KOBJ_CREDIT\t"))
+    .map((l) => l.split("\t"))
+    .map((c) => ({ lane: true, record: c[1], receipt: c[2], amount: BigInt(c[3]), chain: c[4] && c[4].length ? c[4] : base }))
+    .filter((c) => c.chain === chainBox);
 }

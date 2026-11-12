@@ -27,6 +27,9 @@
                     it: `$K/genesis-fxn-id/genesis.pub` once the run's node.env names it. Empty means not filed: the
                     gateway renders nothing and the Domains page claims nothing, and both say so.
 
+   genesisKeyEnds OWNER VALUE. The unix second the genesis key's powers end (the network's genesiskeyend ruling). 0 means not
+                    filed. A name proof is refused when its claim was made at or after it (audit120 23); pass it to verifyDomainProof.
+
    The seat plan is the owner's to confirm, and finality may move to home validators. A change is one edit here; the
    pins then copy it to each product. Pure and browser-first: no imports. */
 
@@ -42,6 +45,7 @@ export const NETWORKS = Object.freeze({
     ]),
     gate: Object.freeze({ url: 'https://gate.defxn.com', committeeSha256: '1f326d502d464e47d27c525eac2ce73dec2d119ddf8aa12ba83c4a89e90a57f0' }),
     genesisPubHex: '',
+    genesisKeyEnds: 0,
   }),
 });
 
@@ -65,6 +69,8 @@ export function networkListRefusal(networks = NETWORKS) {
     const bad = seats.find((s) => typeof s?.name !== 'string' || !LABEL.test(s.name) || !IPV4.test(s?.address ?? ''));
     if (bad) return `${network}: ${JSON.stringify(bad)} is not a seat (a name and an IPv4 address).`;
     if (genesisPubHex !== '' && !HEX64.test(genesisPubHex ?? '')) return `${network}: the genesis key is not 64 lowercase hex.`;
+    const { genesisKeyEnds } = entry;
+    if (genesisKeyEnds !== undefined && (!Number.isSafeInteger(genesisKeyEnds) || genesisKeyEnds < 0)) return `${network}: the genesis key end is not a unix second (0 means not filed).`;
     if (gate !== undefined && (!HTTPS_ORIGIN.test(gate?.url ?? '') || !HEX64.test(gate?.committeeSha256 ?? ''))) return `${network}: the gate is not an https origin with the committee file's sha256 (64 lowercase hex).`;
   }
   return null;
@@ -92,6 +98,7 @@ export function networkConfig(network = PAGE_NETWORK) {
     seats: entry.seats,
     gate: entry.gate ?? null,
     genesisPubHex: entry.genesisPubHex,
+    genesisKeyEnds: entry.genesisKeyEnds ?? 0,
   });
 }
 

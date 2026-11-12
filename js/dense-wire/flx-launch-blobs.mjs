@@ -291,6 +291,47 @@ export function renderOutflowField({ treasury, pool }) {
   return `${three(treasury)};${three(pool)}`;
 }
 
+const KEY64 = /^[0-9a-f]{64}$/;
+const DAY_SECS = 86_400;
+const refuseEconomy = (failure, missing, remedy) => {
+  throw new LaunchBlobError("EconomyRefused", failure, missing, remedy);
+};
+const limitsText = (v) => String(v).split(",").map((x) => x.trim()).join("\t");
+
+/**
+ * The economy blob, `launch_economy::LaunchEconomy::render` byte for byte (pinned by fixtures/launch-create-vector.tsv).
+ * V1 when no `fees` are given, V2 with `fees: { mm: ["flat", bps] | ["schedule", r0, b0, r1, b1, r2], venueBps, venueSplit: [providers, insurance, treasury], lpPips }`.
+ * `outflow: { treasury, pool, raise?: [treasury, pool] }`, each limit `"<minute>,<hour>,<day>"` with `-` for none.
+ * It refuses the bounds the owner set (signer and recovery apart, split sums to 10,000 with insurance at least 1,700 and creator at most 3,500,
+ * vesting at least 90 days, 8 to 40 tranches, fee hold 7 to 30 days) before anything is locked. The fee numbers are checked by the node
+ * (`FeeSchedule::validate`), which refuses by name at the launch.
+ */
+export function renderEconomyBlob({ signer, recovery, lpSplit = [4000, 3000, 2000, 1000], vesting = [90 * DAY_SECS, 8, 90 * DAY_SECS], feeHoldSecs = 7 * DAY_SECS, fees, outflow }) {
+  if (!KEY64.test(String(signer)) || !KEY64.test(String(recovery))) refuseEconomy("The swap signer or recovery key is not a public key", "two 64-character lowercase hex public keys", "give both public keys in hex");
+  if (signer === recovery) refuseEconomy("The recovery key is the signer key", "a recovery key separate from the signer", "use a separate offline key for recovery; a leaked signer key must not be able to hand itself on");
+  const [t, c, i, p] = lpSplit.map(Number);
+  const sum = t + c + i + p;
+  if (sum !== 10000) refuseEconomy(`The LP fee split sums to ${sum} bps, not 10000`, "four shares that sum to exactly 10000 bps", "make treasury + creator + insurance + providers equal 100 %");
+  if (i < 1700) refuseEconomy(`Insurance share ${i} bps is below the 1700 bps floor`, "an insurance share of at least 1700 bps", "raise the insurance share to at least 17 %");
+  if (c > 3500) refuseEconomy(`Creator share ${c} bps is above the 3500 bps cap`, "a creator share of at most 3500 bps", "lower the creator share to at most 35 %");
+  if (p === 0) refuseEconomy("The providers' share is 0", "a providers' share above 0 bps", "give the providers who run this launch's venue a share above 0");
+  const [first, tranches, interval] = vesting.map(Number);
+  if (first < 90 * DAY_SECS || interval < 90 * DAY_SECS) refuseEconomy("Creator vesting unlocks sooner than every 90 days", "a first unlock and an interval of at least 90 days each", "start the first unlock at least 90 days after graduation and space unlocks at least 90 days apart");
+  if (!(tranches >= 8 && tranches <= 40)) refuseEconomy(`Creator vesting has ${tranches} tranches`, "between 8 and 40 tranches", "use between 8 and 40 tranches");
+  if (!(feeHoldSecs >= 7 * DAY_SECS && feeHoldSecs <= 30 * DAY_SECS)) refuseEconomy(`Fee hold of ${feeHoldSecs} seconds is outside 7-30 days`, "a fee hold between 604800 and 2592000 seconds", "hold fees between 7 and 30 days");
+  let text = `${fees ? "FLX-LAUNCH-ECONOMY-V2" : "FLX-LAUNCH-ECONOMY-V1"}\nsigner\t${signer}\nrecovery\t${recovery}\nlp-split\t${t}\t${c}\t${i}\t${p}\nvesting\t${first}\t${tranches}\t${interval}\nfee-hold\t${feeHoldSecs}`;
+  if (fees) {
+    const [kind, ...rates] = fees.mm;
+    if (!((kind === "flat" && rates.length === 1) || (kind === "schedule" && rates.length === 5))) refuseEconomy("The market-making fee is not flat or a schedule", '["flat", bps] or ["schedule", r0, b0, r1, b1, r2]', "pass one of the two shapes");
+    text += `\nmm\t${[kind, ...rates].join("\t")}\nvenue\t${[fees.venueBps, ...fees.venueSplit].join("\t")}\nlp\t${fees.lpPips}`;
+  }
+  if (outflow) {
+    text += `\noutflow-treasury\t${limitsText(outflow.treasury)}\noutflow-pool\t${limitsText(outflow.pool)}`;
+    if (outflow.raise) text += `\noutflow-raise-treasury\t${limitsText(outflow.raise[0])}\noutflow-raise-pool\t${limitsText(outflow.raise[1])}`;
+  }
+  return text;
+}
+
 /** Owner ruling 2026-11-04: the founding of a chain's DAO, `chain_dao::ChainFounding::render`. The council is sorted and listed once. */
 export function renderChainFounding({ chain, threshold, council, registered, votesCid, feeLock }) {
   const seats = [...new Set(council)].sort();

@@ -59,6 +59,7 @@ import { fileHoldStore } from "./flx-hold-file-store.mjs";
 import { GENESIS_PREV, NOT_NETWORK_BOUND, networkRoot, signingNetworkRefusal } from "./flx-builders.mjs";
 import { sha256Hex, verifyHex } from "./flx-crypto.mjs";
 import { WITNESS_NODES } from "./flx-network-witnesses.mjs";
+import { splitRefusalStatement } from "./flx-reply-ok.mjs";
 export { NOT_NETWORK_BOUND, WITNESS_NODES };
 
 export class SigningGuardRefusal extends Error {
@@ -348,15 +349,10 @@ export function refusedByName(reply) {
 /** K22: the word before a refusal statement on an `ERR` line, then the statement as hex of its UTF-8. */
 const REFUSED_FIELD = "REFUSED";
 
-/** K22: a refusal's reason and its statement apart. A wire that parsed `ERR` keeps both in `reason`. */
+/** K22: a refusal's reason and its statement apart. A wire that parsed `ERR` keeps both in `reason`; the split itself is `splitRefusalStatement` (flx-reply-ok.mjs). */
 function withoutStatement(reply) {
-  const parts = String(reply.reason ?? "").split("\t");
-  const at = parts.lastIndexOf(REFUSED_FIELD);
-  if (at < 0 || at !== parts.length - 2) return { reason: reply.reason, statement: reply.statement ?? null };
-  const hex = parts[at + 1];
-  if (!/^([0-9a-f]{2})+$/.test(hex)) return { reason: reply.reason, statement: null };
-  const text = new TextDecoder().decode(Uint8Array.from(hex.match(/../g), (h) => parseInt(h, 16)));
-  return { reason: parts.slice(0, at).join("\t"), statement: text };
+  const split = splitRefusalStatement(reply.reason);
+  return split.statement === null ? { reason: reply.reason, statement: reply.statement ?? null } : split;
 }
 
 /** K22: the statement's seven signed fields and its signature, or null when it does not read as one. */
@@ -380,9 +376,11 @@ async function keepersAt(node, at) {
 /** K22: true when `statement` is one this guard may release a hold on: the signature verifies, it names this network,
  *  this list, this position and this record's CID, and its key is on the keeper list at its M by the node and every
  *  witness. A node's own word about its own listing counts for nothing, so a disagreement or a read that fails is false. */
-export async function refusalStatementHolds(wire, { network, pubHex, chain, at, text, statement }) {
+export async function refusalStatementHolds(wire, { network, pubHex, chain, at, text, statement, onKeeperList = false }) {
   const s = readRefusalStatement(statement);
-  if (!s || s.network !== network || s.list !== (chain ? `${pubHex}:${chain}` : pubHex) || s.pos !== at.pos || s.record !== (await sha256Hex(text))) return false;
+  // A keeper list is named by the kernel as the key, or `key:<chain>` (lane_key); the page's hold slot for it is `keeper-<chain box>`, so the list is matched by its key.
+  const listOk = onKeeperList ? (list) => list === pubHex || list.startsWith(`${pubHex}:`) : (list) => list === (chain ? `${pubHex}:${chain}` : pubHex);
+  if (!s || s.network !== network || !listOk(s.list) || s.pos !== at.pos || s.record !== (await sha256Hex(text))) return false;
   try {
     if (!(await verifyHex(s.keeper, s.signed, s.signature))) return false;
   } catch {
@@ -408,22 +406,26 @@ export function keptRefusal({ network, pubHex, chain, pos }) {
   return typeof raw === "string" ? raw : null;
 }
 
-/** K22: drops the hold of `text` at `at.pos` after the node refused it by name, when its signed statement holds
+/** K22: (audit120 50: `onKeeperList` releases a keeper-list slot on the statement alone) drops the hold of `text` at `at.pos` after the node refused it by name, when its signed statement holds
  *  (refusalStatementHolds) and the node and every witness still show that position empty at the same previous record
  *  (chainPosition). The statement stays where the hold was. Returns true when dropped. No statement, a statement that
  *  does not hold, a hold of other bytes, a moved head, or a head that cannot be read keeps the hold, and false is
  *  returned: the hold stays until a second node shows the position filled (releaseHeld). */
-export async function releaseRefused(wire, { network, pubHex, chain, at, text, statement }) {
+export async function releaseRefused(wire, { network, pubHex, chain, at, text, statement, onKeeperList = false }) {
   const held = heldAt({ network, pubHex, chain });
   if (!held || held.pos !== at.pos || held.text !== text) return false;
-  if (!statement || !(await refusalStatementHolds(wire, { network, pubHex, chain, at, text, statement }))) return false;
-  let now;
-  try {
-    now = await chainPosition(wire, pubHex, chain);
-  } catch {
-    return false;
+  if (!statement || !(await refusalStatementHolds(wire, { network, pubHex, chain, at, text, statement, onKeeperList }))) return false;
+  // On a keeper list the keeper's own signed refusal is the evidence: the list is not a node chain, so no node HEAD shows its place, and the
+  // keeper signed never to receipt these exact bytes (check.rs, K22). On a node chain the node and every witness must still show the place empty.
+  if (!onKeeperList) {
+    let now;
+    try {
+      now = await chainPosition(wire, pubHex, chain);
+    } catch {
+      return false;
+    }
+    if (now.pos !== at.pos || now.prevCid !== at.prevCid) return false;
   }
-  if (now.pos !== at.pos || now.prevCid !== at.prevCid) return false;
   holds().delete(holdKey({ network, pubHex, chain }));
   holds().set(refusalKey({ network, pubHex, chain, pos: at.pos }), statement);
   return true;
@@ -459,6 +461,27 @@ export async function sendGuarded(wire, network, line, send = (l) => wire.send(l
   // bytes are held before they leave the page, as submitAtPosition does.
   if (held) holdSigned({ network, ...held });
   return send(line);
+}
+
+/** The network a line without its own record is checked against: the caller's when it knows one, else the node's own answer. When the node names
+ *  none, `undefined` is returned, which `refuseOtherNetwork` refuses by name (NETWORK_UNNAMED) before anything is sent. */
+async function networkOrNodes(wire, network) {
+  return network ?? (await nodeNetwork(wire)) ?? undefined;
+}
+
+/** kv1-web-fixes (candidate gate on b05c8ae6): sends one line a page built (a keeper send, a commit, a reveal, a gov-lane record, a blob, a
+ *  head read) through the network check, for a caller that has no record position to hold. It is `sendGuarded` with the network defaulted to the
+ *  node's own, so a node that names no network is refused and nothing is sent. Why one helper: token-create and launch-live added eight raw
+ *  `wire.send` and `wire.submit` calls in two files, each of which would have had to repeat the same three lines. Returns the node's reply text. */
+export async function sendNodeLine(wire, line, network) {
+  return sendGuarded(wire, await networkOrNodes(wire, network), line, (l) => (typeof wire.send === "function" ? wire.send(l) : wire.sendLine(l)));
+}
+
+/** `sendNodeLine` for a record sent under a command tag, answered as `wire.submit` answers (`{ kind: "ok", cid }` or a refusal). The genesis a
+ *  filer sends before its first record is the one use: it has no earlier position, so `submitAtPosition` cannot hold it. */
+export async function submitNodeRecord(wire, kind, text, network) {
+  await refuseOtherNetwork(wire, await networkOrNodes(wire, network));
+  return sender(wire)(kind, text);
 }
 
 /** Round 12 (flooder ZD3-1): the CID to chain on after an ok reply: sha256 of the signed text, computed here, the CID
@@ -563,6 +586,25 @@ export async function releaseHeld(witness, { network, pubHex, chain }) {
   return true;
 }
 
+/** Drops the hold of bytes a keeper REFUSED by name at its lane door, the one refusal that carries no signed statement (K22 statements exist for keeper lists). The page
+ *  offers this as a button after such a refusal and never calls it by itself: a hold keeps a lying node from publishing refused bytes after the key signed another record
+ *  at that place, which would freeze the key. So the hold drops only when the node and every witness still show the held position EMPTY, at the same previous record
+ *  (`chainPosition` refuses a disagreement), and the caller names the exact bytes it saw refused (`text`). A hold of other bytes stays. A position that is no longer empty
+ *  stays held too: that record may have landed, and `releaseHeld` is the way out. Returns true when dropped, false when nothing was held. */
+export async function releaseUnlanded(wire, { network, pubHex, chain, text }) {
+  const held = heldAt({ network, pubHex, chain });
+  if (!held) return false;
+  if (held.text !== text) {
+    throw new SigningGuardRefusal("HELD_OTHER_RECORD", "The record held at this position is not the one that was refused.", "the refused record's own bytes.", "refresh the page and look at what was refused. The hold stays, so no second record is signed there.");
+  }
+  const now = await chainPosition(wire, pubHex, chain);
+  if (now.pos !== held.pos) {
+    throw new SigningGuardRefusal("HELD_NOT_EMPTY", `The nodes say this key's next position is ${now.pos}; the refused record is at ${held.pos}, so it may have landed.`, `a node and every witness that show position ${held.pos} empty.`, "wait a moment and read again. The hold stays, so no second record is signed there.");
+  }
+  holds().delete(holdKey({ network, pubHex, chain }));
+  return true;
+}
+
 // Round 12 (flooder ZD3-3, the Bybit and Ledger lesson: what the signer sees must be what is signed). A review that
 // renders its own copy of the record ("a second builder") can drift from the bytes the real builder signs, and nothing
 // compared them. These two are the one rule: the review shows the text the REAL builder asks to sign (reviewedBody runs
@@ -598,4 +640,47 @@ export function signedAsReviewed(reviewed, signedText) {
     );
   }
   return text;
+}
+
+// Stamp at signature (2026-11-10 UI check rerun, keeper-work/ui-check-2026-11-10). A ledger record's `M` box is its time in unix ms, and
+// a node admits a transfer stamped within +-10 s of its own clock (`TransferStampOutsideWindow`, chain_server.rs). That window is a security
+// rule and stays. A person may read a review for longer than 10 s, and a first send has two reviews (the KKEEP1, then the payment), so a
+// time taken before the review was stale by the time it was signed. So the review shows the record as built when it opened, the time is
+// taken again when the person approves, and this rule refuses the text to sign unless its M box is the only box that moved. The wallet's
+// own signer (FXN Browser, claim-review.js) applies the same rule before it signs, so neither side has to trust the other with it.
+
+/** How far the stamp of a record may be from the signer's clock when it is signed. A stamp read at signature is milliseconds old; this
+ *  leaves room for a slow builder and stays well inside the node's 10 s window. */
+export const STAMP_AT_SIGNATURE_SLACK_MS = 5_000;
+const LEDGER_STAMP = /^(G[0-9a-f]{64}-YLEDGERENTRY-V1-)M(0|[1-9][0-9]{0,15})(-[\s\S]*)$/;
+
+/** The time box of a ledger record's text: `{ head, ms, rest }` around the `M<digits>` that follows `G<key>-YLEDGERENTRY-V1`, or null
+ *  when the text does not open a ledger record. */
+export function ledgerStampOf(text) {
+  const m = LEDGER_STAMP.exec(String(text ?? ""));
+  return m ? { head: m[1], ms: Number(m[2]), rest: m[3] } : null;
+}
+
+/** Refuses `restamped` unless it is `reviewed` with only its M box changed. With `nowMs`, also refuses a stamp more than
+ *  STAMP_AT_SIGNATURE_SLACK_MS from that clock, so a text with an old time cannot pass as stamped at signature. Returns `restamped`. */
+export function restampedAsReviewed(reviewed, restamped, { nowMs = null } = {}) {
+  const was = ledgerStampOf(reviewed);
+  const is = ledgerStampOf(restamped);
+  if (!was || !is || was.head !== is.head || was.rest !== is.rest) {
+    throw new SigningGuardRefusal(
+      "REVIEW_MISMATCH",
+      "The record to sign differs from the one shown for review in more than its time.",
+      "a record whose every box but M is the reviewed text, byte for byte.",
+      "do not sign it: review the record again. Nothing was signed.",
+    );
+  }
+  if (nowMs !== null && Math.abs(is.ms - nowMs) > STAMP_AT_SIGNATURE_SLACK_MS) {
+    throw new SigningGuardRefusal(
+      "STAMP_NOT_AT_SIGNATURE",
+      `The record is stamped ${is.ms} ms, ${Math.abs(is.ms - nowMs)} ms from this signer's clock.`,
+      `a stamp within ${STAMP_AT_SIGNATURE_SLACK_MS} ms of the moment it is signed.`,
+      "build the record again at signing time. Nothing was signed.",
+    );
+  }
+  return String(restamped);
 }

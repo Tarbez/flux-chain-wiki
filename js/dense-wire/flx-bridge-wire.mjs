@@ -113,9 +113,10 @@ export function parseSubmitReply(reply) {
   return { kind: "error", raw: String(reply) };
 }
 
-/** `BRIDGE_MINT_PROPOSE`: open the quorum ceremony for one deposit's mint. Each member then signs `bridgeMintVoteCoveredBytes`. */
-export async function bridgeMintPropose(wire, { daoId, assetId, to, amount, depositRef }) {
-  return parseMintProposeReply(await wire.send(`BRIDGE_MINT_PROPOSE\t${daoId}\t${assetId}\t${to}\t${BigInt(amount)}\t${depositRef}`));
+/** `BRIDGE_MINT_PROPOSE`: open the quorum ceremony for one deposit's mint. Each member then signs `bridgeMintVoteCoveredBytes`. `txid` and
+ *  `outputIndex` are what `depositRef` was derived from (`bridgeDepositRef`): the node derives it again and refuses one that differs. */
+export async function bridgeMintPropose(wire, { daoId, assetId, to, amount, depositRef, txid, outputIndex }) {
+  return parseMintProposeReply(await wire.send(`BRIDGE_MINT_PROPOSE\t${daoId}\t${assetId}\t${to}\t${BigInt(amount)}\t${depositRef}\t${txid}\t${BigInt(outputIndex)}`));
 }
 
 /** `BRIDGE_MINT_SIGN`: one member's vote. The vote that reaches quorum returns the votes blob CID to cite in `KBMINT1`. */

@@ -3,7 +3,8 @@
 // Four record kinds (flux-launchpad docs/BRIDGE.md, "The node primitive"):
 //   KBASSET1  a bridged asset's declaration, authorized by the bridge DAO's quorum
 //   KBMINT1   a quorum mint against ONE origin-chain deposit (once per deposit_ref, ever)
-//   KBBURN1   the holder burns, naming the origin-chain destination; the record CID is the withdrawal id
+//   KBBURN1   the holder burns, naming the origin-chain destination; the record CID is the withdrawal id (a keeper network refuses it)
+//   KBBURN2   KBBURN1 that also cites how many records of the holder's keeper list the holder had seen (final-audit-4 C3)
 //   KBREL1    the quorum links a burn to the origin-chain transaction that paid it
 //
 // Every builder renders the exact `format!` layout of its Rust twin; the
@@ -18,13 +19,14 @@
 // asset's smallest DEFXN unit. Exports only; no top-level work.
 
 import { hexOfUtf8 } from "./flx-dumb-parser.mjs";
-import { hexOfUtf8C } from "./flx-native-transfer.mjs";
+import { hexOfUtf8C, payThroughKeeper } from "./flx-native-transfer.mjs";
 import { coveredBytes } from "./flx-dao-builders.mjs";
 import { MAX_AMOUNT, MAX_DECIMALS } from "./flx-amount.mjs";
 
 export const BRIDGE_KIND_ASSET = "KBASSET1";
 export const BRIDGE_KIND_MINT = "KBMINT1";
 export const BRIDGE_KIND_BURN = "KBBURN1";
+export const BRIDGE_KIND_BURN2 = "KBBURN2";
 export const BRIDGE_KIND_RELEASE = "KBREL1";
 
 export const BRIDGE_ASSET_VOTE_DOMAIN = "FLX-BRIDGE-ASSET-VOTE-V1\0";
@@ -67,9 +69,45 @@ function position(pos, prevCid, what) {
   if (!KEY.test(prevCid)) throw new Error(`${what}: prevCid must be the previous record's CID (64 hex)`);
 }
 
-/** `deposit_ref`: sha256("<origin chain>:<txid>:<output index>"), hex. One deposit's identity; a mint is once-only by it. */
-export async function bridgeDepositRef(originChain, txid, outputIndex) {
-  return sha256Hex(new TextEncoder().encode(`${originChain}:${txid}:${outputIndex}`));
+/** `DEPOSIT_REF_DOMAIN`: the tag a deposit's reference is hashed under, distinct from every vote domain. */
+export const DEPOSIT_REF_DOMAIN = "FLX-BRIDGE-DEPOSIT-REF-V1\0";
+
+/** `canonical_origin_text`: one spelling of an origin-chain hash or address. Hex text (with or without `0x`/`0X`) is its lowercase hex
+ *  without the prefix; any other text (case-sensitive base58 or bech32) is itself. `0xAB..`, `ab..` and `0XAB..` are one transaction. */
+export function canonicalOriginText(text) {
+  const m = /^(?:0[xX])?([0-9a-fA-F]+)$/.exec(text);
+  return m ? m[1].toLowerCase() : text;
+}
+
+/** `deposit_ref`: the hash of the DEPOSIT_REF_DOMAIN and, length-prefixed like every vote, the declared asset's assetId, originChain,
+ *  canonical originAsset and canonical vault, then the canonical transaction id and the output index as 16 hex digits. One real deposit
+ *  has one reference however its hash is typed, and a different asset, chain, origin asset or vault has a different one. `asset` is a
+ *  BRIDGE_ASSETS row (`depositAssets`): the declaration, never what a person typed. `outputIndex` is a whole number (number or bigint
+ *  below 2^64), never text: "0" and "00" are one index and the caller says which. The node recomputes it from the same transaction id and
+ *  index and refuses a proposal whose reference differs (`mint_propose`). */
+export async function bridgeDepositRef(asset, txid, outputIndex) {
+  if (!isOriginText(txid)) throw new Error("bridgeDepositRef: the transaction id must be 1-128 printable ASCII characters with no space");
+  if (!ID.test(asset?.assetId) || !ID.test(asset?.originChain) || !isOriginText(asset?.originAsset) || !isOriginText(asset?.vault)) {
+    throw new Error("bridgeDepositRef: the asset must be a BRIDGE_ASSETS row with assetId, originChain, originAsset and vault");
+  }
+  if (!(typeof outputIndex === "number" || typeof outputIndex === "bigint") || !Number.isInteger(Number(outputIndex)) || BigInt(outputIndex) < 0n || BigInt(outputIndex) >= 2n ** 64n) {
+    throw new Error("bridgeDepositRef: the output index must be a whole number, 0 or more, as a number or bigint");
+  }
+  const index = BigInt(outputIndex).toString(16).padStart(16, "0");
+  return sha256Hex(coveredBytes(DEPOSIT_REF_DOMAIN, [asset.assetId, asset.originChain, canonicalOriginText(asset.originAsset), canonicalOriginText(asset.vault), canonicalOriginText(txid), index]));
+}
+
+/** The facts of a transaction a member read from the origin chain: `{ network, to, originAsset, amountUnits, tx, outputIndex }`, `originAsset`
+ *  being `native` for the chain's coin or the token's contract address, `to` the address that received it, `network` the origin chain's name.
+ *  Returns the problems with using it for a mint of `asset` (a BRIDGE_ASSETS row); an empty list means it is the declared asset, on the declared
+ *  chain, paid to the declared vault. Why this exists (audit bridge-5): the member tool printed the transaction's asset and left the comparison
+ *  to a person, so a worthless ERC-20 sent to the vault could be voted in as the native coin. Addresses compare in their canonical spelling. */
+export function checkDepositAgainstAsset(asset, read) {
+  const problems = [];
+  if (read.network !== asset.originChain) problems.push(`it is on ${read.network}, the asset ${asset.assetId} is declared on ${asset.originChain}`);
+  if (canonicalOriginText(read.originAsset) !== canonicalOriginText(asset.originAsset)) problems.push(`it paid ${read.originAsset}, the asset ${asset.assetId} is declared as ${asset.originAsset}`);
+  if (canonicalOriginText(read.to) !== canonicalOriginText(asset.vault)) problems.push(`it paid ${read.to}, not the declared vault ${asset.vault}`);
+  return problems;
 }
 
 /** `BridgeAssetSpec::check`. Throws a named error for anything the node refuses on shape. */
@@ -185,6 +223,36 @@ export async function bridgeBurn(holder, pos, prevCid, assetId, amount, destinat
     holder,
     `G${holder.pubHex}-Y${Y}-V1-M${burnedAt}-H${hexOfUtf8(holder.pubHex)}-K${BRIDGE_KIND_BURN}-W${hexOfUtf8(destination)}` +
       `-J${pos}-C${prevCid}-C${hexOfUtf8C(assetId)}-T${n}NATIVE`,
+  );
+}
+
+/** The recipient a holder pays on its own list to burn units of `assetId` (`flx_cap_ledger::bridge_burn_sink`): `sha256("fxn-bridge-burn:<asset>")`, hex. */
+export const bridgeBurnSink = (assetId) => sha256Hex(new TextEncoder().encode(`fxn-bridge-burn:${assetId}`));
+
+/** Step one of a burn on a keeper network: pay `amount` base units of `assetId` to the burn sink from the holder's own keeper list (a plain `KNXFER2`,
+ *  `payThroughKeeper`). Resolves to `{ kind: "ok", proof }`, the `{ record, path, receipt }` the burn cites, or the keeper's own refusal. A holder's value is spent
+ *  on its list only, so a second spend of it is refused by the list's keeper (audit 6 D1, D5). */
+export async function payBurnSink(wire, assetId, amount, listArgs) {
+  const paid = await payThroughKeeper(wire, { ...listArgs, chainId: assetId, toKeyHex: await bridgeBurnSink(assetId), amount: BigInt(amount), memo: "bridge burn" });
+  if (paid.kind !== "ok") return paid;
+  return { kind: "ok", proof: { record: paid.proof.record, path: paid.proof.path, receipt: paid.proof.receipt }, balanceAfter: paid.balanceAfter };
+}
+
+/** `build_bridge_burn2`: a `KBBURN2`, the burn a keeper network takes. It burns exactly the payment to the asset's burn sink that `proof` (`{ record, path, receipt }`,
+ *  from `payBurnSink`) proves, and every node proves that payment from these three texts alone. The proof box is the burn grammar's payload (`BURN2_GRAMMAR`:
+ *  `record<TAB>path<TAB>receipt`, each as hex of UTF-8) as hex of UTF-8. */
+export async function bridgeBurn2(holder, pos, prevCid, assetId, amount, destination, burnedAt, proof) {
+  if (!ID.test(assetId)) throw new Error("bridgeBurn2: assetId must be 3-32 lowercase letters or digits");
+  if (!isOriginText(destination)) throw new Error("bridgeBurn2: destination must be 1-128 printable ASCII characters with no space");
+  if (!proof || !proof.record || !proof.path || !proof.receipt) throw new Error("bridgeBurn2: proof must be the record, path and receipt of your payment to the burn sink (payBurnSink)");
+  const n = units(amount, "bridgeBurn2");
+  position(pos, prevCid, "bridgeBurn2");
+  millis(burnedAt, "bridgeBurn2");
+  const payload = ["record", hexOfUtf8(proof.record), "path", hexOfUtf8(proof.path), "receipt", hexOfUtf8(proof.receipt)].join("\t");
+  return signed(
+    holder,
+    `G${holder.pubHex}-Y${Y}-V1-M${burnedAt}-H${hexOfUtf8(holder.pubHex)}-K${BRIDGE_KIND_BURN2}-W${hexOfUtf8(destination)}` +
+      `-J${pos}-C${prevCid}-C${hexOfUtf8C(assetId)}-C${hexOfUtf8(payload)}-T${n}NATIVE`,
   );
 }
 

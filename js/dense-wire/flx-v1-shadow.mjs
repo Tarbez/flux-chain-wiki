@@ -134,11 +134,26 @@ export function chainAwareLetters(door, text) {
   slices(door, text, blocks.some((b) => b === "") ? null : blocks.map((b) => (b.startsWith("CHAIN") ? "CHAIN" : b[0])));
 }
 
+// A page asks one record for several boxes in a row, and each lookup used to split it and label every box again
+// (8 lookups 4,784 ns, node v24.9.0 on flx-eul-4c). The split and the labels are a pure function of the text, so the
+// last record's are kept: the comparison is the same and runs on the same labels.
+let lastText = null;
+let lastSplit = null;
+function split(text) {
+  const s = String(text);
+  if (s !== lastText) {
+    const blocks = s.split("-");
+    lastSplit = { blocks, labels: blocks.map((b) => labelOf(b)) };
+    lastText = s;
+  }
+  return lastSplit;
+}
+
 /** A door that looked up the `nth` box labelled `label` and found `old` (its value after `label`, or null). */
 export function lookup(door, text, label, nth, old) {
   if (!on()) return;
-  const blocks = String(text).split("-");
-  const found = blocks.filter((b) => sameLabel(label, labelOf(b)))[nth];
+  const { blocks, labels } = split(text);
+  const found = blocks.filter((_, i) => sameLabel(label, labels[i]))[nth];
   const now = found === undefined ? null : found.slice(label.length);
   door.count(now !== old);
   if (now !== old) difference(door, text, old === null ? `${label}[${nth}] absent` : `${label}[${nth}] = ${old}`, now === null ? `${label}[${nth}] absent` : `${label}[${nth}] = ${now}`);

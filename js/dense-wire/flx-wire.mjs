@@ -914,14 +914,20 @@ export class WireClient {
    *  keeper's reply is the proof itself; `flx-finality-proof.mjs` checks it, and nothing here calls it final. `cited` attaches
    *  the proof of each credit the record spends.
    *    -> KEEP_SEND_OK<TAB><record cid><TAB><path><TAB><receipt>
-   *    -> KEEP_SEND_ERR<TAB><failure><TAB><missing><TAB><remedy> */
+   *    -> KEEP_SEND_ERR<TAB><failure><TAB><missing><TAB><remedy>[<TAB>REFUSED<TAB><statement as hex of UTF-8>]
+   *  A final refusal carries the keeper's signed statement (K22); it is returned as `statement`, so the sender can release its hold on
+   *  verifying it (audit120 50). Dropping it left every remedy the user was given looping back into HELD_OTHER_RECORD. */
   async keeperSend(record, { recipientKeeper = null, cited = [] } = {}) {
     const fields = ["KEEP_SEND", record];
     if (recipientKeeper || cited.length > 0) fields.push(recipientKeeper || "-");
     for (const c of cited) fields.push(c.receipt, c.path, c.record);
     const parts = (await this._send(fields.join("\t"))).replace(/[\r\n]+$/, "").split("\t");
     if (parts[0] === "KEEP_SEND_OK") return { kind: "ok", recordCid: parts[1], path: parts[2], receipt: parts[3] };
-    if (parts[0] === "KEEP_SEND_ERR") return { kind: "refused", failure: parts[1], missing: parts[2], remedy: parts[3] };
+    if (parts[0] === "KEEP_SEND_ERR") {
+      const hex = parts[4] === "REFUSED" && parts.length === 6 ? parts[5] : "";
+      const statement = /^([0-9a-f]{2})+$/.test(hex) ? new TextDecoder().decode(Uint8Array.from(hex.match(/../g), (h) => parseInt(h, 16))) : null;
+      return { kind: "refused", failure: parts[1], missing: parts[2], remedy: parts[3], ...(statement ? { statement } : {}) };
+    }
     return { kind: "error", raw: parts.join("\t") };
   }
 
@@ -1712,6 +1718,36 @@ export class WireClient {
       return { kind: "error", reason: `declared ${frames[endIdx]} lines, received ${entries.length}` };
     }
     return { kind: "history", fqdn, entries };
+  }
+
+  /** `DOM_TERMS<TAB><fqdn>` — every term the name ever had, past ones too, oldest first (audit120 finding 40).
+   *  `domHist` answers the CURRENT term only, so a reader that asks who could ever have published under a name
+   *  misses the owner of a lapsed term. Why this exists: after a lapse and a re-claim, the old owner's version
+   *  numbers must stay taken.
+   *    -> DOM_TERM_LINE<TAB><n><TAB><claim M><TAB><end><TAB><holder,holder,...> (per term)
+   *    -> DOM_TERMS_END<TAB><count>
+   *    -> DOM_TERMS_REFUSED<TAB><fqdn><TAB><failure><TAB><missing><TAB><remedy>  (past 64 terms or 32 holders in one)
+   *  `endSec` is where a PAST term's authority ended (its own paid-until plus the 45-day grace, never the next claim's M: the gap
+   *  between the two belongs to nobody, audit 2026-11-08 names-2), the current term's paid-until, or null when the node gives `-`. */
+  async domTerms(fqdn) {
+    const reply = await this._send(`DOM_TERMS\t${fqdn}`);
+    const frames = reply.split("\n");
+    const refused = frames.find((f) => f.startsWith("DOM_TERMS_REFUSED\t"));
+    if (refused) {
+      const p = refused.split("\t");
+      return { kind: "refused", fqdn, failure: p[2], missing: p[3], remedy: p[4] };
+    }
+    const endIdx = frames.findIndex((f) => f.startsWith("DOM_TERMS_END\t"));
+    if (endIdx < 0) return { kind: "error", reason: "reply had no DOM_TERMS_END sentinel", raw: reply };
+    const declared = Number(frames[endIdx].split("\t")[1]);
+    const terms = frames.slice(0, endIdx).map((line) => {
+      const p = line.split("\t");
+      return { n: Number(p[1]), startSec: Number(p[2]), endSec: p[3] === "-" ? null : Number(p[3]), holders: (p[4] ?? "").split(",").filter(Boolean) };
+    });
+    if (!Number.isInteger(declared) || terms.length !== declared) {
+      return { kind: "error", reason: `declared ${frames[endIdx]} lines, received ${terms.length}` };
+    }
+    return { kind: "terms", fqdn, terms };
   }
 
   /** `DOM_NAMES` — every name this node knows an owner for.

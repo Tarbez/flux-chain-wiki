@@ -526,7 +526,7 @@ export const KIND_NETPARAM_PROPOSAL = "KDAONETPROP1";
 /** `netparams::Param::ALL`, by name, in the Rust's order. */
 // Round 14: the whole list, since the launch fee left the fee votes
 // and a page offered 14 of the node's 31 names. test/chain-founding.test.mjs holds this list to src/netparams.rs.
-export const NETPARAMS = ["stakefloor", "platformdao", "segmentsigners", "segmentrequired", "splitprograms", "issuers", "network", "devnetkeys", "gateoperators", "segmentheartbeat", "paramdao", "bootnodes", "apikeycut", "releasenotice", "releasenoticemoney", "releasenoticeemergency", "rebuildauditors", "genesiskeyend", "personattesters", "personrequired", "personvotecap", "registrybond", "registryexpiry", "unstakequiet", "resolverproviderfloor", "launchfee", "seatfloor", "communitysplit", "relayclass", "keeperstopgrace", "unbonddelay", "feefloor", "feesplit", "fraudbounty", "feebyte", "feevalue", "payfree", "poolbatchsecs", "poolclockdelta", "poolrevealsecs", "poolrevealdeposit", "keepernodes"];
+export const NETPARAMS = ["stakefloor", "platformdao", "segmentsigners", "segmentrequired", "splitprograms", "issuers", "network", "devnetkeys", "gateoperators", "segmentheartbeat", "paramdao", "bootnodes", "apikeycut", "releasenotice", "releasenoticemoney", "releasenoticeemergency", "rebuildauditors", "genesiskeyend", "personattesters", "personrequired", "personvotecap", "registrybond", "registryexpiry", "unstakequiet", "resolverproviderfloor", "launchfee", "seatfloor", "communitysplit", "relayclass", "keeperstopgrace", "unbonddelay", "feefloor", "feesplit", "fraudbounty", "feebyte", "feevalue", "payfree", "poolbatchsecs", "poolclockdelta", "poolrevealsecs", "poolrevealdeposit", "swapbookbidfloor", "swapbookdaoshare", "keepernodes", "keepblobs", "rewardpolicy"];
 /** A vote on who signs segments, on which DAO holds the parameters, or on the entry nodes needs 10% turnout and a 7-day delay. */
 export const STRICT_TURNOUT_BPS = 1000;
 export const STRICT_DELAY_SECS = 7 * 24 * 3600;
@@ -605,10 +605,76 @@ export async function verifyGovRecord(text) {
 // ---- records ---------------------------------------------------------------------------------------------------
 /** The unsigned record body: what the review shows and what is signed. Mirrors Rust `chain::resolver_record`:
  *  `G-Y-V-M-H-N-K-J-C<prev>-C<hex-of-utf8 payload>`. `kind` is one of the kinds above. */
-export function govRecordBody({ pubHex, pos, prevCid, kind, payload, nowSec }) {
+export function govRecordBody({ pubHex, pos, prevCid, kind, payload, nowSec, personEntry = null }) {
   need(isHex64(pubHex) && isHex64(prevCid), "The record's signer key and previous CID must be 64 lowercase hex characters.");
   need(Number.isInteger(pos) && pos >= 0, "The chain position must be a whole number.");
-  return `G${pubHex}-YLEDGERENTRY-V1-M${nowSec}-H${hexOfUtf8(pubHex)}-N${DAO_GOV_CHAIN}-K${kind}-J${pos}-C${prevCid}-C${hexOfUtf8(payload)}`;
+  need(personEntry === null || isHex64(personEntry), "The person entry a record cites must be 64 lowercase hex characters.");
+  // K28: a record that reads a person names the newest entry of its signer's person lane in the one box after the payload
+  // (`dao_treasury::build_record_citing`). The cite sits before the signature, so it is signed with the rest.
+  return `G${pubHex}-YLEDGERENTRY-V1-M${nowSec}-H${hexOfUtf8(pubHex)}-N${DAO_GOV_CHAIN}-K${kind}-J${pos}-C${prevCid}-C${hexOfUtf8(payload)}${personEntry === null ? "" : `-C${personEntry}`}`;
+}
+
+/** Whether the kernel reads a person for a `daogov` record of this `kind`: `dao_treasury::reads_holder_power` less the execute, which
+ *  reads ballots that each carry their own cite. Votes, second votes, vetoes and every proposal kind (the kind's name holds `PROP`). */
+export function govCitesPerson(kind) {
+  return kind === KIND_VOTE || kind === KIND_REVOTE || kind === KIND_VETO || String(kind).includes("PROP");
+}
+
+/** One `KOBJ_PERSON` reply -> `{ fxnid, entry, at }` (the person, the newest entry of its lane, that entry's rule time in seconds),
+ *  `{ none: { failure, missing, remedy } }` when the node says the key is on no lane, or null when the line does not read. */
+export function readPersonCite(reply) {
+  const f = String(reply ?? "").replace(/[\r\n]+$/, "").split("\t");
+  if (f[0] === "KOBJ_PERSON" && f.length === 4 && isHex64(f[2]) && isCount(f[3])) return { fxnid: f[1], entry: f[2], at: Number(f[3]) };
+  if (f[0] === "KOBJ_PERSON_ERR" && f.length === 4) return { none: { failure: f[1], missing: f[2], remedy: f[3] } };
+  return null;
+}
+
+/** `dao_gov_ext::VOTE_SNAPSHOT_MARGIN_SECS`: twice the time rule's skew plus one second. The gate counts a person on a proposal only from a lane whose cited entry is later
+ *  than the proposal's snapshot less this margin (`VoteGate::person`, `cited_person_at`). A drift test reads the Rust file and fails when this number differs. */
+export const VOTE_SNAPSHOT_MARGIN_SECS = 241;
+
+/**
+ * The cite a record of `kind` by `pubHex` carries, read from the node the page signs against (`KOBJ_PERSON<TAB>key`). The ONE reader: every
+ * page that files a vote, a veto or a proposal calls it, so none builds a record the lane refuses for a missing cite.
+ *   wire         a WireClient (`send`)
+ *   after        a vote's proposal snapshot in seconds; the cited entry must be later than it, or the vote counts for nothing. A proposal has no snapshot yet: its own time is
+ *                its snapshot, so with `nowSec` the entry must be later than `nowSec` less `VOTE_SNAPSHOT_MARGIN_SECS`
+ *   allowUncited the caller knows the kernel reads no person for this signer (a multisig member's change proposal while the multisig holds the power)
+ *   freshen      `async ({ fxnid, newest, after }) => void`: files a mark on the person lane (`flx-person-mark.mjs`, signed by the page's own review) when the lane's newest entry is too old.
+ *                The cite is read again until the lane passes `after` (`tries` x `pauseMs`). Without it a stale lane is refused by name before anything is signed
+ * -> `{ personEntry }` (null when `kind` reads no person, or an uncited record is allowed and the key has no lane)
+ * Throws a refusal by name, before anything is signed, when the key is on no person's lane, the node's reply does not read, or the lane's newest entry
+ * is not later than the snapshot and no `freshen` was given (code `PERSON_STALE`) or the lane stayed old after it (`PERSON_STALE_AFTER_MARK`).
+ */
+export async function personCiteFor(wire, { pubHex, kind, after = null, allowUncited = false, nowSec = null, freshen = null, tries = 20, pauseMs = 1000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+  if (!govCitesPerson(kind)) return { personEntry: null };
+  const read = async () => readPersonCite(await wire.send(`KOBJ_PERSON\t${pubHex}`));
+  const refuse = (failure, missing, remedy, code = "PERSON_CITE") => Object.assign(new Error(`${failure}. Missing: ${missing}. To fix: ${remedy}`), { failure, missing, remedy, code });
+  let cite = await read();
+  if (cite === null) throw refuse("The node's answer about this key's person lane does not read", "a KOBJ_PERSON line from the node", "ask another node. Nothing was signed");
+  if (cite.none) {
+    if (allowUncited) return { personEntry: null };
+    throw refuse("This key is on no person's lane, so a vote or a proposal from it counts for nothing", cite.none.missing || "a KPERSON1 on the person's lane", `${cite.none.remedy || "file the person record"}. Nothing was signed`);
+  }
+  const floor = after ?? (nowSec !== null && String(kind).includes("PROP") ? nowSec - VOTE_SNAPSHOT_MARGIN_SECS : null);
+  // A vote's snapshot binds every voter. The proposal's own floor is waived for a multisig member's change proposal, which the kernel judges by the seat and reads no person for.
+  if (floor !== null && cite.at <= floor && (after !== null || !allowUncited)) {
+    const stale = (code) => refuse(`This person's newest lane entry (${cite.at}) is not later than ${after === null ? "the start of this proposal's snapshot" : "the proposal's snapshot"} (${floor}), so it gives no vote`, "a person lane entry later than that", "file a mark on the person lane, then try again. Nothing was signed", code);
+    if (typeof freshen !== "function") throw stale("PERSON_STALE");
+    await freshen({ fxnid: cite.fxnid, newest: cite.at, after: floor });
+    for (let n = 0; n < tries && (cite === null || cite.none || cite.at <= floor); n++) {
+      await sleep(pauseMs);
+      cite = await read();
+    }
+    if (cite === null || cite.none || cite.at <= floor) throw stale("PERSON_STALE_AFTER_MARK");
+  }
+  return { personEntry: cite.entry };
+}
+
+/** `govRecordBody` for a caller that has a wire: reads the cite the kernel needs (`personCiteFor`) and builds the body with it. The call a page makes. */
+export async function govRecordBodyCiting(wire, { pubHex, pos, prevCid, kind, payload, nowSec, after = null, allowUncited = false, freshen = null, ...wait }) {
+  const { personEntry } = await personCiteFor(wire, { pubHex, kind, after, allowUncited, nowSec, freshen, ...wait });
+  return govRecordBody({ pubHex, pos, prevCid, kind, payload, nowSec, personEntry });
 }
 
 /** Sign a body with `signer.signText` and return the record text. */
@@ -726,10 +792,10 @@ export function parseGenesisMint(blob) {
     decimals = Number(d);
     rest = rest.slice(0, -2);
   }
-  if (rest.length % 2 !== 0) return { ok: false, why: "each council or founder key follows its own label" };
+  if (rest.length % 2 !== 0) return { ok: false, why: "each multisig or founder key follows its own label" };
   // Keepers v1 K10.2: the ledger operator list is retired, so a blob that names one is refused by name.
   for (let i = 0; i < rest.length; i += 2) {
-    if (rest[i] === "operator" || rest[i] === "ledgerrequired") return { ok: false, why: "the params name ledger operators, a list keepers v1 retired: the council's FXN IDs approve every payout" };
+    if (rest[i] === "operator" || rest[i] === "ledgerrequired") return { ok: false, why: "the params name ledger operators, a list keepers v1 retired: the multisig's FXN IDs approve every payout" };
   }
   const council = [];
   const founders = [];
@@ -739,8 +805,8 @@ export function parseGenesisMint(blob) {
     if (!isHex64(key)) return { ok: false, why: `a ${label} key is not 64 lowercase hex characters` };
     if (label === "council" && !inFounders) council.push(key);
     else if (label === "founder") { inFounders = true; founders.push(key); }
-    else if (label === "council") return { ok: false, why: "a council key comes after a founder key" };
-    else return { ok: false, why: `${rustDebug(label)} is not council or founder` };
+    else if (label === "council") return { ok: false, why: "a multisig key comes after a founder key" };
+    else return { ok: false, why: `${rustDebug(label)} is not multisig or founder` };
   }
   for (const list of [council, founders]) {
     if (list.some((k, i) => i > 0 && list[i - 1] >= k)) return { ok: false, why: "keys are listed once each, in sorted order" };
@@ -770,25 +836,25 @@ export function genesisCouncilRefusal(mint) {
   const t = Number(mint.threshold);
   const independent = mint.council.filter((k) => !mint.founders.includes(k)).length;
   if (n < MIN_COUNCIL_SIGNERS || n > MAX_COUNCIL_SIGNERS) {
-    return [`the council has ${n} signers`, `${MIN_COUNCIL_SIGNERS} to ${MAX_COUNCIL_SIGNERS} council signers`, "name both founders and at least three independent signers"];
+    return [`the multisig has ${n} signers`, `${MIN_COUNCIL_SIGNERS} to ${MAX_COUNCIL_SIGNERS} multisig signers`, "name both founders and at least three independent signers"];
   }
   const outsider = mint.founders.find((k) => !mint.council.includes(k));
   if (outsider !== undefined) {
-    return [`the founder ${outsider.slice(0, 16)} is not a council signer`, "every founder on the council", "add the founder to the council, or remove them from the founders"];
+    return [`the founder ${outsider.slice(0, 16)} is not a multisig signer`, "every founder on the multisig", "add the founder to the multisig, or remove them from the founders"];
   }
   if (independent < MIN_INDEPENDENT_SIGNERS) {
-    return [`the council has ${independent} signers who are not founders`, `at least ${MIN_INDEPENDENT_SIGNERS} independent signers`, "add independent signers to the council"];
+    return [`the multisig has ${independent} signers who are not founders`, `at least ${MIN_INDEPENDENT_SIGNERS} independent signers`, "add independent signers to the multisig"];
   }
   // Round 12 (breaker H2-6): the one quorum rule (K > 2N/3), as `GenesisMint::council_refusal`.
   const needK = Math.max(MIN_COUNCIL_THRESHOLD, quorumFor(n));
   if (t < needK || t > n) {
-    return [`the council's threshold is ${t} of ${n}`, `a threshold from ${needK} to ${n} (above two thirds of the council, the one quorum rule)`, `set the threshold to ${needK} or more, at most the signer count`];
+    return [`the multisig's threshold is ${t} of ${n}`, `a threshold from ${needK} to ${n} (above two thirds of the multisig, the one quorum rule)`, `set the threshold to ${needK} or more, at most the signer count`];
   }
   if (t <= mint.founders.length) {
     return [
       `the founders are ${mint.founders.length} and the threshold is ${t}, so the founders alone could sign`,
       "a threshold above the founders' count",
-      "raise the threshold, so every council act needs an independent signer",
+      "raise the threshold, so every multisig act needs an independent signer",
     ];
   }
   return null;
@@ -803,7 +869,7 @@ export function checkGenesisMintParams(blob) {
       ok: false,
       refusal: [
         "the base chain's mint names a params blob that pays one treasury key, and the base mint pays every row of the genesis table into its own safe or pool",
-        `an ${GENESIS_MINT_HEADER} params blob naming the network DAO and its council`,
+        `an ${GENESIS_MINT_HEADER} params blob naming the network DAO and its multisig`,
         "render the params with genesis_mint::GenesisMint::render, publish them with BLOB_PUT, and sign the mint over their CID",
       ],
     };
@@ -1229,7 +1295,7 @@ export function councilProposalPayload({ daoId, seats, threshold, deadline, body
   const keys = sortedKeys(seats || []);
   need(keys.every(isHex64), "A seat is not a key. Missing: 64 lowercase hex characters per seat.");
   // A7 (2026-10-29): at least 5 seats and a majority threshold.
-  need(keys.length >= MIN_COUNCIL_SEATS && keys.length <= MAX_COUNCIL_SEATS, `The council has ${keys.length} distinct seats. Missing: ${MIN_COUNCIL_SEATS} to ${MAX_COUNCIL_SEATS}. To fix: name more seats.`);
+  need(keys.length >= MIN_COUNCIL_SEATS && keys.length <= MAX_COUNCIL_SEATS, `The multisig has ${keys.length} distinct seats. Missing: ${MIN_COUNCIL_SEATS} to ${MAX_COUNCIL_SEATS}. To fix: name more seats.`);
   // Round 12 (breaker H2-6): the one quorum rule (K > 2N/3), as the chain's council proposal check.
   const least = Math.max(SAFE_FLOOR_QUORUM, quorumFor(keys.length));
   need(Number(threshold) >= least && Number(threshold) <= keys.length, `Threshold ${threshold} with ${keys.length} seats. Missing: a threshold from ${least} to the seat count, more than two thirds. To fix: raise the threshold.`);

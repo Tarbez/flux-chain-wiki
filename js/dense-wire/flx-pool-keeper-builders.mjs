@@ -187,17 +187,18 @@ export async function buildKeeperLock({ signer, chain, terms, list, fee = 0n, no
 /**
  * A wallet's whole swap on a keeper network, built and signed, nothing sent. Buy: one lock of `amountIn + deposit` on the base chain to the
  * pool's escrow. Sell: that lock for the deposit, and a second lock of `amountIn` tokens on the token's chain (`sellList`).
+ * `fee` is the base lock's fee and `sellFee` (default the same) the token lock's: a fee floor is in FXN, and a token list may hold less than it.
  * `baseList` and `sellList` are `{ pos, prev, keeperRef, balanceBefore }` of the trader's two lists. `lockEnd` is the locks' deadline in
  * seconds: after the batch's reveal deadline plus a batch and the margin, within the lane's horizon. `now` is unix milliseconds.
  * -> `{ locks: [funding, sell?], intent, commitLine, revealLine, commit, batch }`. Send each lock's `record` with KEEP_SEND first.
  */
-export async function buildKeeperSwap({ signer, network, pool, batch, side, amountIn, minOut, deadline, nonce, salt, deposit, lockEnd, baseList, sellList, baseChain = "defxn", fee = 0n, now }) {
+export async function buildKeeperSwap({ signer, network, pool, batch, side, amountIn, minOut, deadline, nonce, salt, deposit, lockEnd, baseList, sellList, baseChain = "defxn", fee = 0n, sellFee = fee, now }) {
   const escrow = await poolEscrow(pool);
   const isSell = side === "sell";
   if (isSell && !sellList) throw refuse("a sell has no list for its token lock", "sellList, the trader's list on the token's chain", "read KEEP_HEAD for the token chain");
   const pay = BigInt(deposit) + (isSell ? 0n : BigInt(amountIn));
   const funding = await buildKeeperLock({ signer, chain: baseChain, terms: fundingLockTerms({ chain: baseChain, amount: pay, beneficiary: escrow, deadline: lockEnd }), list: baseList, fee, now });
-  const sell = isSell ? await buildKeeperLock({ signer, chain: pool, terms: sellLockTerms({ pool, amount: amountIn, beneficiary: escrow, deadline: lockEnd }), list: sellList, fee, now }) : undefined;
+  const sell = isSell ? await buildKeeperLock({ signer, chain: pool, terms: sellLockTerms({ pool, amount: amountIn, beneficiary: escrow, deadline: lockEnd }), list: sellList, fee: sellFee, now }) : undefined;
   const intent = await buildPoolIntent({ signer, network, m: now, pool, side, amountIn, minOut, deadline, nonce, fundingLock: funding.cid });
   const commit = await buildPoolCommit({ signer, network, pool, batch, intent, salt, fundingLock: funding, sellLock: sell });
   return {

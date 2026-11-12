@@ -16,13 +16,13 @@
 //      (`flx-finality-proof.mjs`), which decides. Nothing here calls a record final.
 //
 // The verdict's `kind`:
-//   final     `checkObjectProof` answered `proven`: the receipt, entry, path and naming all verified against the directory this wallet holds
+//   final     `checkObjectProof` answered `proven` (it answers pending NoAuthority when no authority was given): the receipt, entry, path and naming all verified against the directory this wallet holds
 //   pending   the keeper took the record and the wallet cannot yet prove it (no receipt, an unfinished directory, above the keeper's cap)
 //   refused   the keeper, or a check, refused it by name
 //   error     a node answered something that is not this protocol
 // A pool act is pending by design: the keeper receipts its batch later, and the reply carries no path.
 
-import { objectLaneName } from "./flx-finality-proof.mjs";
+import { checkCatchingUp, objectLaneName } from "./flx-finality-proof.mjs";
 import { sendGuarded } from "./flx-signing-guard.mjs";
 
 /** The lane words `KOBJ_SEND` takes: `ObjKind::word` for each `ObjKind::ALL` in `dense-wire/src/object_lane.rs`, then `count`. A drift test
@@ -84,15 +84,18 @@ async function entryOf(wire, lane, placed) {
  *   network    the network the record was built for; the signing guard refuses another node before anything leaves
  *   kind, id   the lane (`name` and `radio.fxn`, `gov` and `network`, `sale` and the safe)
  *   record     the signed record, as its builder made it
+ *   word       the `KOBJ_SEND` lane word when it is not `kind`: a per-person count goes to the person's lane (`kind` person, `id` its FXN ID) as `count`
+ *   wireRecord what follows the lane word on the line when it is not `record`: a count sends `<FXN ID> TAB <action> TAB <signed record>`, while the lane's entry covers the signed record
+ *              alone, so `record` stays the one the proof is checked against (`flx-person-mark.mjs`)
  *   wallet     an `openKeeperWallet` result; its directory decides Final. Without one the answer is pending, by name
  *   authority  the key or keys that may name this lane, passed to `checkObjectProof`
  * Never throws for a node's answer; a guard refusal (`SigningGuardRefusal`) is the one throw, as for every send.
  * -> { kind: "final" | "pending" | "refused" | "error", ...detail } with `placed` ({ batch, index, recordCid }) once a keeper took it.
  */
-export async function sendObjectRecord({ wires, network, kind, id, record, wallet = null, authority = null }) {
+export async function sendObjectRecord({ wires, network, kind, id, record, word = kind, wireRecord = record, wallet = null, authority = null }) {
   const lane = objectLaneName(kind, id);
   if (!lane) return { kind: "refused", failure: `${kind}/${id} names no lane`, missing: "a lane kind of lowercase letters and an object id of printable characters without a colon", remedy: "name the lane the record belongs to" };
-  const line = objSendLine(kind, record);
+  const line = objSendLine(word, wireRecord);
   const { holders, silent } = await laneHolders(wires, { kind, id });
   if (holders.length === 0) {
     return { kind: "refused", failure: `no node asked holds lane ${lane}${silent.length ? `, and ${silent.length} did not answer KOBJ_LANES` : ""}`, missing: "a node that holds the lane, as its keeper or as a reader", remedy: "ask the operator to name the lane with KOBJ_KEEP, or add a node that holds it" };
@@ -114,12 +117,7 @@ export async function sendObjectRecord({ wires, network, kind, id, record, walle
     const held = await entryOf(wire, lane, reply);
     const proof = { record, lane, entry: held?.entry, path: reply.path, receipt: reply.receipt, naming: row.naming };
     if (!wallet) return { kind: "pending", code: "NoWallet", failure: "This page holds no keeper wallet to check the receipt.", missing: "a wallet from openKeeperWallet", remedy: "open the keeper wallet and check the proof", placed, lane, proof };
-    let verdict = await wallet.checkObject(proof, { authority });
-    // A directory behind the receipt's head is the common first answer on a fresh page: fold what the nodes hold past it once, then ask again.
-    if (verdict.kind === "held" && verdict.code === "DirectoryBehind") {
-      await wallet.refresh(wires);
-      verdict = await wallet.checkObject(proof, { authority });
-    }
+    const verdict = await checkCatchingUp(wallet, () => wallet.checkObject(proof, { authority }), wires);
     return { ...verdict, kind: verdict.kind === "proven" ? "final" : verdict.kind === "refused" ? "refused" : "pending", verdict: verdict.kind, placed, lane, proof };
   }
   return last ?? { kind: "error", raw: "no node answered" };

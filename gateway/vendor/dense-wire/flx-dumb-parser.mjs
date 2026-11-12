@@ -78,6 +78,8 @@ function codedFields(p) {
   return true;
 }
 const numeric = (p) => /^\d+$/.test(p) && fitsI64(p);
+/** `M`: the registry's canonical integer (audit finding time-4): `0`, or digits with no leading zero, that fit an i64. One time has one spelling. */
+const canonicalInteger = (p) => numeric(p) && (p === "0" || p[0] !== "0");
 const opaque = (letter) => (p) => p.length > 0 && isAlnum(p) && p.length >= (FLOORS[letter] ?? 0);
 const hexPayload = (decode) => (p) => {
   if (!p.length || !isLowerHex(p) || p.length % 2 !== 0) return false;
@@ -100,7 +102,7 @@ const RULE = {
   Y: (p) => MANIFEST_TYPE_CODES.has(p) || /^[A-Z][A-Z0-9]*$/.test(p),
   S: opaque("S"),
   C: opaque("C"),
-  M: numeric,
+  M: canonicalInteger,
   V: numeric,
   H: hexPayload(false),
   P: (p) => (p[0] === "1" || p[0] === "0") && hexPayload(true)(p.slice(1)),
@@ -179,7 +181,10 @@ function admitV1(text) {
 
   const raw = new Raw(text, kind, blocks);
   for (const r of REQUIRED_ROLES) {
-    if (raw.payload(r) === null) throw new ParseError(ErrGrammar, `missing required role ${r}`);
+    // `peek`, not `payload`: admit's own verdict is already compared with the generated reader once (shadow.verdict in
+    // admit), so the required-role presence check does not add a shadow lookup per role. Measured 2026-11-08, node
+    // v24.9.0 on flx-hstgr1: admit 14.5 us with shadow on, 3.7 us with it off; this is the part of the gap per role.
+    if (raw.peek(r) === null) throw new ParseError(ErrGrammar, `missing required role ${r}`);
   }
   if (raw.cCount() < MIN_C) throw new ParseError(ErrGrammar, "too few C refs");
   return raw;
@@ -192,9 +197,13 @@ export class Raw {
     this.kind = kind;
     this.blocks = blocks;
   }
-  payload(role) {
+  /** The first payload for `role`, with no shadow comparison: for the door's own checks inside `admit`. */
+  peek(role) {
     const b = this.blocks.find((b) => b.startsWith(role) && !(role === "C" && b.startsWith("CHAIN")));
-    const found = b ? b.slice(1) : null;
+    return b ? b.slice(1) : null;
+  }
+  payload(role) {
+    const found = this.peek(role);
     shadow.lookup(DOOR_PAYLOAD, this.text, role, 0, found);
     return found;
   }

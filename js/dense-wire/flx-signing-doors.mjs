@@ -15,6 +15,8 @@
 //   (c) calls `.send(` or `.sendLine(` with a line that is not a literal (a variable or a computed command), unless the
 //       line itself goes through `sendGuarded(`. A read that passes a built query line is listed by the repo, with
 //       why, and the repo's test fails when a listed line no longer sends;
+//   (e) calls `submitNodeRecord(` with a literal record command other than GENESIS (audit120 34): that helper checks only the network,
+//       so a chained record sent through it has no witness, hold or CID check. A key's record 0 is the one use; use submitAtPosition;
 //   (d) calls a WireClient method that sends a signed record itself (`domainClaim(`, ...). Those names are derived from
 //       the repo's vendored flx-wire.mjs by `recordMethodsOf`: every method whose body is `return this.submit(`.
 //
@@ -40,7 +42,7 @@ export const RECORD_TAGS = Object.freeze([
   "SWAP_SIGNER_RECORD", "FEE_CLAIM", "TREASURY_CLAIM", "MANIFEST_SUBMIT", "SWAP", "POSITION", "CURVE_SWAP",
   "SUPPORTER_WITNESS", "STORAGE_WITNESS",
   // wire_table.rs KEEPER_COMMANDS, Auth::SignedRecord (feature keeper)
-  "KEEP_SEND", "KEEP_HOLD", "KOBJ_KEEP", "KOBJ_SEND", "KXNET_DIR", "KDIR_PUT", "KEEP_FRAUD", "KEEP_FRAUD_PASS", "KEEP_MOVE",
+  "KEEP_SEND", "KEEP_HOLD", "KOBJ_KEEP", "KOBJ_SEND", "KXNET_DIR", "KDIR_PUT", "KDIR_WANT", "KBOOK_SEND", "KBOOK_PEER", "KEEP_FRAUD", "KEEP_FRAUD_PASS", "KEEP_MOVE",
   "KEEP_STOP", "KEEP_SILENT", "KEEP_FILE", "KEEP_FORCE", "KEEP_CREDITS",
 ]);
 // KEEP_COPY is retired (keeper_pull_tests pins it out of KEEPER_COMMANDS): a pinner copies by its own pull, so no page signs for it.
@@ -70,6 +72,9 @@ export function signingDoorFindings(path, text, { methods = [] } = {}) {
     if (/\.submit\(/.test(line)) out.push({ at, line: listedAs, why: "sends a record with .submit(: use submitAtPosition (flx-signing-guard.mjs)" });
     const w = wrapped && wrapped.exec(line);
     if (w) out.push({ at, line: listedAs, why: `sends a signed record with WireClient.${w[1]}, which calls submit with no guard: use submitAtPosition` });
+    for (const m of line.matchAll(/submitNodeRecord\(\s*[^,]+,\s*(["'`])([A-Z][A-Z0-9_]*)\1/g)) {
+      if (m[2] !== "GENESIS" && TAGS.has(m[2])) out.push({ at, line: listedAs, why: `sends a chained ${m[2]} record with submitNodeRecord, which skips the position, witness, hold and CID checks: use submitAtPosition (submitNodeRecord is for a key's GENESIS only)` });
+    }
     for (const m of line.matchAll(/\.send(Line)?\(\s*([^\s)][^)]*)/g)) {
       const arg = m[2];
       if (/^["'`]/.test(arg)) {

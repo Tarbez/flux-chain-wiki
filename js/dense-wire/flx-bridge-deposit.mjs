@@ -14,7 +14,7 @@ import { bridgeDepositRef } from "./flx-bridge-builders.mjs";
 import { parseAmount, formatAmount } from "./flx-amount.mjs";
 
 const KEY = /^[0-9a-f]{64}$/;
-const TXID = /^(0x)?[0-9a-fA-F]{8,128}$/;
+const TXID = /^(0[xX])?[0-9a-fA-F]{8,128}$/;
 
 const refuse = (failure, missing, remedy) => ({ kind: "refused", failure, missing, remedy });
 
@@ -42,8 +42,14 @@ export async function proposeDeposit(wire, { asset, to, amountText, txid, output
     return refuse(`the amount does not read: ${e.message}`, `an amount with at most ${asset.decimals} decimals`, "type the amount you sent, for example 0.01");
   }
   if (amount <= 0n) return refuse("the amount is 0", "an amount above 0", "type the amount you sent");
-  const depositRef = await bridgeDepositRef(asset.originChain, String(txid).trim(), outputIndex);
-  const reply = await bridgeMintPropose(wire, { daoId: asset.daoId, assetId: asset.assetId, to, amount, depositRef });
+  const hash = String(txid).trim();
+  let depositRef;
+  try {
+    depositRef = await bridgeDepositRef(asset, hash, outputIndex);
+  } catch (e) {
+    return refuse(e.message, "a transaction hash and an output index that is a whole number", "paste the hash again; use 0 for a transfer with one output");
+  }
+  const reply = await bridgeMintPropose(wire, { daoId: asset.daoId, assetId: asset.assetId, to, amount, depositRef, txid: hash, outputIndex });
   return reply.kind === "open" ? { ...reply, depositRef, amount } : reply;
 }
 
@@ -67,6 +73,9 @@ export function canPayFromDeposit(balance, cost) {
 }
 
 export { formatAmount };
+
+// `KEEP_RECEIVED`: a key's unspent credits with their proofs. One definition, in its own file with no imports so a page can pin it alone.
+export { parseKeyCredits, readKeyCredits } from "./flx-key-credits.mjs";
 
 /** `KOBJ_CREDITS` reply -> `[{ record, receipt, amount, chain }]`. The 5th column (the chain box the credit is on) is new: a reply from a node
  *  without it gives `chain: null`, which means the base chain, so a mixed fleet is read the same by old and new nodes. Extra columns past the

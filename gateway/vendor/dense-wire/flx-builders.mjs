@@ -7,6 +7,7 @@ import { hexOfUtf8, utf8OfHex, signaturePrefix } from "./flx-dumb-parser.mjs";
 import { sha256Hex, signHex, signBytesHex } from "./flx-crypto.mjs";
 import { mulDivCeil } from "./flx-amount.mjs";
 import { NETWORK_FOUNDING_CIDS } from "./fxn-network-pins.mjs";
+import { domainSecond, isMillis, millisError } from "./flx-stamp.mjs";
 
 export const ROSTER_KIND_ANNOUNCE = "KRSTR1";
 export const ROSTER_KIND_LEAVE = "KRSTR1LEAVE";
@@ -22,6 +23,10 @@ export const RECORD_GENESIS_PREV = "0".repeat(64);
 export const RESOLVER_KIND_LAUNCH = "KRESOLV1";
 /** Round four (r4a): a backed launch's `KCHAIN1` (`chain::chain_launch`). */
 export const CHAIN_KIND_LAUNCH = "KCHAIN1";
+/** `chain::CHAIN_KIND_LAUNCH_V2`: the launch record that names the interests the chain serves, from `C[9]`. */
+export const CHAIN_KIND_LAUNCH_V2 = "KCHAIN2";
+/** `interests::ALL_INTERESTS` (= `GENESIS_PREV`): the one CID that means every interest. */
+export const ALL_INTERESTS = "0".repeat(64);
 export const RESOLVER_KIND_UPGRADE = "KRESOLVUP1";
 export const CAPABILITY_KIND_LAUNCH = "KCAP1";
 export const CAPABILITY_KIND_UPGRADE = "KCAPUP1";
@@ -54,12 +59,23 @@ export function isValidFqdn(name) {
  *  (`networkRoot`); it defaults to a local test node (round 14: what a node with no network set runs), whose root is
  *  `GENESIS_PREV`. A page on the devnet or mainnet passes the network BUILD_INFO names. */
 export async function buildGenesis({ privateKey, pubHex, nowSec, network = NETWORK_LOCAL }) {
+  const body = await genesisBody({ pubHex, nowSec, network });
+  const sig = await signHex(privateKey, body);
+  return `${body}-S${sig}`;
+}
+
+/** The unsigned genesis body: one function for both signers, so a page's review and the signature cover the same bytes. */
+async function genesisBody({ pubHex, nowSec, network }) {
   const idRef = await sha256Hex(pubHex); // sha256 of the key's hex-utf8 bytes
   const h = hexOfUtf8(pubHex);
   const root = await networkRoot(network);
-  const body = `G${pubHex}-Y${Y_LEDGERENTRY}-V1-M${nowSec}-H${h}-J0-C${root}-C${idRef}`;
-  const sig = await signHex(privateKey, body);
-  return `${body}-S${sig}`;
+  return `G${pubHex}-Y${Y_LEDGERENTRY}-V1-M${nowSec}-H${h}-J0-C${root}-C${idRef}`;
+}
+
+/** `buildGenesis` for a `{ pubHex, signText }` signer (the member tool, the Auth Kit bridge). Byte-identical for the same key. */
+export async function buildGenesisWithSigner({ signer, nowSec, network = NETWORK_LOCAL }) {
+  const body = await genesisBody({ pubHex: signer.pubHex, nowSec, network });
+  return `${body}-S${await signer.signText(body)}`;
 }
 
 /** Byte-exact port of `pool::SwapTerms::canonical` (wave 2C), both grammars.
@@ -333,7 +349,7 @@ export function readRentEntry(raw) {
   const amount = BigInt(decodePriceField(raw.c(3) ?? ""));
   if (years < 1 || years > RENT_MAX_YEARS) throw new Error("years are 1 to 10");
   if (amount < 1n) throw new Error("the FXN paid (base units) is above 0");
-  return { fqdn, linkCid, years, amount, lockCid, m: Number(raw.payload("M")) };
+  return { fqdn, linkCid, years, amount, lockCid, m: domainSecond(raw, fqdn) };
 }
 
 function refuseName(fqdn, what) {
@@ -360,6 +376,8 @@ function keySigner(privateKey, pubHex) {
 
 /** `G Y V M H KK W J C[0]`: the head every domain entry shares. */
 function domainEntryHead(pubHex, kind, fqdn, pos, prevCid, nowSec) {
+  // A domain record takes whole seconds; the node refuses a millisecond stamp (name_rent::millis_refusal), so never sign one.
+  if (kind !== DOMAIN_KIND_RECORD_UPDATE && isMillis(nowSec)) throw millisError(fqdn, nowSec);
   return `G${pubHex}-Y${Y_LEDGERENTRY}-V1-M${nowSec}-H${hexOfUtf8(pubHex)}-K${kind}-W${hexOfUtf8(fqdn)}-J${pos}-C${prevCid}`;
 }
 
@@ -411,11 +429,14 @@ export async function buildDomainClaimWithSigner({ signer, pos, prevCid, fqdn, n
   return signDomainEntry(signer, body);
 }
 
-/** The ten record target types and their one-letter codes (Rust
+/** The eleven record target types and their one-letter codes (Rust
  *  `name_records::TargetType`). A code is uppercase so it can never read as
  *  the lowercase hex that follows it in its box. `blake3_cid` points a name
  *  at content in the byte store: the BLAKE3 hash of the bytes, its content
- *  ID, carried as its own 64 lowercase hex (`B<64 hex>`), not as text. */
+ *  ID, carried as its own 64 lowercase hex (`B<64 hex>`), not as text.
+ *  `chain_record` (owner decision D4, 2026-11-08) points a name at a signed
+ *  chain record by its entry CID, the SHA-256 the chain names it by
+ *  (`E<64 hex>`), such as a published film's version record. */
 export const TARGET_TYPES = Object.freeze([
   { type: "ipns", code: "I" },
   { type: "ipfs_cid", code: "P" },
@@ -427,7 +448,11 @@ export const TARGET_TYPES = Object.freeze([
   { type: "dns_mx", code: "M" },
   { type: "dns_txt", code: "T" },
   { type: "blake3_cid", code: "B" },
+  { type: "chain_record", code: "E" },
 ]);
+/** The types whose value is an address: carried as its own 64 lowercase hex,
+ *  with no hex-of-utf8 wrapping and no padding (Rust `TargetType::is_address`). */
+const ADDRESS_TYPES = new Set(["blake3_cid", "chain_record"]);
 const TARGET_BY_TYPE = new Map(TARGET_TYPES.map((t) => [t.type, t]));
 const TARGET_BY_CODE = new Map(TARGET_TYPES.map((t) => [t.code, t]));
 
@@ -467,6 +492,9 @@ export function validateTargetValue(type, value) {
   if (type === "blake3_cid" && !/^[0-9a-f]{64}$/.test(value)) {
     return "blake3_cid value must be the content ID: 64 lowercase hex characters (the BLAKE3 hash of the bytes)";
   }
+  if (type === "chain_record" && !/^[0-9a-f]{64}$/.test(value)) {
+    return "chain_record value must be the record's entry CID: 64 lowercase hex characters (the SHA-256 the chain names the record by)";
+  }
   return null;
 }
 
@@ -478,7 +506,7 @@ export function encodeTarget({ type, value }) {
   if (why) {
     throw new Error(`That record target is not valid. Missing: ${why}. To fix: correct the ${type} value and build the record again.`);
   }
-  if (type === "blake3_cid") return TARGET_BY_TYPE.get(type).code + value;
+  if (ADDRESS_TYPES.has(type)) return TARGET_BY_TYPE.get(type).code + value;
   return TARGET_BY_TYPE.get(type).code + encodePriceField(value);
 }
 
@@ -487,9 +515,9 @@ export function encodeTarget({ type, value }) {
  *  and carry only the canonical padding. Throws with the reason otherwise. */
 export function decodeTarget(boxPayload) {
   const entry = TARGET_BY_CODE.get(boxPayload?.[0]);
-  if (!entry) throw new Error(`target code ${JSON.stringify(boxPayload?.[0])} is not one of A Q C M T I P H R B`);
+  if (!entry) throw new Error(`target code ${JSON.stringify(boxPayload?.[0])} is not one of A Q C M T I P H R B E`);
   const hex = boxPayload.slice(1);
-  if (entry.type === "blake3_cid") {
+  if (ADDRESS_TYPES.has(entry.type)) {
     const why = validateTargetValue(entry.type, hex);
     if (why) throw new Error(why);
     return { type: entry.type, value: hex };
@@ -706,12 +734,21 @@ export async function buildDomainRentWithSigner({ signer, pos, prevCid, fqdn, he
 // --- A name a DAO safe holds (owner ruling 2026-11-05; Rust `name_safe.rs`) ----
 
 export const DOMAIN_KIND_SAFE = "KDOMSAFE1";
+/** The kind whose votes also cover the record's `M` (Rust `name_safe::DOMAIN_KIND_SAFE2`; audit 2026-11-08, names-7). Every
+ *  new decision is this kind. A `KDOMSAFE1` stays readable and keeps judging over its old bytes. */
+export const DOMAIN_KIND_SAFE2 = "KDOMSAFE2";
+/** `true` for either kind of safe decision (Rust `name_safe::is_safe_kind`). */
+export const isSafeKind = (kind) => kind === DOMAIN_KIND_SAFE || kind === DOMAIN_KIND_SAFE2;
 export const SAFE_ACTIONS = Object.freeze(["take", "give", "point", "renew"]);
 
-/** The message every vote of a safe's decision signs (Rust `name_safe::covered`): the name, the ownership head, the
- *  safe, the action and the action's own boxes, one per line. */
-export function domainSafeCovered({ fqdn, headCid, safe, action, boxes = [] }) {
-  return `FXN-DOMSAFE-V1\n${fqdn}\n${headCid}\n${safe}\n${action}\n${boxes.map((b) => `${b}\n`).join("")}`;
+/** The message every vote of a safe's decision signs: the name, the ownership head, the safe, the action and the action's
+ *  own boxes, one per line. With `m` (the record's `M`, whole unix seconds) it is a `KDOMSAFE2` message (Rust
+ *  `name_safe::covered_v2`: the stamp follows the action), so the same votes filed at another `M` count nothing. Without
+ *  `m` it is the legacy `KDOMSAFE1` message (Rust `name_safe::covered`), for reading records filed before the votes covered `M`. */
+export function domainSafeCovered({ fqdn, headCid, safe, action, boxes = [], m }) {
+  if (m === undefined || m === null) return `FXN-DOMSAFE-V1\n${fqdn}\n${headCid}\n${safe}\n${action}\n${boxes.map((b) => `${b}\n`).join("")}`;
+  if (!Number.isSafeInteger(m)) throw new Error(`A safe's vote covers the record's M. Missing: M as whole unix seconds (got ${JSON.stringify(m)}). To fix: pass the second the decision will be stamped with.`);
+  return `FXN-DOMSAFE-V2\n${fqdn}\n${headCid}\n${safe}\n${action}\n${m}\n${boxes.map((b) => `${b}\n`).join("")}`;
 }
 
 /** The bytes a safe signer's vote signs: `domainSafeCovered(...)` bound to the network (Rust
@@ -726,10 +763,10 @@ export async function signSafeVoteWithSigner(signer, covered, network) {
   return { signer: signer.pubHex, signature: await signer.signBytes(domainSafeVoteBytes(network, covered)) };
 }
 
-/** Read a KDOMSAFE1 (Rust `name_safe::read_safe_decision`): `{ fqdn, head, safe, action, boxes, votes, m }`, or throws
- *  naming the box that does not read. */
+/** Read a KDOMSAFE2 or a legacy KDOMSAFE1 (Rust `name_safe::read_safe_decision`): `{ fqdn, head, safe, action, boxes, votes, batch,
+ *  m, coversM }` (`coversM`: the votes cover `m`, a KDOMSAFE2), or throws naming the box that does not read. */
 export function readSafeDecision(raw) {
-  if (raw.payload("K") !== DOMAIN_KIND_SAFE) throw new Error(`K is ${raw.payload("K")}, not ${DOMAIN_KIND_SAFE}`);
+  if (!isSafeKind(raw.payload("K"))) throw new Error(`K is ${raw.payload("K")}, not ${DOMAIN_KIND_SAFE2} (or a legacy ${DOMAIN_KIND_SAFE})`);
   const fqdn = utf8OfHex(raw.payload("W") ?? "");
   if (!isClaimableDomainName(fqdn)) throw new Error("W must be hex-of-utf8 of one label plus .fxn or .fxndev");
   const n = raw.cCount();
@@ -756,7 +793,7 @@ export function readSafeDecision(raw) {
     (action === "point" && boxes.length >= 2 && /^[0-9a-f]{64}$/.test(boxes[0])) ||
     (action === "renew" && boxes.length === 3 && /^[0-9a-f]{64}$/.test(boxes[2]));
   if (!ok) throw new Error(`the ${action} decision's boxes do not read (name_safe.rs names each action's boxes)`);
-  return { fqdn, head, safe, action, boxes, votes, batch, m: Number(raw.payload("M")) };
+  return { fqdn, head, safe, action, boxes, votes, batch, m: domainSecond(raw, fqdn), coversM: raw.payload("K") === DOMAIN_KIND_SAFE2 };
 }
 
 function readSafeBatchPath(path) {
@@ -846,11 +883,12 @@ export async function safeAddressOf(domainHex, parts) {
   return [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Build and sign a KDOMSAFE1 (Rust `chain::domain_safe`). Any key files it; `votes` are K of the safe's signers over
- *  `domainSafeCovered`. `boxes` are the action's own: none for take; [newOwnerPubHex, its dual-sig] for give; [prior
+/** Build and sign a KDOMSAFE2 (Rust `chain::domain_safe`). Any key files it; `votes` are K of the safe's signers over
+ *  `domainSafeCovered` with `m: nowSec`, the stamp this record carries. `legacyV1: true` builds a KDOMSAFE1 instead (votes
+ *  over `domainSafeCovered` without `m`), only to show an old record still reads; a new decision never uses it. `boxes` are the action's own: none for take; [newOwnerPubHex, its dual-sig] for give; [prior
  *  record CID, ...target boxes] for point; [years, FXN, lock CID] (price-field encoded) for renew; then the row's batch
  *  path box (`domainSafeBatch`) when the votes are over a batch root. */
-export async function buildDomainSafeWithSigner({ signer, pos, prevCid, fqdn, headCid, safe, action, boxes = [], votes, nowSec }) {
+export async function buildDomainSafeWithSigner({ signer, pos, prevCid, fqdn, headCid, safe, action, boxes = [], votes, nowSec, legacyV1 = false }) {
   if (!isClaimableDomainName(fqdn)) throw refuseName(fqdn, "carry a safe's decision for");
   requireCid(headCid, "ownership head CID", `read the current head with DOM_WHO ${fqdn} and use its CID.`);
   requireCid(safe, "safe address", "pass the safe's 64-hex address (the genesis plan's safe row).");
@@ -858,9 +896,9 @@ export async function buildDomainSafeWithSigner({ signer, pos, prevCid, fqdn, he
     throw new Error(`That safe action is not one this chain reads. Missing: one of ${SAFE_ACTIONS.join(", ")} (got ${JSON.stringify(action)}). To fix: pick one.`);
   }
   if (!Array.isArray(votes) || votes.length < 1 || votes.some((v) => !/^[0-9a-f]{64}$/.test(v.signer ?? "") || !/^[0-9a-f]{128}$/.test(v.signature ?? ""))) {
-    throw new Error("A safe's decision carries its signers' votes. Missing: at least one { signer: 64 hex, signature: 128 hex }. To fix: gather the votes with signSafeVoteWithSigner over domainSafeCovered.");
+    throw new Error("A safe's decision carries its signers' votes. Missing: at least one { signer: 64 hex, signature: 128 hex }. To fix: gather the votes with signSafeVoteWithSigner over domainSafeCovered({ ..., m: nowSec }).");
   }
-  const body = `${domainEntryHead(signer.pubHex, DOMAIN_KIND_SAFE, fqdn, pos, prevCid, nowSec)}-C${headCid}-C${safe}-C${encodePriceField(action)}${boxes.map((b) => `-C${b}`).join("")}-C${votes.map((v) => v.signer + v.signature).join("")}`;
+  const body = `${domainEntryHead(signer.pubHex, legacyV1 ? DOMAIN_KIND_SAFE : DOMAIN_KIND_SAFE2, fqdn, pos, prevCid, nowSec)}-C${headCid}-C${safe}-C${encodePriceField(action)}${boxes.map((b) => `-C${b}`).join("")}-C${votes.map((v) => v.signer + v.signature).join("")}`;
   return signDomainEntry(signer, body);
 }
 
@@ -972,6 +1010,7 @@ export function chainLaunchBody({
   bondEscrowKey,
   insurancePoolKey,
   treasuryKey,
+  interests,
   nowSec,
 }) {
   if (!isChainIdShape(carrierChainId)) {
@@ -1010,10 +1049,27 @@ export function chainLaunchBody({
   }
   const h = hexOfUtf8(pubHex);
   const w = hexOfUtf8(newChainId);
+  // `interests` (`chain::chain_launch_with_interests`): "all", or Interests node CIDs. Sorted and named once each, as the Rust builder does,
+  // so the same set is one record. Absent gives the KCHAIN1 every earlier launch used.
+  let kind = CHAIN_KIND_LAUNCH;
+  let tail = "";
+  if (interests !== undefined) {
+    const refs = interests === "all" ? [ALL_INTERESTS] : [...new Set(interests)].sort();
+    if (refs.length === 0 || !refs.every((c) => HEX64.test(String(c)))) {
+      throw new Error(
+        `The launch's interests are not a list of interest CIDs. ` +
+          `Missing: "all", or one or more 64 lowercase hex Interests node CIDs (got ${JSON.stringify(interests)}). ` +
+          `To fix: pick the chain's interests from INTEREST_NODES, or pass "all".`,
+      );
+    }
+    kind = CHAIN_KIND_LAUNCH_V2;
+    tail = refs.map((c) => `-C${c}`).join("");
+  }
   return (
-    `G${pubHex}-YLEDGERENTRY-V1-M${nowSec}-H${h}-N${carrierChainId}-K${CHAIN_KIND_LAUNCH}-W${w}-J${pos}` +
+    `G${pubHex}-YLEDGERENTRY-V1-M${nowSec}-H${h}-N${carrierChainId}-K${kind}-W${w}-J${pos}` +
     `-C${prevCid}-C${stakeCid}-C${providerSetCid}-C${speedParamsCid}-C${tokenSpecCid}-C${splitResolverCid}` +
-    `-C${bondEscrowKey}-C${insurancePoolKey}-C${treasuryKey}`
+    `-C${bondEscrowKey}-C${insurancePoolKey}-C${treasuryKey}` +
+    tail
   );
 }
 

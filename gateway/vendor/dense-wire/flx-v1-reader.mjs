@@ -7,9 +7,9 @@
 // dense-wire src/v1_reader_parity_tests.rs and web/test/v1-reader-parity.test.mjs hold it to the door on every
 // parity vector and on every record they derive from them.
 //
-// Definition: 97c287cb264a1aebea0474907823f0385e0a860dbb1d1981df576bc5527780f1 ("ledger entry, as the V1 door reads it", version 1).
+// Definition: 8eb851766f16fe21ec8ad91298304580e47c52c7e6f9bfd9f92c4975ac8508f8 ("ledger entry, as the V1 door reads it", version 1).
 
-export const DEFINITION = "97c287cb264a1aebea0474907823f0385e0a860dbb1d1981df576bc5527780f1";
+export const DEFINITION = "8eb851766f16fe21ec8ad91298304580e47c52c7e6f9bfd9f92c4975ac8508f8";
 const I64_MAX = 9223372036854775807n;
 const U64_MAX = 18446744073709551615n;
 export const LIMIT = 65536;
@@ -65,7 +65,7 @@ function valueOk(label, p) {
     case "Y": return uppercase(p);
     case "S": return opaqueAlphanumeric(p, 64);
     case "C": return opaqueAlphanumeric(p, 16);
-    case "M": return digits(p, 1, Infinity, true);
+    case "M": return canonicalInteger(p);
     case "V": return digits(p, 1, Infinity, true);
     case "H": return lowercaseHex(p, false);
     case "P": return effectDigitThenHex(p);
@@ -134,6 +134,10 @@ export function read(text) {
 
 function digits(p, min, max, integer) {
   return p.length >= Math.max(min, 1) && p.length <= max && /^[0-9]+$/.test(p) && (!integer || BigInt(p) <= I64_MAX);
+}
+
+function canonicalInteger(p) {
+  return /^(?:0|[1-9][0-9]*)$/.test(p) && BigInt(p) <= I64_MAX;
 }
 
 function codedFields(p) {

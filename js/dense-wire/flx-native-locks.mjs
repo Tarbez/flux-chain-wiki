@@ -33,8 +33,10 @@ import { utf8OfHex } from "./flx-dumb-parser.mjs";
 import { readLaunchPrice } from "./flx-launch-blobs.mjs";
 import * as shadow from "./flx-v1-shadow.mjs";
 import { objSendLine } from "./flx-obj-send.mjs";
+import { splitRefusalStatement } from "./flx-reply-ok.mjs";
 // Migration step 3: this file's box readers, in shadow beside the generated V1 reader.
 const SHADOW_DOOR_0 = new shadow.Door("flx-native-locks readNativeLock");
+const SHADOW_DOOR_1 = new shadow.Door("flx-native-locks readKeeperLock");
 
 /** `chain::BASE_CHAIN_ID`: the chain whose native FXN the wallet shows (`NATIVE_BALANCE defxn <key>`). */
 export const BASE_CHAIN_ID = "defxn";
@@ -290,9 +292,10 @@ export function parseRecordReply(reply) {
   const f = line.split("\t");
   if (f[0] === "OK" && KEY64.test(f[1] ?? "")) return { kind: "ok", cid: f[1], final: false };
   if (f[0] === "ERR" && f.length >= 3) {
-    const reason = f.slice(2).join("\t");
+    // A final refusal ends with its signed statement (`REFUSED<TAB><hex>`): it is split off first, so the remedy is words and never the statement's hex.
+    const { reason, statement } = splitRefusalStatement(f.slice(2).join("\t"));
     const m = /^(.*?)\. Missing: (.*?)\. To fix: (.*)$/s.exec(reason);
-    return { kind: "refused", code: f[1], failure: m ? m[1] : reason, missing: m ? m[2] : "", remedy: m ? m[3] : "" };
+    return { kind: "refused", code: f[1], failure: m ? m[1] : reason, missing: m ? m[2] : "", remedy: m ? m[3] : "", ...(statement ? { statement } : {}) };
   }
   return { kind: "error", raw: line };
 }
@@ -304,10 +307,53 @@ export async function lockHeld(send, lockCid) {
   return parts[0] === "BALANCE" && /^\d+$/.test(parts[3] ?? "") ? BigInt(parts[3]) : null;
 }
 
-/** The locks `holderHex` made that still hold FXN, read from the node: its base-chain history (`NATIVE_HISTORY`, a
- *  lock is a `sent` row to `native-lock:<cid>`), each lock's record (`RESOLVER_RECORD_GET`, checked against its CID)
- *  and what it holds now (`lockHeld`). `filter(lock)` narrows them (by purpose, beneficiary). Each row carries
- *  `refundDue(nowSec)`. A lock whose record this node does not serve is left out: its deadline is unknown. */
+/** `keeper_kind_books::lock_of` for a lock made by a value record on a keeper list (`KKNLOCK1`, `buildKeeperLockRecord`): what the signed text says, or null when it is
+ *  not a lock of the base chain. `G-Y-V-M<ms>-H-KKNLOCK1-W<hex of beneficiary TAB deadline TAB purpose>-T<amount>NATIVE-F-B-J-C<prev>-C<chain box>...`. Checks no signature. */
+export function readKeeperLock(text) {
+  shadow.firstLetters(SHADOW_DOOR_1, String(text ?? "").trim());
+  const blocks = String(text ?? "").trim().split("-");
+  const one = (role) => blocks.find((b) => b[0] === role)?.slice(1) ?? null;
+  if (!blocks.includes("KKNLOCK1")) return null;
+  const signer = one("G");
+  const w = one("W");
+  const t = /^T(\d+)NATIVE$/.exec(blocks.find((b) => b[0] === "T") ?? "");
+  const m = Number(one("M"));
+  if (!KEY64.test(signer ?? "") || !w || !t || !Number.isSafeInteger(m)) return null;
+  let terms;
+  try {
+    terms = utf8OfHex(w).split("\t");
+  } catch {
+    return null;
+  }
+  if (terms.length !== 3 || !KEY64.test(terms[0]) || !/^\d+$/.test(terms[1])) return null;
+  // A keeper record's M is in milliseconds; a lock of the old door's is in seconds.
+  return { kind: "lock", locker: signer, chain: BASE_CHAIN_ID, amount: BigInt(t[1]), beneficiary: terms[0], deadline: Number(terms[1]), purpose: terms[2], at: m >= 100_000_000_000 ? Math.floor(m / 1000) : m, onList: true };
+}
+
+/** Most positions of a holder's keeper list one read walks, newest first. A holder's stake lock is among its newest records; a lock further back than this is not read, and the page then
+ *  shows the stake of the locks it did read. */
+export const LIST_WALK_MAX = 64;
+
+/** The records of the locks `holderHex` made on its keeper list, by CID: the list is walked from its head down (`KEEP_HEAD`, then `KEEP_FETCH list <key> <position>`), which any node holding the
+ *  list answers. `KEEP_HISTORY` is not used for this: it reads the batches a node stored, and a node that stored none answers 0 rows (measured on a five-node set, 2026-11-09: every node, 0 rows,
+ *  while the list held the lock at position 1). An old-door network has no list, so `KEEP_HEAD none` and an error both give an empty map. */
+async function keeperLockRecords(send, holderHex, limit) {
+  const out = new Map();
+  const head = String(await send(`KEEP_HEAD\t${holderHex}`)).trim().split("\t");
+  if (head[0] !== "KEEP_HEAD" || !/^\d+$/.test(head[1] ?? "")) return out;
+  const top = Number(head[1]);
+  const walk = Math.min(limit, LIST_WALK_MAX);
+  for (let pos = top; pos >= 0 && pos > top - walk; pos--) {
+    const f = String(await send(`KEEP_FETCH\tlist\t${holderHex}\t${pos}`)).trim().split("\t");
+    if (f[0] === "KEEP_FETCH_OK" && f[1]?.includes("-KKNLOCK1-")) out.set(await sha256Hex(f[1]), f[1]);
+  }
+  return out;
+}
+
+/** The locks `holderHex` made that still hold FXN, read from the node, from BOTH doors: the old door's (its base-chain history, `NATIVE_HISTORY`: a lock is a `sent` row to
+ *  `native-lock:<cid>`, and its record is `RESOLVER_RECORD_GET`) and a keeper list's (`keeperLockRecords`: the holder's own list, a `KKNLOCK1`). Each record is checked against its CID, and each lock's FXN is
+ *  what the node holds now (`lockHeld`). `filter(lock)` narrows them (by purpose, beneficiary). Each row carries `refundDue(nowSec)`. A lock whose record this node does not serve is left
+ *  out: its deadline is unknown. The first version read the old door only, so "Your stake" read 0 after a stake locked on the keeper list (DAO click test, 2026-11-09). */
 export async function openLocks(send, holderHex, { filter = () => true, limit = 200 } = {}) {
   const lines = String(await send(`NATIVE_HISTORY\t${BASE_CHAIN_ID}\t${holderHex}\t${limit}`)).trim().split("\n");
   if (!lines[0]?.startsWith("NATIVE_HISTORY\t")) return null;
@@ -316,13 +362,16 @@ export async function openLocks(send, holderHex, { filter = () => true, limit = 
     const [tag, , kind, counterparty] = line.split("\t");
     if (tag === "ROW" && kind === "sent" && /^native-lock:[0-9a-f]{64}$/.test(counterparty ?? "")) cids.add(counterparty.slice("native-lock:".length));
   }
+  const onList = await keeperLockRecords(send, holderHex, limit).catch(() => new Map());
+  for (const cid of onList.keys()) cids.add(cid);
   const out = [];
   for (const cid of cids) {
+    let text = null;
     const reply = String(await send(`RESOLVER_RECORD_GET\t${cid}`)).trim();
-    if (!reply.startsWith("RESOLVER_RECORD_FOUND\t")) continue;
-    const text = reply.split("\t").slice(2).join("\t");
-    if ((await sha256Hex(text)) !== cid) continue;
-    const lock = readNativeLock(text);
+    if (reply.startsWith("RESOLVER_RECORD_FOUND\t")) text = reply.split("\t").slice(2).join("\t");
+    if ((text === null || (await sha256Hex(text)) !== cid) && onList.has(cid)) text = onList.get(cid);
+    if (text === null || (await sha256Hex(text)) !== cid) continue;
+    const lock = readNativeLock(text) ?? readKeeperLock(text);
     if (!lock || lock.kind !== "lock" || lock.locker !== holderHex || !filter(lock)) continue;
     const held = await lockHeld(send, cid);
     if (held === null || held === 0n) continue;

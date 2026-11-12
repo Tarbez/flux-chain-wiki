@@ -21,7 +21,9 @@
 //
 // What a verdict's `kind` says (`checkProof` never throws):
 //   proven      every check passed and the amount is at or under the keeper's instant cap (K17, K20): final
-//   above-cap   every check passed, and the amount is over c = B / D: final only once pinned (K17). Pins are not read here
+//   above-cap   every check passed, and the amount is over c = B / D: final only once pinned (K17). It turns `proven` (with `pinned`)
+//               when the proof carries `pins` (`flx-pin-proof.mjs`: K = 3 hold statements from the keeper's named pinners naming
+//               this receipt) and this wallet holds the keeper's copy set (`learnCopySets`)
 //   held        the wallet holds a receipt it cannot finish checking: its directory is behind the head the receipt cites, or a
 //               part of the proof is missing. No signature was judged, so this says nothing for or against the payment
 //   pending     no keeper on the directory stands behind it (K27.0): no receipt, an unlisted signer, or no root in this wallet
@@ -39,12 +41,27 @@ import { sha256Hex, hexToBytes, bytesToHex } from "./flx-crypto.mjs";
 import { verifyEd25519 } from "./flx-ed25519.mjs";
 import { networkCovered, networkRoot, SEGMENT_TIME_SKEW_SECS } from "./flx-builders.mjs";
 import { PAGE_NETWORK } from "./fxn-network.mjs";
-import { KEEPER_DIRECTORY_ROOTS } from "./fxn-network-pins.mjs";
+import * as pinnedTables from "./fxn-network-pins.mjs";
+const { KEEPER_DIRECTORY_ROOTS } = pinnedTables; // KEEPER_COPY_SETS is read off the namespace: a page pinned before copy sets existed has no such export and must still load
+import { checkPins, fetchPins } from "./flx-pin-proof.mjs";
 import * as shadow from "./flx-v1-shadow.mjs";
 // Migration step 3: this file's record readers, in shadow beside the generated V1 reader.
 const OPEN_DOOR = new shadow.Door("flx-finality-proof open");
 const VALUE_DOOR = new shadow.Door("flx-finality-proof readValueRecord");
+import { recomputePage, walkOfPage, WalkError } from "./flx-swap-book-walk.mjs";
 import { openSafe, readSafeBox, renderSafeBox } from "./flx-safe-seal.mjs";
+
+/** The one catch-up step every send path shares (a payment, a lock, an object record, a swap's lock). `check` asks the wallet for a verdict. When the answer is
+ *  `held` because the wallet's directory is behind the head the receipt cites, which is the usual first answer on a fresh page, the wallet folds what `wires`
+ *  hold past its head once and `check` asks again. Written once so a swap's lock reads Final by the same steps a transfer's receipt does (kv1-swap-fast). */
+export async function checkCatchingUp(wallet, check, wires = []) {
+  let verdict = await check();
+  if (verdict.kind === "held" && verdict.code === "DirectoryBehind" && wires.length) {
+    await wallet.refresh(wires);
+    verdict = await check();
+  }
+  return verdict;
+}
 
 /** The check of one fill under a pool result (`docs/design/FXN_KEEPERS.md` K6.2, lane kv1-pool-proof). It is `proven` only when the
  *  keeper's signed `KKPRES1` settlement root covers the fill by the path, the result cites the lane receipt given, and that keeper
@@ -58,7 +75,7 @@ import { openSafe, readSafeBox, renderSafeBox } from "./flx-safe-seal.mjs";
  *    entry    the lane entry the result cites as its first C (the lane's head), and entryPath its path to that receipt's root
  *    naming   the lane's KKEEP1: it names the keeper and cites its bond */
 export async function checkFillProof(wallet, proof, { authority = null } = {}) {
-  if (!wallet?.lane) return notYet("pending", "NoRoot", "This wallet has no keeper directory root for this network.", "the root, built into the wallet at the genesis ceremony", "update the wallet once this network has held its genesis");
+  if (!wallet?.lane) return notYet("pending", "NoRoot", "This wallet has no keeper directory root for this network.", "the root, built into the wallet at the genesis initiation", "update the wallet once this network has held its genesis");
   if (!proof?.result) return notYet("pending", "NoProof", "This wallet holds no proof for this fill.", "the pool's result, the fill's row, its path, the lane receipt and the lane's naming", "ask a node that keeps or pins the pool lane with KOBJ_FILL");
   const facts = { kindWord: "pool-fill" };
   if (!proof.fill || !proof.receipt) return notYet("pending", "NoReceipt", "No signed result covers this fill yet.", "the batch's result and the lane receipt it cites, with the fill's row", "wait for the batch's result, then ask with KOBJ_FILL", facts);
@@ -143,6 +160,159 @@ export async function checkFillProof(wallet, proof, { authority = null } = {}) {
   const moved = fill.side === "B" ? fill.amountIn : fill.amountOut;
   const proved = { ...facts, resultCid: await sha256Hex(proof.result), receiptCid: await sha256Hex(proof.receipt), moved, bond: bond.amount, cap: bond.amount / INSTANT_DIVISOR, authority: naming.authority, notChecked: authority ? [] : ["who may name this lane"] };
   if (moved > proved.cap) return notYet("above-cap", "AboveCap", `This fill moves ${moved}, above this keeper's instant cap of ${proved.cap}.`, "the pin statements for the segment that carries this result", "wait for its batch to be pinned", proved);
+  if (!authority) return notYet("pending", "NoAuthority", "The receipt, result and path verify, and nobody was named as the key that may name this lane.", "the key that may name this lane (the network's genesis key), passed as authority", "check the proof again with the lane's authority", proved);
+  return { kind: "proven", final: true, ...proved };
+}
+
+/** `swap_book::set_root`: the Merkle root over a set of record CIDs, the CIDs sorted and unique. A leaf is the SHA-256 of the CID's text; a node is the same hash
+ *  the lane receipts use (`NODE_DOMAIN`), and an unpaired node is carried up unchanged. `null` for an empty set. */
+export async function bookSetRoot(cids) {
+  let level = await Promise.all([...new Set(cids)].sort().map(async (cid) => hexToBytes(await sha256Hex(cid))));
+  if (level.length === 0) return null;
+  const domain = enc.encode(NODE_DOMAIN);
+  while (level.length > 1) {
+    const next = [];
+    for (let i = 0; i < level.length; i += 2) next.push(i + 1 < level.length ? await sha256(concat([domain, level[i], level[i + 1]])) : level[i]);
+    level = next;
+  }
+  return bytesToHex(level[0]);
+}
+
+// The label orders of grammars/swap-book.fxn: the V1 page and the V2 page (which adds the reserves before it), the V1 reveal and the V2 reveal (which adds the input lock), the seal.
+const BOOK_PAGE_LABELS = { V1: ["G", "M", "J", "H", "P", "N", "C", "R", "K", "Q", "X", "L", "O", "B", "A", "F", "Z", "W", "S"], V2: ["G", "M", "J", "H", "P", "N", "C", "R", "K", "Q", "X", "L", "O", "B", "A", "F", "Z", "W", "OB", "OA", "OF", "OP", "OT", "OG", "S"] };
+const BOOK_REVEAL_LABELS = { V1: ["G", "M", "J", "H", "P", "C", "D", "U", "Q", "Z", "S"], V2: ["G", "M", "J", "H", "P", "C", "D", "U", "Q", "Z", "LK", "LA", "S"] };
+const BOOK_COMMIT_LABELS = { V1: ["G", "M", "J", "H", "T", "P", "N", "E", "I", "C", "W", "F", "S"], V2: ["G", "M", "J", "H", "T", "P", "N", "E", "I", "C", "W", "F", "LK", "LA", "S"] };
+const BOOK_SEAL_LABELS = ["G", "M", "J", "H", "P", "N", "R", "K", "S"];
+
+/** Read a swap-book record along its grammar's label order (`grammars/swap-book.fxn`). `shapes` is `{ V1: labels, V2: labels }`: the header's version picks the order. Throws a ShapeError the check answers as unreadable. */
+function readBookBoxes(text, word, shapes) {
+  // not a ledger box reader: grammars/swap-book.fxn, the swap book's own grammar, read by label order and held to the file by test/swap-book-wallet.test.mjs
+  const parts = String(text).split("-");
+  const labels = Object.hasOwn(shapes, parts[1]) ? shapes[parts[1]] : null;
+  if (!labels || parts[0] !== `Y${word}` || parts.length !== labels.length + 2) throw bad(`it has ${parts.length} boxes or another header, not Y${word} ${Object.keys(shapes).join(" or ")}`);
+  const boxes = {};
+  labels.forEach((label, i) => {
+    if (!parts[i + 2].startsWith(label)) throw bad(`box ${label} is out of order or missing`);
+    boxes[label] = parts[i + 2].slice(label.length);
+  });
+  if (!/^[0-9]+$/.test(boxes.M) || !/^[0-9a-f]{64}$/.test(boxes.G) || !/^[0-9a-f]{128}$/.test(boxes.S)) throw bad("the signer, stamp or signature box breaks its payload rule");
+  return { boxes, version: parts[1], prefix: text.slice(0, text.length - boxes.S.length - 2) };
+}
+
+/** The check of one swap on the book (`docs/design/SWAP-BOOK.md` section 4): what the wallet needs to read a page row as Final, with no keeper on the step.
+ *  `proven` only when the closer's signature on the page verifies on this network, the page is the one the node's row names, the trader's commit and reveal are
+ *  in the page's sets, the reveal set leads to the page's root, the row's amount out lies where the page's sums put it, and the closer stands bonded on the
+ *  wallet's directory with the amount inside its instant cap (a tenth of its bond, as every instant-final amount). Over the cap it reads `above-cap`: Final once
+ *  pinned. The page's one price from the pool's own maths is not recomputed here: a bonded node recomputes it (`take_page`), so it is listed in `notChecked`.
+ *  Never throws.
+ *
+ *  `proof` is `{ page, commits, reveals, commit, reveal, row }`: the closer's page text, the commit and reveal texts it holds (`KBOOK_PAGE`), the trader's own
+ *  commit and reveal, and the row (`KBOOK_ROW`: `{ page, pageCid, amountIn, amountOut }`). */
+export async function checkBookFill(wallet, proof) {
+  if (!wallet?.lane) return notYet("pending", "NoRoot", "This wallet has no keeper directory root for this network.", "the root, built into the wallet at the genesis initiation", "update the wallet once this network has held its genesis");
+  if (!proof?.page || !proof.row) return notYet("pending", "NoProof", "This wallet holds no page for this swap.", "the closer's page, the sets it holds and the order's row (KBOOK_PAGE and KBOOK_ROW)", "ask a node that keeps the pool's book once the page has closed");
+  const facts = { kindWord: "book-fill" };
+  let page, commit, reveal;
+  try {
+    page = readBookBoxes(proof.page, "SWAPPAGE", BOOK_PAGE_LABELS);
+  } catch (e) {
+    return unreadable("page", e);
+  }
+  try {
+    commit = readBookBoxes(proof.commit, "SWAPCOMMIT", BOOK_COMMIT_LABELS);
+    reveal = readBookBoxes(proof.reveal, "SWAPREVEAL", BOOK_REVEAL_LABELS);
+  } catch (e) {
+    return unreadable("order", e);
+  }
+  const p = page.boxes;
+  const pageCid = await sha256Hex(proof.page);
+  const commitCid = await sha256Hex(proof.commit);
+  const revealCid = await sha256Hex(proof.reveal);
+  const side = reveal.boxes.D === "0" ? "B" : "S";
+  Object.assign(facts, { closer: p.G, pool: p.P, page: Number(p.N), pageCid, commit: commitCid, trader: commit.boxes.G, side });
+  // The page is the one the row names, for this order's pool.
+  if (pageCid !== proof.row.pageCid || BigInt(p.N) !== BigInt(proof.row.page) || p.P !== commit.boxes.P) return { ...refused("WrongPage", "The page the node served is not the page its row names for this order.", `page ${proof.row.page} with CID ${proof.row.pageCid} for this order's pool`, "ask a node that keeps the pool's book for the page by number"), ...facts };
+  if (!(await verify(p.G, networkCovered(wallet.network, enc.encode(page.prefix)), p.S))) return { ...refused("BadPage", `The closer's signature on this page does not verify on ${wallet.network}.`, `a page the closer signed on ${wallet.network}`, "keep the page: it is evidence against the closer"), ...facts };
+  // This order is in the page.
+  if (!(proof.commits ?? []).includes(proof.commit) || reveal.boxes.C !== commitCid) return { ...refused("NotInPage", "This order's commit is not among the commits the page holds.", "the page's commit set to hold this commit, and the reveal to open it", "ask another node for the page; a commit the page leaves out is not settled"), ...facts };
+  const revealCids = await Promise.all((proof.reveals ?? []).map((t) => sha256Hex(t)));
+  if (!revealCids.includes(revealCid)) return { ...refused("NotRevealed", "This order's reveal is not among the reveals the page holds.", "the page's reveal set to hold this reveal", "the order was not revealed in time and its deposit is forfeited; trade again"), ...facts };
+  if ((await bookSetRoot(revealCids)) !== p.R) return { ...refused("BadSet", "The reveals the node served do not lead to the page's root.", "the reveals the closer's page names, in canonical order", "ask another node for the page's sets"), ...facts };
+  // The seal the page cites: the closer's own record, over the commit set the page holds.
+  if (proof.seal) {
+    let seal;
+    try {
+      seal = readBookBoxes(proof.seal, "SWAPSEAL", { V1: BOOK_SEAL_LABELS });
+    } catch (e) {
+      return unreadable("seal", e);
+    }
+    const commitCids = await Promise.all(proof.commits.map((t) => sha256Hex(t)));
+    if ((await sha256Hex(proof.seal)) !== p.C || seal.boxes.G !== p.G || !(await verify(seal.boxes.G, networkCovered(wallet.network, enc.encode(seal.prefix)), seal.boxes.S))) return { ...refused("BadSeal", "The seal the node served is not the closer's signed seal that this page cites.", "the seal whose CID the page names, signed by the page's closer", "ask another node that keeps the pool's book for the page's seal"), ...facts };
+    if ((await bookSetRoot(commitCids)) !== seal.boxes.R || BigInt(seal.boxes.K) !== BigInt(commitCids.length)) return { ...refused("BadSet", "The commits the node served do not lead to the seal's root.", "the commits the closer's seal names, in canonical order", "ask another node for the page's sets"), ...facts };
+  }
+  // The row's amounts against the page's sums: out = floor(side out * in / side in) up to the floors the page keeps (one unit per filled order at most).
+  const amountIn = BigInt(commit.boxes.I);
+  const [sideIn, sideOut] = side === "B" ? [BigInt(p.Q), BigInt(p.X)] : [BigInt(p.L), BigInt(p.O)];
+  if (BigInt(proof.row.amountIn) !== amountIn || sideIn === 0n) return { ...refused("BadRow", "The row's amount in is not the commit's, or the page filled nothing on this side.", "a row whose amount in is the commit's, on a side the page filled", "ask a node that keeps the pool's book for the row"), ...facts };
+  const low = (sideOut * amountIn) / sideIn;
+  const high = ((sideOut + BigInt(p.K)) * amountIn) / sideIn;
+  const out = BigInt(proof.row.amountOut);
+  if (out < low || out > high) return { ...refused("BadAmount", `The row pays ${out} for ${amountIn}, outside ${low} to ${high} that the page's sums give.`, "an amount out the page's one price produces", "keep the page and the row: they are evidence against the closer"), ...facts };
+  // The page's own arithmetic, from the numbers it carries. A V2 page with no backrun winner is recomputed to the unit by the swap book's rule (`flx-swap-book-walk.mjs`, held to the
+  // node by test/swap-book-vectors.txt): the sides cross at spot, the net residual walks the pool's segments from its exact price with its fee, shares are floors, an order under its
+  // least out is refused and the page priced again. Rows and sums must equal the page's. A page with a winner (the backrun slot walks the pool twice, the second time from the price the first left)
+  // and a V1 page cannot be recomputed this way: the first is bounded by reserves and spot and says so, the second says it carries no reserves.
+  const notChecked = ["the keeper's copy of the page"];
+  const noWinner = /^0{64}$/.test(p.Z);
+  const walkState = page.version === "V2" ? walkOfPage(p) : null;
+  if (page.version === "V2" && walkState && noWinner) {
+    try {
+      const bidToken = await sha256Hex("swapbook-backrun-bid");
+      const reveals = new Map();
+      for (const text of proof.reveals ?? []) { const r = readBookBoxes(text, "SWAPREVEAL", BOOK_REVEAL_LABELS).boxes; reveals.set(r.C, r); }
+      const commits = await Promise.all((proof.commits ?? []).map(async (text) => ({ cid: await sha256Hex(text), c: readBookBoxes(text, "SWAPCOMMIT", BOOK_COMMIT_LABELS).boxes })));
+      commits.sort((x, y) => (x.cid < y.cid ? -1 : x.cid > y.cid ? 1 : 0));
+      const orders = commits.filter(({ c }) => c.T !== bidToken).map(({ cid, c }) => {
+        const r = reveals.get(cid);
+        return r ? { cid, side: r.D === "0" ? "buy" : "sell", amountIn: BigInt(c.I), minOut: BigInt(r.U), deposit: BigInt(c.F), revealed: true } : { cid, side: "buy", amountIn: BigInt(c.I), minOut: 0n, deposit: BigInt(c.F), revealed: false };
+      });
+      const { rows, totals } = recomputePage({ base: BigInt(p.OB), quote: BigInt(p.OA) }, walkState, orders);
+      // A losing bid that never revealed forfeits its escrow with the rest.
+      const lostBids = commits.filter(({ cid, c }) => c.T === bidToken && !reveals.has(cid)).reduce((sum, { c }) => sum + BigInt(c.F), 0n);
+      const got = [totals.buyIn, totals.buyOut, totals.sellIn, totals.sellOut, totals.reserve, totals.quote, totals.forfeit + lostBids];
+      const said = [p.Q, p.X, p.L, p.O, p.B, p.A, p.F].map(BigInt);
+      const names = ["buy in", "buy out", "sell in", "sell out", "token reserve after", "quote reserve after", "forfeited deposits"];
+      const off = got.findIndex((v, i) => v !== said[i]);
+      if (off >= 0) return { ...refused("BadPrice", `The page says ${names[off]} is ${said[off]} and the rule, run on the page's own reserves and pool, gives ${got[off]}.`, "a page whose sums are what the one-price rule gives on its own record", "keep the page: it is evidence against the closer"), ...facts };
+      const mine = orders.findIndex((o) => o.cid === commitCid);
+      const row = rows[mine];
+      if (!row || row.kind !== "F" || row.amountIn !== amountIn || row.amountOut !== out) return { ...refused("BadPrice", `The rule gives this order ${row ? (row.kind === "F" ? `${row.amountOut} out` : row.kind === "R" ? "a refusal" : "no reveal") : "no row"}, and the row pays ${out}.`, "a row that is what the one-price rule gives this order", "keep the page and the row: they are evidence against the closer"), ...facts };
+    } catch (e) {
+      if (!(e instanceof WalkError) && !(e instanceof ShapeError)) throw e;
+      return { ...refused("BadPrice", `The page cannot be recomputed from its own record: ${e.failure ?? e.message}.`, "a page whose reserves, pool walk and orders give its sums", "keep the page: it is evidence against the closer"), ...facts };
+    }
+  } else if (page.version === "V2") {
+    const [ob, oa, qIn, xOut, lIn, oOut, k] = [p.OB, p.OA, p.Q, p.X, p.L, p.O, p.K].map(BigInt);
+    if (BigInt(p.B) !== ob + lIn - xOut || BigInt(p.A) !== oa + qIn - oOut) return { ...refused("BadReserves", "The reserves after this page are not the reserves before it moved by the page's inputs and outputs.", "reserves after = reserves before + what came in - what went out, on both sides", "keep the page: it is evidence against the closer"), ...facts };
+    if (ob === 0n || oa === 0n) return { ...refused("BadReserves", "The page priced from a pool with none of one side.", "reserves on both sides before the page", "keep the page: it is evidence against the closer"), ...facts };
+    const worth = (lIn * oa) / ob;
+    const matched = qIn < worth ? qIn : worth;
+    const matchedBase = (matched * ob) / oa;
+    let buyHi = matchedBase, sellHi = matched;
+    if (qIn > matched) buyHi = matchedBase + (ob * (qIn - matched)) / (oa + (qIn - matched)); else if (lIn > matchedBase) sellHi = matched + (oa * (lIn - matchedBase)) / (ob + (lIn - matchedBase));
+    if (!(xOut <= buyHi && xOut + k >= matchedBase && oOut <= sellHi && oOut + k >= matched)) return { ...refused("BadPrice", "The page's outputs are not what its reserves before give at one price for each side.", `outputs of ${matchedBase} to ${buyHi} tokens and ${matched} to ${sellHi} quote from reserves ${ob} and ${oa}`, "keep the page: it is evidence against the closer"), ...facts };
+    notChecked.unshift("the walk of a page with a backrun winner (it walks the pool twice)");
+  } else notChecked.unshift("the page's one price (a V1 page carries no reserves before it)");
+  // The closer's standing, by the directory this wallet folded.
+  const lane = wallet.lane;
+  const convictedAt = lane.convicted.get(p.G);
+  if (convictedAt !== undefined) return { ...refused("KeeperConvicted", `The closer was convicted at directory position ${convictedAt}.`, "a page from a closer in good standing", "if you hold goods against this swap, claim through the closer's bond with this proof"), ...facts };
+  const slot = [...lane.bonds].find(([key]) => key.startsWith(`${p.G}:`));
+  if (!slot) return notYet("pending", "KeeperNotListed", "The key that signed this page is not a bonded keeper on the directory.", "a page from a keeper on the directory", "wait for the wallet's directory to catch up, or trade through a closer on the directory", facts);
+  const bond = slot[1];
+  const moved = side === "B" ? amountIn : out;
+  const proved = { ...facts, pageCid, resultCid: pageCid, receiptCid: revealCid, amountIn, amountOut: out, moved, bond: bond.amount, cap: bond.amount / INSTANT_DIVISOR, notChecked };
+  if (moved > proved.cap) return notYet("above-cap", "AboveCap", `This swap moves ${moved}, above this closer's instant cap of ${proved.cap}.`, "the pin statements for the segment that carries this page", "wait for the page to be pinned", proved);
   return { kind: "proven", final: true, ...proved };
 }
 
@@ -324,6 +494,28 @@ export function readObjectKeep(text) {
   const cs = cidsOf(b.slice(o.next + 2), "the lane KKEEP1");
   if (cs.length !== 3) throw bad("an object lane KKEEP1 has exactly three C references: the previous naming, the lane id and the keeper's bond");
   return { ...o, authority: o.key, keeper, position, prev: cs[0], laneId: cs[1], bondRef: cs[2] };
+}
+
+/** Read a keeper's `KKCOPYSET1` on its `krcpt` lane without checking its signature: `flx_cap_keeper::read_copy_set`. Its C boxes are the
+ *  prior receipt, then one KKBOND1 and one KKCOPY1 consent per copy. Throws. */
+export function readCopySet(text) {
+  const o = open(text, "KKCOPYSET1", "krcpt");
+  const position = positionOf(o.boxes[o.next]);
+  const cs = cidsOf(o.boxes.slice(o.next + 1), "the KKCOPYSET1");
+  if (cs.length < 3 || cs.length % 2 === 0) throw bad("a KKCOPYSET1's references are the prior receipt, then one bond and one consent per copy");
+  const n = (cs.length - 1) / 2;
+  return { ...o, keeper: o.key, position, prev: cs[0], bonds: cs.slice(1, 1 + n), consents: cs.slice(1 + n) };
+}
+
+/** Read a copy's `KKCOPY1` consent without checking its signature: `flx_cap_keeper::read_copy`. Throws. */
+export function readCopyConsent(text) {
+  const o = open(text, "KKCOPY1", null);
+  const keeper = o.boxes[o.next]?.startsWith("W") ? o.boxes[o.next].slice(1) : "";
+  if (!isHash(keeper)) throw bad("the KKCOPY1's W is not the keeper's public key");
+  const position = positionOf(o.boxes[o.next + 1]);
+  const cs = cidsOf(o.boxes.slice(o.next + 2), "the KKCOPY1");
+  if (cs.length !== 3) throw bad("a KKCOPY1 has exactly three C references");
+  return { ...o, copy: o.key, keeper, position, prev: cs[0], bondRef: cs[1], after: cs[2] };
 }
 
 const ENTRY_HEADER = "FXN-KOBJ-ENTRY-V1";
@@ -689,7 +881,7 @@ const NO_RECEIPT_FAILURE = "No keeper on the directory has signed a receipt for 
  *  given, is the key this wallet expects to be paid. Cheapest check first, so a forged proof costs the least: shapes, the
  *  directory, the keeper's standing, the sender's naming of its keeper, hashes, and the two signatures last. */
 export async function checkProof(wallet, proof, { payee = null } = {}) {
-  if (!wallet?.lane) return notYet("pending", "NoRoot", "This wallet has no keeper directory root for this network.", "the root, built into the wallet at the genesis ceremony", "update the wallet once this network has held its genesis");
+  if (!wallet?.lane) return notYet("pending", "NoRoot", "This wallet has no keeper directory root for this network.", "the root, built into the wallet at the genesis initiation", "update the wallet once this network has held its genesis");
   if (!proof?.record) return notYet("pending", "NoProof", "This wallet holds no proof for this payment.", "the record, its path, the keeper's receipt and the keeper's assignment", "ask the payer for the proof, or the keeper with KEEP_GET");
 
   let record;
@@ -717,7 +909,19 @@ export async function checkProof(wallet, proof, { payee = null } = {}) {
   if (!receipt.directoryHead) return notYet("pending", "NoDirectoryHead", "This receipt cites no keeper directory head, so no time or standing can be checked against the directory.", "a receipt that names the directory head its keeper held when it signed", "wait for the keeper's next receipt, or ask the keeper for a receipt that cites its directory head", facts);
 
   // The directory and the keeper's standing: one check for a value record and an object lane entry alike.
-  const stood = await directoryStanding(wallet, proof, receipt, facts, (lane) => ({ bond: lane.bondOf(receipt.keeper, record.chain), chain: record.chain }));
+  // A list on a launched chain stands on the bond its own KKEEP1 names: the keeper's bond is on the base chain and one bond backs all its lists (the keeper counts one open value for it).
+  // The bond is found by the KKEEP1's bondRef AND this receipt's keeper, so a KKEEP1 that names another key's bond finds none and the proof stays unproven.
+  let named = null;
+  try { named = proof.assignment ? readAssignment(proof.assignment) : null; } catch { named = null; }
+  const stood = await directoryStanding(wallet, proof, receipt, facts, (lane) => {
+    const direct = lane.bondOf(receipt.keeper, record.chain);
+    if (direct || !named) return { bond: direct, chain: record.chain };
+    for (const [slot, held] of lane.bonds) {
+      const [keeper, chain] = slot.split(":");
+      if (keeper === receipt.keeper && held.bondRef === named.bondRef && !lane.convicted.has(keeper)) return { bond: held, chain };
+    }
+    return { bond: null, chain: record.chain };
+  });
   if (stood.verdict) return stood.verdict;
   const bond = stood.bond;
 
@@ -760,9 +964,30 @@ export async function checkProof(wallet, proof, { payee = null } = {}) {
 
   // The caps (K20). A receipt over the bond's cover is refused; a payment over c is good and not final yet.
   const proved = { ...facts, recordCid, receiptCid: await sha256Hex(proof.receipt), lanePosition: receipt.position, bond: bond.amount, cap: bond.amount / INSTANT_DIVISOR, openValue: receipt.openValue };
-  if (receipt.openValue > bond.amount) return { ...refused("OpenOverBond", `This keeper states ${receipt.openValue} open against a bond of ${bond.amount}.`, "a receipt whose open value is at or under the keeper's bond", "wait until this keeper's open value falls, or ask the payer to use another keeper"), ...proved };
-  if (record.amount > proved.cap) return notYet("above-cap", "AboveCap", `This payment is above this keeper's instant cap of ${proved.cap}.`, "the pin statements for the segment that carries this receipt", "wait for its batch to be pinned", proved);
+  // One payment past the bond waits for its copies (`cover::open_value_refusal`): it is taken only when nothing else was open, so the receipt's open
+  // value is this payment alone. Any other open value over the bond is refused, even when this payment is small: a small payment on top of an
+  // open value past the bond would otherwise read `proven` while the keeper holds more unpinned value than its bond pays (bug found by the
+  // candidate gate on b05c8ae6; the first form of this test, "the rest is within the bond", let it through).
+  const alone = receipt.openValue > bond.amount && receipt.openValue === record.amount + record.fee; // the keeper counts amount + fee (`check::record_value`)
+  if (receipt.openValue > bond.amount && !alone) return { ...refused("OpenOverBond", `This keeper states ${receipt.openValue} open against a bond of ${bond.amount}.`, "a receipt whose open value is at or under the keeper's bond", "wait until this keeper's open value falls, or ask the payer to use another keeper"), ...proved };
+  if (record.amount > proved.cap) {
+    // Above c a payment is final once K named pinners hold its batch (K17, K25): the same `checkPins` as `checkKeeperReceipt`.
+    const pins = proof.pins ? await checkPins({ network: wallet.network, keeper: receipt.keeper, position: receipt.position, receipt: proof.receipt, pinners: wallet.pinnersOf(receipt.keeper), statements: proof.pins.statements }) : null;
+    if (pins?.pinned) return { kind: "proven", final: true, pinned: pins.counted, ...proved };
+    return notYet("above-cap", "AboveCap", `This payment is above this keeper's instant cap of ${proved.cap}.${pins ? ` ${pins.failure}` : ""}`, pins ? pins.missing : "the pin statements for the segment that carries this receipt", pins ? pins.remedy : "wait for its batch to be pinned", proved);
+  }
   return { kind: "proven", final: true, ...proved };
+}
+
+/** Attach to `proof` what `checkProof` needs to read its pins: the hold statements the keeper's node holds, asked of the node `wire` reaches
+ *  (`flx-pin-proof.mjs fetchPins`, `KEEP_GET <keeper> holds`). A proof that cannot be read comes back as it was. Never throws. */
+export async function withPins(wire, proof) {
+  try {
+    const receipt = readReceipt(proof.receipt);
+    return { ...proof, pins: await fetchPins(wire, receipt.keeper) };
+  } catch {
+    return proof;
+  }
 }
 
 /** The lane name a lane kind and object id make: `flx_cap_keeper::object_lane_name`. */
@@ -785,7 +1010,7 @@ export function objectLaneName(kind, id) {
  *  `authority`, when given, is the key (or keys) that may name this lane; without it the verdict says the naming's signer was not
  *  checked against anyone, in `notChecked`. */
 export async function checkObjectProof(wallet, proof, { authority = null } = {}) {
-  if (!wallet?.lane) return notYet("pending", "NoRoot", "This wallet has no keeper directory root for this network.", "the root, built into the wallet at the genesis ceremony", "update the wallet once this network has held its genesis");
+  if (!wallet?.lane) return notYet("pending", "NoRoot", "This wallet has no keeper directory root for this network.", "the root, built into the wallet at the genesis initiation", "update the wallet once this network has held its genesis");
   if (!proof?.record) return notYet("pending", "NoProof", "This wallet holds no proof for this record.", "the record, its entry, its path, the keeper's receipt and the lane's naming", "send the record to the lane's keeper again, or ask it with KOBJ_GET");
   const facts = { lane: proof.lane, kindWord: "lane-entry" };
   if (!proof.receipt || !proof.entry) return notYet("pending", "NoReceipt", NO_RECEIPT_FAILURE, "a receipt from the keeper this lane names, and the entry it covers", "wait for the keeper's receipt, or ask the lane's keeper with KOBJ_GET", facts);
@@ -854,6 +1079,8 @@ export async function checkObjectProof(wallet, proof, { authority = null } = {})
 
   const proved = { ...facts, recordCid, receiptCid: await sha256Hex(proof.receipt), batch: receipt.batch, lanePosition: entry.position, word: entry.word, amount: entry.amount, count: entry.count, bond: bond.amount, cap: bond.amount / INSTANT_DIVISOR, authority: naming.authority, notChecked: authority ? [] : ["who may name this lane"] };
   if (entry.amount > proved.cap) return notYet("above-cap", "AboveCap", `This entry moves ${entry.amount}, above this keeper's instant cap of ${proved.cap}.`, "the pin statements for the segment that carries this receipt", "wait for its batch to be pinned", proved);
+  // Audit 4 finding C4: a naming nobody compared to a named authority proves nothing about who may name this lane. It is pending, never proven.
+  if (!authority) return notYet("pending", "NoAuthority", "The receipt, entry and path verify, and nobody was named as the key that may name this lane.", "the key that may name this lane (the network's genesis key), passed as authority", "check the proof again with the lane's authority", proved);
   return { kind: "proven", final: true, ...proved };
 }
 
@@ -885,9 +1112,46 @@ export async function openKeeperWallet({ network = PAGE_NETWORK, storage = null,
       // Same: nothing lost but the next load's fold.
     }
   };
+  const pinners = new Map();
   const wallet = {
     network,
     lane,
+    /** The keys `keeper`'s newest held copy set names, or `[]` when this wallet holds none. */
+    pinnersOf(keeper) {
+      return pinners.get(keeper)?.keys ?? [];
+    },
+    /** Learn each keeper's pinners from signed records: `texts` are KKCOPYSET1 lines and the KKCOPY1 consents they cite (the genesis set
+     *  file holds both). A set counts only when its keeper signed it on this network; a copy counts only when it signed its consent for
+     *  that keeper and the set cites that consent's CID. A newer set replaces an older one. Returns how many keepers it learned. */
+    async learnCopySets(texts) {
+      const sets = [];
+      const consents = new Map();
+      for (const text of texts ?? []) {
+        try {
+          const set = readCopySet(text);
+          if (await verify(set.keeper, networkCovered(network, enc.encode(set.prefix)), set.signature)) sets.push(set);
+          continue;
+        } catch {
+          // not a copy set: it may be a consent
+        }
+        try {
+          const consent = readCopyConsent(text);
+          if (await verify(consent.copy, enc.encode(consent.prefix), consent.signature)) consents.set(await sha256Hex(text), consent);
+        } catch {
+          // neither: another record of the set file
+        }
+      }
+      let learned = 0;
+      for (const set of sets) {
+        const keys = set.consents.map((cid) => consents.get(cid)).filter((c) => c && c.keeper === set.keeper).map((c) => c.copy);
+        if (keys.length !== set.consents.length) continue; // a set whose consents the wallet does not hold names no pinner it can vouch for
+        if ((pinners.get(set.keeper)?.position ?? -1n) < set.position) {
+          pinners.set(set.keeper, { position: set.position, keys });
+          learned += 1;
+        }
+      }
+      return learned;
+    },
     /** `checkObjectProof` on this wallet (an object lane's receipt), and keep any directory entries it folded. */
     async checkObject(proof, options) {
       const verdict = await checkObjectProof(wallet, proof, options);
@@ -897,6 +1161,12 @@ export async function openKeeperWallet({ network = PAGE_NETWORK, storage = null,
     /** `checkFillProof` on this wallet (a fill under a pool result), and keep any directory entries it folded. */
     async checkFill(proof, options) {
       const verdict = await checkFillProof(wallet, proof, options);
+      save();
+      return verdict;
+    },
+    /** `checkBookFill` on this wallet (a swap on the book, read from the closer's page), and keep any directory entries it folded. */
+    async checkBookFill(proof) {
+      const verdict = await checkBookFill(wallet, proof);
       save();
       return verdict;
     },
@@ -925,6 +1195,9 @@ export async function openKeeperWallet({ network = PAGE_NETWORK, storage = null,
       return { advanced: (lane.head?.position ?? -1n) > before, asked: sources?.length ?? 0, answered, refusal };
     },
   };
+  // The pinned copy sets (pin-network.mjs wrote them from the genesis set) are the wallet's, from its own file and no node's word.
+  const pinnedSets = pinnedTables.KEEPER_COPY_SETS ?? {};
+  await wallet.learnCopySets(Object.hasOwn(pinnedSets, network) ? pinnedSets[network] : []);
   return wallet;
 }
 

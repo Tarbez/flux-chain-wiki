@@ -52,7 +52,8 @@ const said = (r) => [r.failure, r.missing && `Missing: ${r.missing}`, r.remedy &
  *   lane       { kind, id } of the lane the record belongs to (`GOV_LANE`)
  *   pubHex, at, kind, text   as `submitAtPosition` takes them (the key, { pos, prevCid }, the wire kind, the signed record)
  *   door       "old" sends at the old door whatever the network (release 1, the network id, keepernodes: see the rule above)
- *   authority  the key that may name the lane (the genesis key), passed to the proof check; without it the verdict says so
+ *   authority  the key that may name the lane, passed to the proof check. Left out, it is the network's pinned directory root, which is
+ *              the genesis key's node (audit 4 finding C4): a page never asks a node who may name the lane.
  *   storage    where the wallet keeps its folded directory
  * Throws only what the guards throw (`SigningGuardRefusal`).
  */
@@ -66,8 +67,13 @@ export async function sendRecord({ wires, network, lane, pubHex, at, kind, text,
   // The bytes are held before they leave, as the old door does: a refused or lost send cannot lead to a second record at one position.
   holdSigned({ network, pubHex, pos: at.pos, text });
   const wallet = await keeperWalletOf(network, { storage, root });
-  const out = await sendObject({ wires, network, kind: lane.kind, id: lane.id, record: text, wallet, authority });
-  if (out.kind === "refused") return { kind: "err", code: "LaneRefused", reason: said(out) || "the keeper refused the record" };
+  const out = await sendObject({ wires, network, kind: lane.kind, id: lane.id, record: text, wallet, authority: authority ?? root });
+  // A refusal after the keeper placed the record is the wallet's check refusing the PROOF (the naming's signer, the receipt), not the keeper refusing the record: the record is in the
+  // lane and the key's place is spent. It is reported as pending with the check's words, and never as a refused record, so no page offers to release a position that was filled.
+  if (out.kind === "refused" && out.placed) return { kind: "ok", cid: out.placed.recordCid, via: "lane", record: text, proof: out.proof ?? null, finality: "pending", pendingBecause: { code: out.code ?? "ProofRefused", failure: out.failure, missing: out.missing, remedy: out.remedy } };
+  // The keeper refused it by name, so it took nothing, and the bytes stay held at this position (a hold is lifted only by `releaseUnlanded`, which the page offers after this reply).
+  // `refusedText` is what the page hands that function.
+  if (out.kind === "refused") return { kind: "err", code: "LaneRefused", reason: said(out) || "the keeper refused the record", refusedText: text, failure: out.failure, missing: out.missing, remedy: out.remedy };
   if (out.kind === "error") return { kind: "err", code: "LaneUnread", reason: `A node answered something this page does not read: ${out.raw}. Missing: a node that answers KOBJ_SEND. To fix: ask another node` };
   const base = { kind: "ok", cid: out.placed?.recordCid, via: "lane", record: text, proof: out.proof ?? null };
   if (out.kind === "final") return { ...base, finality: "final" };

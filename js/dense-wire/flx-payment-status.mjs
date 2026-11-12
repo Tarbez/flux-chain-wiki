@@ -18,6 +18,7 @@ import { launchedChainWord, networkCovered } from "./flx-builders.mjs";
 import { keeperRootOf, leafHash, readPath, readValueRecord, rootFromPath } from "./flx-finality-proof.mjs";
 import { PAGE_NETWORK } from "./fxn-network.mjs";
 import { verifyEd25519 } from "./flx-ed25519.mjs";
+import { checkPins } from "./flx-pin-proof.mjs";
 
 /** Always true: seats are gone, so no network runs the seat path. A network this wallet ships no directory root for reads as
  *  the named pending `NoRoot` refusal (`noProofStatus`), never as a seat fallback. */
@@ -149,7 +150,7 @@ const NOT_MONEY = "Do not hand over goods.";
  *  node's answer, with its count whenever it sent one: `accepted` is a taken reply before any `CONFIRMED` answer; `waiting`
  *  is `CONFIRMED` answering `WAITING`. */
 export function describePaymentStatus(status) {
-  if (status?.kind === "proven") return isFinal(status) ? "Final. Your wallet checked the payer's signature, the keeper's receipt and the keeper's bond." : `Not final. ${NOT_MONEY}`;
+  if (status?.kind === "proven") return isFinal(status) ? `Final. Your wallet checked the payer's signature, the keeper's receipt and the keeper's bond${status.pinned ? `, and read ${status.pinned.length} pin statements from the keeper's named pinners` : ""}.` : `Not final. ${NOT_MONEY}`;
   if (status?.kind === "pending" || (status?.kind === "accepted" && isKeeperNetwork())) {
     const why = status.failure ? ` ${status.failure}` : "";
     return `Pending. This is not money yet. ${NOT_MONEY}${why}`;
@@ -238,6 +239,10 @@ function amountOf(box) {
   return digits !== null && /^(0|[1-9][0-9]*)$/.test(digits) ? BigInt(digits) : null;
 }
 
+/** The base chain's `C` chain box: hex of "defxn", zero-padded to 64 digits (`flx_cap_keeper::BASE_CHAIN_BOX`). Only a record on this chain is counted against the
+ *  keeper's FXN bond or can read Final at once; a launched token's units have no price against that bond (audit findings 11 and 47). */
+export const BASE_CHAIN_BOX = "646566786e000000000000000000000000000000000000000000000000000000";
+
 const hexOfBytes = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
 /** The recipient's check, with no ack, no clock and no node (K17): the sender's signature, the leaf and its path to the batch
@@ -248,7 +253,7 @@ const hexOfBytes = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2
  *
  *  One verifier (K18.1): the readers, the leaf and the path are `flx-finality-proof.mjs`'s, and the signatures are `flx-ed25519.mjs`'s.
  *  This function holds only the K20 caps beside them. */
-export async function checkKeeperReceipt({ record, path, receipt, network, bond, convicted = false, heldFromKeeper = 0n }) {
+export async function checkKeeperReceipt({ record, path, receipt, network, bond, convicted = false, heldFromKeeper = 0n, pins = null }) {
   let rec;
   let steps;
   try {
@@ -275,13 +280,20 @@ export async function checkKeeperReceipt({ record, path, receipt, network, bond,
   if (convicted) return refused("the receipt's keeper is convicted", "a receipt from a keeper in good standing", "claim on this keeper's bond");
   if (bond === null || bond === undefined || BigInt(bond) <= 0n) return refused("the receipt's keeper has no held bond", `a held KKBOND1 for keeper ${keeper}`, "read the keeper's bond from any node, or refuse the payment");
   const open = amountOf(rcpt.first("B"));
-  if (open === null || open > BigInt(bond)) return refused(`the receipt states an open value over its keeper's bond of ${bond}`, "an open value at or under the bond", "refuse the payment, or wait until the keeper's segment is pinned");
-  return BigInt(heldFromKeeper) + rec.amount <= BigInt(bond) / KEEPER_INSTANT_DIVISOR ? { kind: "final", final: true } : { kind: "above-cap", final: false };
+  // One payment past the bond, taken alone (kv1-launch-lane, `cover::open_value_refusal`): the receipt's open value is this payment and nothing else, so it
+  // waits for pins (above-cap) and is never final here. Any other open value over the bond is refused.
+  const onBase = rec.chain === BASE_CHAIN_BOX; // a launched chain's record adds nothing to the open value and is never instant (`check::bond_value`)
+  const aloneOverBond = onBase && open !== null && open > BigInt(bond) && open === rec.amount + rec.fee; // the keeper counts amount + fee (`check::record_value`)
+  if (open === null || (open > BigInt(bond) && !aloneOverBond)) return refused(`the receipt states an open value over its keeper's bond of ${bond}`, "an open value at or under the bond", "refuse the payment, or wait until the keeper's segment is pinned");
+  if (onBase && !aloneOverBond && BigInt(heldFromKeeper) + rec.amount <= BigInt(bond) / KEEPER_INSTANT_DIVISOR) return { kind: "final", final: true };
+  // Above the cap: final once K named pinners hold the receipt's batch (K17, K25). The one pin check is `flx-pin-proof.mjs`'s, the same `checkProof` runs.
+  const read = pins ? await checkPins({ network, keeper, position: rcpt.first("J"), receipt, pinners: pins.pinners, statements: pins.statements }) : null;
+  return read?.pinned ? { kind: "final", final: true, pinned: read.counted } : { kind: "above-cap", final: false, ...(read ? { failure: read.failure, missing: read.missing, remedy: read.remedy } : {}) };
 }
 
 /** The words a wallet shows for a keeper receipt's check. */
 export function describeKeeperReceipt(result) {
-  if (result?.kind === "final") return "Final. Its keeper signed it, and its keeper's bond pays if it cheats.";
+  if (result?.kind === "final") return result.pinned ? "Final. Its keeper signed it, and its batch is pinned by the keeper's named pinners." : "Final. Its keeper signed it, and its keeper's bond pays if it cheats.";
   if (result?.kind === "above-cap") return "Signed by its keeper, and larger than its keeper's bond covers at once. Final once pinned.";
   return `Not final. ${result?.failure ?? "The receipt could not be checked."}`;
 }
