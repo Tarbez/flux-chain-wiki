@@ -42,7 +42,7 @@ export const NETWORKS = Object.freeze({
       Object.freeze({ name: 'flx-lax24', address: '162.35.19.107' }),
     ]),
     gate: Object.freeze({ url: 'https://gate.defxn.com', committeeSha256: '1f326d502d464e47d27c525eac2ce73dec2d119ddf8aa12ba83c4a89e90a57f0' }),
-    genesisPubHex: '',
+    genesisPubHex: '62a7f553388d4fd0fbf4c789f3f1b3035b1c477f114d7b0c6f13b94c959bd48a',
   }),
 });
 
