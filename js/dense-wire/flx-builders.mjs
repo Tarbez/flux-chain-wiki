@@ -1579,8 +1579,19 @@ export async function networkRoot(network) {
  *  from its shipped table, `fxn-network-pins.mjs` (the one that holds KEEPER_DIRECTORY_ROOTS), and never from a node's answer. */
 const NETWORK_FOUNDINGS = new Map(Object.entries(NETWORK_FOUNDING_CIDS));
 
+/** The founding CID this page holds for `network`, or `null` (`flx_release::founding_of`). A reader compares a node's
+ *  answer with it; nothing here takes a node's answer. */
+export function networkFoundingOf(network) {
+  return NETWORK_FOUNDINGS.get(network) ?? null;
+}
+
 /** Name `network`'s founding CID. The root and the signature tag use it from now on, so a record or vote from an earlier
- *  genesis under the same id never counts here. */
+ *  genesis under the same id never counts here.
+ *
+ *  Audit 2026-11-17 lane 1 row 7: a page that holds a founding keeps it. The shipped pin (`NETWORK_FOUNDING_CIDS`) and a founding set
+ *  earlier are never replaced: naming the same CID again is a no-op, and naming another is refused by name, as Rust's
+ *  `flx_release::adopt_founding_reply` refuses ("a peer's answer never moves this process's root"). Before, a node's FOUNDING answer
+ *  replaced the pin, and a lying node could make an earlier genesis's receipts and votes count in the page. */
 export function setNetworkFounding(network, foundingCid) {
   if (!isNetworkId(network) || network === NETWORK_LOCAL || !/^[0-9a-f]{64}$/.test(String(foundingCid))) {
     throw new Error(
@@ -1589,7 +1600,43 @@ export function setNetworkFounding(network, foundingCid) {
         "To fix: use the CID netparam-file network-founding states; nothing was changed.",
     );
   }
+  const held = NETWORK_FOUNDINGS.get(network);
+  if (held === foundingCid) return;
+  if (held) {
+    const source = NETWORK_FOUNDING_CIDS[network] === held ? "this page's shipped pin" : "the founding this page already holds";
+    throw new Error(
+      `The founding ${foundingCid} named for ${network} differs from ${source}, ${held}. ` +
+        "Missing: one founding on both. " +
+        "To fix: point at a node of this network's founding, or ship the page with the corrected pin; nothing was changed and nothing was signed.",
+    );
+  }
   NETWORK_FOUNDINGS.set(network, foundingCid);
+}
+
+/** Take the founding a node names in its `FOUNDING` reply for `network`, mirroring `flx_release::adopt_founding_reply`. The reply is
+ *  `FOUNDING<TAB><network><TAB><founding CID or ->`. A node with no founding (`-`) is refused when the page holds one; a CID is passed
+ *  to `setNetworkFounding`, which refuses one that differs from what the page holds. Throws a refusal naming what is missing. */
+export function adoptFoundingReply(reply, network) {
+  const f = String(reply ?? "").trim().split("\t");
+  if (f[0] !== "FOUNDING" || f[1] !== network || !f[2] || f.length !== 3) {
+    throw new Error(
+      `The node did not answer FOUNDING for ${network}. ` +
+        "Missing: FOUNDING <network> <founding CID or ->, from a node of this build. " +
+        "To fix: use a node of this build; nothing was signed.",
+    );
+  }
+  if (f[2] === "-") {
+    const held = NETWORK_FOUNDINGS.get(network);
+    if (held) {
+      throw new Error(
+        `The node on ${network} has no founding, and this page holds ${held}. ` +
+          "Missing: one founding on both. " +
+          "To fix: point at a node of this network's founding; nothing was signed.",
+      );
+    }
+    return;
+  }
+  setNetworkFounding(network, f[2]);
 }
 
 /** The tag `networkCovered` puts first on a founded network, then 13 bytes of its founding CID, the same bytes as

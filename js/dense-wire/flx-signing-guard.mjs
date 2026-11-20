@@ -612,15 +612,34 @@ export async function releaseUnlanded(wire, { network, pubHex, chain, text }) {
 // exactly that text plus its signature (signedAsReviewed). Callers: genesis-authorization.js (mint, transfer, network
 // setting, release, DAO founding) and defxn-dao chain-dao-authorization.js.
 
-/** The exact text `build(signer)` asks its signer to sign, from a recording signer that returns no signature. */
+/** The refusal of a builder that asks for a second signature under one review. */
+const secondSignature = () => new SigningGuardRefusal(
+  "REVIEW_TWO_SIGNATURES",
+  "The builder asked for two signatures, and one review shows one text.",
+  "a builder that signs exactly one text per review.",
+  "report this builder, and review each record on its own. Nothing was signed.",
+);
+
+/** The exact text `build(signer)` asks its signer to sign, from a recording signer that returns no signature.
+ *  One review allows exactly one signature (offline audit 2026-11-17, lane 7 finding 5): the recorder kept the first
+ *  text and answered every later `signText` as well, so a builder that signed twice showed one text while the real
+ *  signer made both signatures. A second `signText` now throws, and the count is judged again after `build` returns,
+ *  so a builder that catches the throw is still refused. */
 export async function reviewedBody(pubHex, build) {
   let asked = null;
+  let asks = 0;
   const recorder = {
     pubHex,
-    signText: async (text) => { if (asked === null) asked = text; return ""; },
+    signText: async (text) => {
+      asks += 1;
+      if (asks > 1) throw secondSignature();
+      asked = text;
+      return "";
+    },
     signBytes: async () => { throw new SigningGuardRefusal("REVIEW_UNREADABLE", "The builder signs raw bytes, so its text cannot be shown for review.", "a builder that signs text.", "review the bytes with the vote review instead. Nothing was signed."); },
   };
   await build(recorder);
+  if (asks > 1) throw secondSignature();
   if (asked === null) {
     throw new SigningGuardRefusal("REVIEW_UNREADABLE", "The builder asked for no signature, so there is nothing to review.", "the text the builder signs.", "report this builder. Nothing was signed.");
   }

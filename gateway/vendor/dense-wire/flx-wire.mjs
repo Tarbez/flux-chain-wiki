@@ -5,9 +5,9 @@
 // listener. Raw TCP is a separate endpoint. Each submitted command is one
 // WS text message; each reply is one WS text message and may contain lines.
 
-import { signHex } from "./flx-crypto.mjs";
+import { signBytesHex, sha256Hex } from "./flx-crypto.mjs";
 import { admit, utf8OfHex } from "./flx-dumb-parser.mjs";
-import { readRecordEntry } from "./flx-builders.mjs";
+import { readRecordEntry, networkCovered, networkFoundingOf } from "./flx-builders.mjs";
 import { parseDomainProofReply } from "./flx-domain-proof.mjs";
 import { objSendLine, readObjSendReply } from "./flx-obj-send.mjs";
 
@@ -21,14 +21,33 @@ function readRecordOrNull(entryText) {
   }
 }
 
-const SIGNAL_AUTH_DOMAIN = "FLX-STRM-V1";
+/** Offline audit 2026-11-17 (lane 2): V1 covered no network and no node, so a line one node took worked once more on
+ *  every other node within the 120 s skew. V2 covers the connection's challenge (`STRM_HELLO`) and is bound to the network. */
+const SIGNAL_AUTH_DOMAIN = "FLX-STRM-V2";
 
-export function signalingCoveredText(action, fields, timestamp, nonceHex) {
-  const all = [SIGNAL_AUTH_DOMAIN, action, ...fields, String(timestamp), nonceHex];
+/** The bytes a signed stream line covers, the same bytes as `chain_server::signaling_covered`:
+ *  `FLX-STRM-V2 NUL challenge NUL action NUL fields... NUL timestamp NUL nonce`, bound to `network` (`networkCovered`). */
+export function signalingCoveredBytes(network, challenge, action, fields, timestamp, nonceHex) {
+  const all = [SIGNAL_AUTH_DOMAIN, challenge, action, ...fields, String(timestamp), nonceHex];
   if (all.some((field) => String(field).includes("\0"))) {
     throw new Error("signaling fields cannot contain NUL");
   }
-  return all.join("\0");
+  return networkCovered(network, new TextEncoder().encode(all.join("\0")));
+}
+
+/** `STRM_HELLO <network> <founding or -> <challenge>` -> `{ network, challenge }`, or a refusal naming what is missing.
+ *  The page binds to the founding it holds itself (`networkFoundingOf`), never to the node's answer; a node whose
+ *  founding differs is refused here, before anything is signed. */
+export function readSignalingHello(reply) {
+  const [tag, network, founding, challenge] = String(reply).trim().split("\t");
+  if (tag !== "STRM_HELLO" || !network || !founding || !/^[0-9a-f]{32}$/.test(String(challenge))) {
+    throw new Error(`The node did not answer STRM_HELLO (${JSON.stringify(String(reply).slice(0, 80))}). Missing: STRM_HELLO <network> <founding or -> <challenge>, from a node of this build. To fix: use a node of this build; nothing was signed.`);
+  }
+  const held = networkFoundingOf(network);
+  if ((founding === "-" ? null : founding) !== held) {
+    throw new Error(`The node runs ${network} with founding ${founding}, and this page holds ${held ?? "none"}. Missing: one founding on both. To fix: open the page of this network's release, or point at a node of the founding the page holds; nothing was signed.`);
+  }
+  return { network, challenge };
 }
 
 function randomNonceHex() {
@@ -465,6 +484,33 @@ export function parseChainProvidersReply(reply) {
 
 const hexOfText = (text) => Array.from(new TextEncoder().encode(text), (b) => b.toString(16).padStart(2, "0")).join("");
 
+/** Read a `KEEP_FETCH` reply: `{ kind: "ok", record, path, receipt }`, `{ kind: "none", failure, missing, remedy }`, or `{ kind: "error", raw }`.
+ *  One reader for `WireClient.keeperFetch` and for a page that holds only a `send` (`flx-proven-balance.mjs`). The answer proves nothing until a wallet checks it. */
+export function readKeeperFetchReply(reply) {
+  const parts = String(reply ?? "").replace(/[\r\n]+$/, "").split("\t");
+  if (parts[0] === "KEEP_FETCH_OK") return { kind: "ok", record: parts[1], path: parts[2], receipt: parts[3] };
+  if (parts[0] === "KEEP_FETCH_NONE") return { kind: "none", failure: parts[1], missing: parts[2], remedy: parts[3] };
+  return { kind: "error", raw: parts.join("\t") };
+}
+
+/** Read a `KEEP_HEAD` reply: `{ kind: "head", position, cid, balance }`, `{ kind: "none" }`, or `{ kind: "error", raw }`. The balance here is the
+ *  node's word: a page reads a balance through `flx-proven-balance.mjs`, which takes only the position from this line. */
+export function readKeeperHeadReply(reply) {
+  const parts = String(reply ?? "").replace(/[\r\n]+$/, "").split("\t");
+  if (parts[0] !== "KEEP_HEAD") return { kind: "error", raw: parts.join("\t") };
+  if (parts[1] === "none") return { kind: "none" };
+  if (!/^[0-9]+$/.test(parts[1] ?? "") || !/^[0-9a-f]{64}$/.test(parts[2] ?? "") || !/^[0-9]+$/.test(parts[3] ?? "")) return { kind: "error", raw: parts.join("\t") };
+  return { kind: "head", position: Number(parts[1]), cid: parts[2], balance: BigInt(parts[3]) };
+}
+
+/** Read a `KDIR_SINCE` reply: `{ kind: "entries", entries }`, `{ kind: "none", failure, missing, remedy }`, or `{ kind: "error", raw }`. */
+export function readDirectorySinceReply(reply) {
+  const parts = String(reply ?? "").replace(/[\r\n]+$/, "").split("\t");
+  if (parts[0] === "KDIR_SINCE") return { kind: "entries", entries: parts.slice(1) };
+  if (parts[0] === "KDIR_SINCE_NONE") return { kind: "none", failure: parts[1], missing: parts[2], remedy: parts[3] };
+  return { kind: "error", raw: parts.join("\t") };
+}
+
 /** Read a `KOBJ_FILL` reply line into `checkFillProof`'s proof fields (flx-finality-proof.mjs). The fill row has six tab separated fields and the lane entry nine,
  *  so the line is read by position: head, result, row (6), path, receipt, entry (9), entry path, naming. Null when it is not that shape. */
 export function readFillReply(line) {
@@ -610,11 +656,20 @@ export class WireClient {
     return this._send(frame);
   }
 
+  /** This connection's challenge, asked once per connection (a reconnect opens a new one with a new challenge). */
+  async _signalingHello() {
+    if (this._hello && this._hello.ws === this.ws && this.ws) return this._hello;
+    const reply = await this._send("STRM_HELLO\t");
+    this._hello = { ws: this.ws, ...readSignalingHello(reply) };
+    return this._hello;
+  }
+
   async _signedSignal(action, identity, fields) {
+    const { network, challenge } = await this._signalingHello();
     const timestamp = Math.floor(Date.now() / 1000);
     const nonce = randomNonceHex();
-    const covered = signalingCoveredText(action, fields, timestamp, nonce);
-    const signature = await signHex(identity.privateKey, covered);
+    const covered = signalingCoveredBytes(network, challenge, action, fields, timestamp, nonce);
+    const signature = await signBytesHex(identity.privateKey, covered);
     return this._send(
       `STRM_${action}\t${fields.join("\t")}\t${timestamp}\t${nonce}\t${signature}`,
     );
@@ -990,10 +1045,7 @@ export class WireClient {
    *    -> KEEP_FETCH_OK<TAB><record><TAB><path><TAB><receipt>
    *    -> KEEP_FETCH_NONE<TAB><failure><TAB><missing><TAB><remedy> */
   async keeperFetch(key, position, chain = null) {
-    const parts = (await this._send(chain ? `KEEP_FETCH\tlist\t${key}\t${position}\t${chain}` : `KEEP_FETCH\tlist\t${key}\t${position}`)).replace(/[\r\n]+$/, "").split("\t");
-    if (parts[0] === "KEEP_FETCH_OK") return { kind: "ok", record: parts[1], path: parts[2], receipt: parts[3] };
-    if (parts[0] === "KEEP_FETCH_NONE") return { kind: "none", failure: parts[1], missing: parts[2], remedy: parts[3] };
-    return { kind: "error", raw: parts.join("\t") };
+    return readKeeperFetchReply(await this._send(chain ? `KEEP_FETCH\tlist\t${key}\t${position}\t${chain}` : `KEEP_FETCH\tlist\t${key}\t${position}`));
   }
 
   /** `KEEP_HEAD<TAB><key>[<TAB><chain>]`: the head of `key`'s list on the keeper this wire reaches, for building its next record.
@@ -1001,11 +1053,7 @@ export class WireClient {
    *    -> KEEP_HEAD<TAB><position><TAB><cid><TAB><balance>
    *    -> KEEP_HEAD<TAB>none */
   async keeperHead(key, chain = null) {
-    const parts = (await this._send(chain ? `KEEP_HEAD\t${key}\t${chain}` : `KEEP_HEAD\t${key}`)).replace(/[\r\n]+$/, "").split("\t");
-    if (parts[0] !== "KEEP_HEAD") return { kind: "error", raw: parts.join("\t") };
-    if (parts[1] === "none") return { kind: "none" };
-    if (!/^[0-9]+$/.test(parts[1] ?? "") || !/^[0-9a-f]{64}$/.test(parts[2] ?? "") || !/^[0-9]+$/.test(parts[3] ?? "")) return { kind: "error", raw: parts.join("\t") };
-    return { kind: "head", position: Number(parts[1]), cid: parts[2], balance: BigInt(parts[3]) };
+    return readKeeperHeadReply(await this._send(chain ? `KEEP_HEAD\t${key}\t${chain}` : `KEEP_HEAD\t${key}`));
   }
 
   /** `KOBJ_FILL<TAB><lane><TAB><batch><TAB><commit>`: the fill of one commit under a pool result's settlement root, with the lane
@@ -1026,10 +1074,7 @@ export class WireClient {
    *    -> KDIR_SINCE<TAB><entry>...
    *    -> KDIR_SINCE_NONE<TAB><failure><TAB><missing><TAB><remedy> */
   async directorySince(position) {
-    const parts = (await this._send(`KDIR_SINCE\t${position}`)).replace(/[\r\n]+$/, "").split("\t");
-    if (parts[0] === "KDIR_SINCE") return { kind: "entries", entries: parts.slice(1) };
-    if (parts[0] === "KDIR_SINCE_NONE") return { kind: "none", failure: parts[1], missing: parts[2], remedy: parts[3] };
-    return { kind: "error", raw: parts.join("\t") };
+    return readDirectorySinceReply(await this._send(`KDIR_SINCE\t${position}`));
   }
 
   /** `DAO_LIST<TAB>` — a multi-line reply arriving as one WS frame:
@@ -1395,7 +1440,14 @@ export class WireClient {
     const spansLines = /[\r\n]/.test(text);
     const reply = await this._send(spansLines ? `BLOB_PUT_HEX\t${hexOfText(text)}` : `BLOB_PUT\t${text}`);
     const parts = reply.split("\t");
-    if (parts[0] === "BLOB_OK") return { kind: "ok", cid: parts[1] };
+    if (parts[0] === "BLOB_OK") {
+      // Offline audit 2026-11-17, lane 7 finding 1e: a record names the CID this answer gives, while a page shows the text it
+      // sent. A blob's CID is the SHA-256 of its exact UTF-8 bytes (artifacts.rs `publish`), so any other answer is refused here.
+      const cid = String(parts[1] ?? "").trim();
+      const own = await sha256Hex(text);
+      if (cid !== own) return { kind: "error", reason: `the node answered CID ${cid} for a blob whose SHA-256 is ${own}. Missing: a CID that is the SHA-256 of the bytes sent. To fix: use a node you trust. Nothing names the answered CID.` };
+      return { kind: "ok", cid };
+    }
     if (parts[0] === "BLOB_ERR") return { kind: "error", reason: parts.slice(1).join("\t") };
     return { kind: "error", raw: reply };
   }

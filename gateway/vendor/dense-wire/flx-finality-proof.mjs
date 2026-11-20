@@ -57,8 +57,10 @@ import { openSafe, readSafeBox, renderSafeBox } from "./flx-safe-seal.mjs";
 export async function checkCatchingUp(wallet, check, wires = []) {
   let verdict = await check();
   if (verdict.kind === "held" && verdict.code === "DirectoryBehind" && wires.length) {
-    await wallet.refresh(wires);
+    const refreshed = await wallet.refresh(wires);
     verdict = await check();
+    // Still behind because what the nodes served did not fold (a forged entry, a fork): the reason rides with the verdict, whose kind stays held.
+    if (verdict.kind === "held" && verdict.code === "DirectoryBehind" && refreshed?.refusal) verdict = { ...verdict, directory: refreshed.refusal };
   }
   return verdict;
 }
@@ -441,7 +443,10 @@ export function readValueRecord(text) {
   const position = positionOf(b[10]);
   const cs = cidsOf(b.slice(11), "the value record");
   if (cs.length < FIXED_C || (cs.length - FIXED_C) % 2 !== 0 || (cs.length - FIXED_C) / 2 > MAX_CREDITS) throw bad("its C boxes are not prev, chain, subject, keeper assignment and each credit's record and receipt");
-  return { ...o, kind, to, amount, fee, balanceAfter, position, prev: cs[0], chain: cs[1], subject: cs[2], keeperRef: cs[3] };
+  // The credits the record spends, each a record CID and the receipt that made it final (`CreditRef`): a balance read checks that a credit it counts is none of these.
+  const credits = [];
+  for (let i = FIXED_C; i < cs.length; i += 2) credits.push({ record: cs[i], receipt: cs[i + 1] });
+  return { ...o, kind, to, amount, fee, balanceAfter, position, prev: cs[0], chain: cs[1], subject: cs[2], keeperRef: cs[3], credits };
 }
 
 /** Read a KKEEP1 on a list without checking its signature: `flx_cap_keeper::read_keeper_record`. Throws. */
@@ -890,7 +895,7 @@ export async function checkProof(wallet, proof, { payee = null } = {}) {
   } catch (e) {
     return unreadable("record", e);
   }
-  const facts = { amount: record.amount, fee: record.fee, to: record.to, payer: record.key, position: record.position, kindWord: record.kind };
+  const facts = { amount: record.amount, fee: record.fee, balanceAfter: record.balanceAfter, to: record.to, payer: record.key, position: record.position, kindWord: record.kind };
   if (payee && record.to !== payee) return refused("WrongPayee", "This proof pays another key.", `a payment to ${payee}`, "ask the payer for the proof of the payment to you");
   if (!proof.receipt) return notYet("pending", "NoReceipt", NO_RECEIPT_FAILURE, "a receipt from the keeper this list names", "wait for the keeper's receipt, or file the signed record with that keeper", facts);
 
@@ -976,6 +981,76 @@ export async function checkProof(wallet, proof, { payee = null } = {}) {
     if (pins?.pinned) return { kind: "proven", final: true, pinned: pins.counted, ...proved };
     return notYet("above-cap", "AboveCap", `This payment is above this keeper's instant cap of ${proved.cap}.${pins ? ` ${pins.failure}` : ""}`, pins ? pins.missing : "the pin statements for the segment that carries this receipt", pins ? pins.remedy : "wait for its batch to be pinned", proved);
   }
+  return { kind: "proven", final: true, ...proved };
+}
+
+/** The check of a list's head, for a balance read (owner law of 2026-11-07, "a record carries its result": a key's balance is the head of its own list,
+ *  read at its address). The receipt leaf commits the head's `B`, so a head that passes is the list's balance after its newest record, as its bonded
+ *  keeper signed it. Never throws. `proof` is the `FPROOF` of the head (a `KEEP_FETCH` reply plus the list's `KKEEP1` as `assignment`); `holder` and
+ *  `chain` are the list asked about, so a proof of another key's list never answers for this one.
+ *
+ *  A value record goes through `checkProof`, the one check, so the head is held to every rule a payment is (the instant cap and its pins among them).
+ *  A list whose head is its opening `KKEEP1` (position 0) has moved nothing yet: its receipt is the named keeper's, checked here on the same
+ *  directory standing. A `KKEEP1` past position 0 names a new keeper and was receipted by the old one, and it is not read: it answers `held` by name.
+ *  A proven verdict carries `balanceAfter`. */
+export async function checkListHead(wallet, proof, { holder, chain }) {
+  if (!wallet?.lane) return notYet("pending", "NoRoot", "This wallet has no keeper directory root for this network.", "the root, built into the wallet at the genesis initiation", "update the wallet once this network has held its genesis");
+  if (!proof?.record) return notYet("pending", "NoProof", "This wallet holds no proof for this list's head.", "the head record, its path and its keeper's receipt", "ask the list's keeper with KEEP_FETCH");
+  // A list record is a value record or a KKEEP1 (`ListRecord`), so a record that reads as neither is unreadable.
+  let record = null;
+  let opening = null;
+  try {
+    record = readValueRecord(proof.record);
+  } catch (e) {
+    try {
+      opening = readAssignment(proof.record);
+    } catch {
+      return unreadable("head record", e);
+    }
+  }
+  if (record) {
+    if (record.key !== holder || record.chain !== chain) return refused("WrongList", "This head is the head of another list.", `the head of ${holder} on chain ${chain}`, "ask the list's keeper for this key's own head");
+    return checkProof(wallet, proof);
+  }
+
+  let receipt, path;
+  if (opening.key !== holder || opening.chain !== chain) return refused("WrongList", "This head is the head of another list.", `the head of ${holder} on chain ${chain}`, "ask the list's keeper for this key's own head");
+  const facts = { amount: 0n, fee: 0n, balanceAfter: opening.balanceAfter, payer: opening.key, position: opening.position, kindWord: "KKEEP1" };
+  if (opening.position !== 0n) return notYet("held", "KeeperMoveHead", "This list's newest record names a new keeper, and its receipt is the old keeper's.", "a value record on the list after the move", "read the balance again after the list's next record", facts);
+  if (!proof.receipt) return notYet("pending", "NoReceipt", "No keeper on the directory has signed a receipt for this list's opening.", "a receipt from the keeper the opening names", "wait for the keeper's receipt", facts);
+  try {
+    receipt = readReceipt(proof.receipt);
+  } catch (e) {
+    return unreadable("receipt", e);
+  }
+  try {
+    path = readPath(proof.path);
+  } catch (e) {
+    return unreadable("path", e);
+  }
+  facts.keeper = receipt.keeper;
+  if (!receipt.directoryHead) return notYet("pending", "NoDirectoryHead", "This receipt cites no keeper directory head, so no time or standing can be checked against the directory.", "a receipt that names the directory head its keeper held when it signed", "wait for the keeper's next receipt, or ask the keeper for a receipt that cites its directory head", facts);
+  const stood = await directoryStanding(wallet, proof, receipt, facts, (lane) => {
+    const direct = lane.bondOf(receipt.keeper, opening.chain);
+    if (direct) return { bond: direct, chain: opening.chain };
+    for (const [slot, held] of lane.bonds) {
+      const [keeper, chainOf] = slot.split(":");
+      if (keeper === receipt.keeper && held.bondRef === opening.bondRef && !lane.convicted.has(keeper)) return { bond: held, chain: chainOf };
+    }
+    return { bond: null, chain: opening.chain };
+  });
+  if (stood.verdict) return stood.verdict;
+  const bond = stood.bond;
+  if (opening.keeper !== receipt.keeper) return { ...refused("WrongKeeper", "This receipt's keeper is not the keeper the list's opening names.", "a receipt from the keeper the KKEEP1 names", "keep the proof: it is evidence against that keeper"), ...facts };
+  const recordCid = await sha256Hex(proof.record);
+  const root = await rootFromPath(await leafHash({ ...opening, amount: 0n }, recordCid), path);
+  if (root !== receipt.root) return { ...refused("BadPath", "This record's path does not lead to the root of this receipt.", "the record's own Merkle path to the receipt's root", "ask the keeper for this record's path"), ...facts };
+  if (!(await verify(opening.key, enc.encode(opening.prefix), opening.signature))) return { ...refused("BadSender", "The key's signature on its list's opening does not verify.", "a KKEEP1 signed by the key in its G box", "ask the keeper for the record as the key signed it"), ...facts };
+  if (!(await verify(receipt.keeper, networkCovered(wallet.network, enc.encode(receipt.prefix)), receipt.signature))) {
+    return { ...refused("BadReceipt", `The keeper's signature on this receipt does not verify on ${wallet.network}.`, `a receipt the keeper signed on ${wallet.network}`, "ask the keeper of this network for the receipt; a receipt from another network never verifies here"), ...facts };
+  }
+  const proved = { ...facts, recordCid, receiptCid: await sha256Hex(proof.receipt), lanePosition: receipt.position, bond: bond.amount, cap: bond.amount / INSTANT_DIVISOR, openValue: receipt.openValue };
+  if (receipt.openValue > bond.amount) return { ...refused("OpenOverBond", `This keeper states ${receipt.openValue} open against a bond of ${bond.amount}.`, "a receipt whose open value is at or under the keeper's bond", "wait until this keeper's open value falls"), ...proved };
   return { kind: "proven", final: true, ...proved };
 }
 
@@ -1173,6 +1248,12 @@ export async function openKeeperWallet({ network = PAGE_NETWORK, storage = null,
     /** `checkProof` on this wallet, and keep any directory entries it folded. */
     async check(proof, options) {
       const verdict = await checkProof(wallet, proof, options);
+      save();
+      return verdict;
+    },
+    /** `checkListHead` on this wallet (a list's head for a balance read), and keep any directory entries it folded. */
+    async checkHead(proof, list) {
+      const verdict = await checkListHead(wallet, proof, list);
       save();
       return verdict;
     },

@@ -1,18 +1,18 @@
 # Pinned byte for byte by ops/scripts/vendor/pin-copies.mjs. Do not edit these copies: fix the source, then copy again.
-# synced	2026-11-10
-# from	../_wt-genesis-ready-genesis/js	genesis-ready a590a442ec7b176da4b9d509b1a8da3b0099c4d8
-5a51c7fad3c5abff543ac38d22d583fa7f67acb95bc4bf61627085f3e8cb348e	dense-wire/flx-amount.mjs	../_wt-genesis-ready-genesis/js/dense-wire/flx-amount.mjs
-132e96ecc4b78d6d06c59d7cb58924e82383b7e8c91cf7651baaf145ac97a380	dense-wire/flx-attest-builders.mjs	../_wt-genesis-ready-genesis/js/dense-wire/flx-attest-builders.mjs
-e668b8068e0240bb5feea0a7410b843bd41971a3bc615273ac0b66fd2e00ba18	dense-wire/flx-builders.mjs	../_wt-genesis-ready-genesis/js/dense-wire/flx-builders.mjs
-0da77155909e80c168ea9728739ab8b36b7e98add334723dfcf23d34b0b8c99d	dense-wire/flx-crypto.mjs	../_wt-genesis-ready-genesis/js/dense-wire/flx-crypto.mjs
-d5538091f62f82d0324065e2cba8356f72f000bf936647ab293230907ac714ab	dense-wire/flx-dao-gov-builders.mjs	../_wt-genesis-ready-genesis/js/dense-wire/flx-dao-gov-builders.mjs
-fd1f57903e5d1fd4a99dd815322473def6086f88aa50291d0d8962695633ca13	dense-wire/flx-dumb-parser.mjs	../_wt-genesis-ready-genesis/js/dense-wire/flx-dumb-parser.mjs
-0944c178fedf3f5e2a5d224ea4c27f0ba211e02ea94bee10afc67a82f80d3a0b	dense-wire/flx-ed25519.mjs	../_wt-genesis-ready-genesis/js/dense-wire/flx-ed25519.mjs
-bc4089477ef7fab124cbd6a9d67db4abed5f4ba3857609e972fd0eaefae2611f	dense-wire/flx-object-builders.mjs	../_wt-genesis-ready-genesis/js/dense-wire/flx-object-builders.mjs
-0c81ac200e0c1ef83f21ed0caebe6bbf3edb9b7ac01bf647b5d54b029ecc51f7	dense-wire/flx-quorum.mjs	../_wt-genesis-ready-genesis/js/dense-wire/flx-quorum.mjs
-7f48546fda96749b2fa58414c403720f248f55050254901c9b842e9db8caa2b9	dense-wire/flx-release-builders.mjs	../_wt-genesis-ready-genesis/js/dense-wire/flx-release-builders.mjs
-2602489094109676765116780cd5f6f767f962551ec1c7ba413a7ad98e58b7b0	dense-wire/flx-stamp.mjs	../_wt-genesis-ready-genesis/js/dense-wire/flx-stamp.mjs
-9f4c679f5bff1810934f99f6e9abb2bc178083ce3ee1190793509b9130ca1ca9	dense-wire/flx-v1-reader.mjs	../_wt-genesis-ready-genesis/js/dense-wire/flx-v1-reader.mjs
-49defadd979aa8688c1968a9fe24683de5e83657feb6e8e3d2ae7ebdfe2af66a	dense-wire/flx-v1-shadow.mjs	../_wt-genesis-ready-genesis/js/dense-wire/flx-v1-shadow.mjs
-51298972a6d3a9634b562e5877c5ede5b4fcad29f1663238435ae236971f67b1	dense-wire/fxn-network-pins.mjs	../_wt-genesis-ready-genesis/js/dense-wire/fxn-network-pins.mjs
-5262505c6218c7ee90c23a102dcb25c389fe5048630e4a82fe6f941508729a4c	genesis-safes.js	../_wt-genesis-ready-genesis/js/genesis-safes.js
+# synced	2026-11-20
+# from	../genesis/js	main c3cd51d51a05f5b98cb6e93532aef3542fd1472d
+5a51c7fad3c5abff543ac38d22d583fa7f67acb95bc4bf61627085f3e8cb348e	dense-wire/flx-amount.mjs	../genesis/js/dense-wire/flx-amount.mjs
+132e96ecc4b78d6d06c59d7cb58924e82383b7e8c91cf7651baaf145ac97a380	dense-wire/flx-attest-builders.mjs	../genesis/js/dense-wire/flx-attest-builders.mjs
+234f0583936c2b386bb396392e725ccf1035891e2a8240699d96d0a359409d4c	dense-wire/flx-builders.mjs	../genesis/js/dense-wire/flx-builders.mjs
+0da77155909e80c168ea9728739ab8b36b7e98add334723dfcf23d34b0b8c99d	dense-wire/flx-crypto.mjs	../genesis/js/dense-wire/flx-crypto.mjs
+d5538091f62f82d0324065e2cba8356f72f000bf936647ab293230907ac714ab	dense-wire/flx-dao-gov-builders.mjs	../genesis/js/dense-wire/flx-dao-gov-builders.mjs
+fd1f57903e5d1fd4a99dd815322473def6086f88aa50291d0d8962695633ca13	dense-wire/flx-dumb-parser.mjs	../genesis/js/dense-wire/flx-dumb-parser.mjs
+0944c178fedf3f5e2a5d224ea4c27f0ba211e02ea94bee10afc67a82f80d3a0b	dense-wire/flx-ed25519.mjs	../genesis/js/dense-wire/flx-ed25519.mjs
+bc4089477ef7fab124cbd6a9d67db4abed5f4ba3857609e972fd0eaefae2611f	dense-wire/flx-object-builders.mjs	../genesis/js/dense-wire/flx-object-builders.mjs
+0c81ac200e0c1ef83f21ed0caebe6bbf3edb9b7ac01bf647b5d54b029ecc51f7	dense-wire/flx-quorum.mjs	../genesis/js/dense-wire/flx-quorum.mjs
+7f48546fda96749b2fa58414c403720f248f55050254901c9b842e9db8caa2b9	dense-wire/flx-release-builders.mjs	../genesis/js/dense-wire/flx-release-builders.mjs
+2602489094109676765116780cd5f6f767f962551ec1c7ba413a7ad98e58b7b0	dense-wire/flx-stamp.mjs	../genesis/js/dense-wire/flx-stamp.mjs
+9f4c679f5bff1810934f99f6e9abb2bc178083ce3ee1190793509b9130ca1ca9	dense-wire/flx-v1-reader.mjs	../genesis/js/dense-wire/flx-v1-reader.mjs
+49defadd979aa8688c1968a9fe24683de5e83657feb6e8e3d2ae7ebdfe2af66a	dense-wire/flx-v1-shadow.mjs	../genesis/js/dense-wire/flx-v1-shadow.mjs
+992f78785cc303fd68da29637b83033f4c11345b1ae716f1005091a25ebe4b17	dense-wire/fxn-network-pins.mjs	../genesis/js/dense-wire/fxn-network-pins.mjs
+5262505c6218c7ee90c23a102dcb25c389fe5048630e4a82fe6f941508729a4c	genesis-safes.js	../genesis/js/genesis-safes.js

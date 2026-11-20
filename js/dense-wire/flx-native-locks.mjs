@@ -26,7 +26,8 @@
 // Exports only; no top-level work. Native Web Crypto only.
 
 import { MAX_AMOUNT } from "./flx-amount.mjs";
-import { networkCovered, resolverRecordBody, isChainIdShape } from "./flx-builders.mjs";
+import { networkCovered, resolverRecordBody, isChainIdShape, SEGMENT_TIME_SKEW_SECS } from "./flx-builders.mjs";
+import { checkProof, readObjectKeep, readObjectReceipt, objectLaneName } from "./flx-finality-proof.mjs";
 import { sha256Hex } from "./flx-crypto.mjs";
 import { verifyEd25519 } from "./flx-ed25519.mjs";
 import { utf8OfHex } from "./flx-dumb-parser.mjs";
@@ -75,6 +76,11 @@ export const REGISTRY_BOND_LOCK_SECS = 86_400;
 /** How long a buy's lock outlives its intent. The node needs the lock's deadline strictly after the intent's
  *  (`native_swap::CODE_LOCK_ENDS_TOO_SOON`); past that, a longer margin only delays the refund of a lock no fill spent. */
 export const BUY_LOCK_MARGIN_SECS = 60;
+/** How long before a voucher lock's deadline its receiver stops taking new vouchers (`checkVoucherLock`'s `acceptUntil`).
+ *  The close is honoured when its own M is before the deadline, and the keeper takes it within one segment skew of that M
+ *  (`voucher_lock.rs`, audit 2026-11-17 lane 3 4). One skew covers the receiver's clock against the keeper's, the other
+ *  the trip and one retry, so a receiver that stops here still has its close placed. */
+export const VOUCHER_ACCEPT_MARGIN_SECS = 2 * SEGMENT_TIME_SKEW_SECS;
 
 const KEY64 = /^[0-9a-f]{64}$/;
 /** The largest amount one lock may hold: the ledger's largest balance, i128::MAX base units (2026-10-29: the ledger
@@ -225,7 +231,8 @@ export async function buildVoucher(device, { network, lock, total, count }) {
 
 /** The receiver's check before it gives anything: the lock's device signed this on `network`, the total is above the
  *  last one it holds and at or under the lock. -> `{ total, count }`. `lock` is `readNativeLock`'s row plus its `cid`.
- *  The lock's own proof is checked once, by the caller, before the first voucher. */
+ *  The lock's own proof is checked once, by the caller, before the first voucher.
+ *  (2026-11-17, audit lane 3: that once is `checkVoucherLock` below, and its `lock` is the row this check takes.) */
 export async function checkVoucher(line, { network, lock, lastTotal = 0n }) {
   const m = /^G([0-9a-f]{64})-YVOUCH-V1-C([0-9a-f]{64})-T([1-9][0-9]*)-J([1-9][0-9]*)-S([0-9a-f]{128})$/.exec(String(line ?? ""));
   if (!m) throw refuse("the voucher does not read", "G the device, C the lock, T the total, J the count, then the signature", "ask the payer's device for a new voucher");
@@ -248,7 +255,9 @@ export async function buildVoucherClose(signer, { pos, prev, lock, voucher, nowS
 }
 
 /** The locker's refund of a voucher lock, from its deadline on, for the whole amount. Same record as `buildNativeRefund`,
- *  sent to the lane's keeper, because the ordinary door refuses it there. -> `{ text, cid, line }`. */
+ *  sent to the lane's keeper, because the ordinary door refuses it there. -> `{ text, cid, line }`.
+ *  (Superseded 2026-11-17, audit lane 3 4: the refund opens at the deadline plus the segment skew, `voucher_lock::refund_opens_at`,
+ *  so a close signed before the deadline and placed late is still honoured. A refund stamped earlier is refused.) */
 export async function buildVoucherRefund(signer, { pos, prev, lock, amount, nowSec }) {
   const built = await buildNativeRefund(signer, { pos, prev, lock, amount, nowSec });
   return { ...built, line: objSendLine("vouch", built.text) };
@@ -325,9 +334,13 @@ export function readKeeperLock(text) {
   } catch {
     return null;
   }
-  if (terms.length !== 3 || !KEY64.test(terms[0]) || !/^\d+$/.test(terms[1])) return null;
+  // A voucher lock (K27.3) adds its device key as a fourth term, as `keeper_kind_books::lock_of` reads it. Until 2026-11-17 this
+  // reader took three terms only, so a page read no voucher lock made on a keeper list (audit lane 3, browser items).
+  const voucher = terms.length === 4 && terms[2] === PURPOSE.VOUCHER && KEY64.test(terms[3]);
+  if (!(terms.length === 3 && terms[2] !== PURPOSE.VOUCHER) && !voucher) return null;
+  if (!KEY64.test(terms[0]) || !/^\d+$/.test(terms[1])) return null;
   // A keeper record's M is in milliseconds; a lock of the old door's is in seconds.
-  return { kind: "lock", locker: signer, chain: BASE_CHAIN_ID, amount: BigInt(t[1]), beneficiary: terms[0], deadline: Number(terms[1]), purpose: terms[2], at: m >= 100_000_000_000 ? Math.floor(m / 1000) : m, onList: true };
+  return { kind: "lock", locker: signer, chain: BASE_CHAIN_ID, amount: BigInt(t[1]), beneficiary: terms[0], deadline: Number(terms[1]), purpose: terms[2], at: m >= 100_000_000_000 ? Math.floor(m / 1000) : m, onList: true, ...(voucher ? { device: terms[3] } : {}) };
 }
 
 /** Most positions of a holder's keeper list one read walks, newest first. A holder's stake lock is among its newest records; a lock further back than this is not read, and the page then
@@ -375,7 +388,123 @@ export async function openLocks(send, holderHex, { filter = () => true, limit = 
     if (!lock || lock.kind !== "lock" || lock.locker !== holderHex || !filter(lock)) continue;
     const held = await lockHeld(send, cid);
     if (held === null || held === 0n) continue;
-    out.push({ cid, ...lock, held, refundDue: (nowSec) => nowSec >= lock.deadline });
+    // A voucher lock's refund opens one segment skew after its deadline (audit 2026-11-17 lane 3 4, `voucher_lock::refund_opens_at`).
+    const opens = lock.purpose === PURPOSE.VOUCHER ? lock.deadline + SEGMENT_TIME_SKEW_SECS : lock.deadline;
+    out.push({ cid, ...lock, held, refundDue: (nowSec) => nowSec >= opens });
   }
   return out;
+}
+
+/** A verdict of `checkVoucherLock`: the shape `checkProof` answers in (`kind`, `final`, `code`, the three parts of a refusal). */
+function lockVerdict(kind, code, failure, missing, remedy, extra = {}) {
+  return { kind, final: false, code, failure, missing, remedy, ...extra };
+}
+
+/** The receiver's one check of a voucher lock (K27.3) before it gives anything for the lock's first voucher. Audit 2026-11-17,
+ *  lane 1 row 10 and lane 3: a browser took a voucher lock on a node's word. This check reads each fact from signed records and
+ *  the wallet's own keeper directory, so a lying node can make it wait and never makes it say yes. Never throws.
+ *
+ *  `wallet`   `openKeeperWallet(...)`: the directory folded from the root this release ships (the pinned root).
+ *  `proof`    the lock record's FPROOF, as `checkProof` takes it: `{ record, path, receipt, assignment, head, entries }`,
+ *             `record` the payer's signed `KKNLOCK1`.
+ *  `naming`   the lane's KKEEP1 (`KOBJ_LANES`' naming column for `obj:vouch:<lock cid>`).
+ *  `receiver` this receiver's key: the lock must pay it.
+ *  `receiverKeeper` the keeper the receiver's own KKEEP1 names. The lane must be kept by it (lane 3 6a: a payer may not pick it).
+ *  `closed`   this wallet's own closes: the CIDs (an array or a Set) of the voucher locks this receiver signed a close for, from
+ *             its own store. Never a node's word.
+ *  `settlement` optional: the lane's batch 0 receipt (`KOBJ_GET obj:vouch:<lock cid> 0`), when a node says the lane is settled.
+ *  `nowSec`   the receiver's clock, in seconds.
+ *
+ *  How "unsettled" is proven (lane K3b, 2026-11-18). Batch 0 settles the lock, and only two acts can be batch 0: a close, which only
+ *  the receiver's key signs (`voucher_lock.rs`), and a refund, which no keeper places before the deadline plus S. So before
+ *  `acceptUntil` (the deadline less 2 S) a refund cannot be there, and a close can be there only if this receiver signed it, which
+ *  `closed` says. A node's word is not needed. A node that shows batch 0 must show the lane keeper's signed receipt for it: a
+ *  verified one refuses the lock as settled, and one that does not verify is refused by name. Until K3b the check took
+ *  `laneBatches`, the lane's batch count from `KOBJ_LANES`: the node's unsigned word. It is refused now, naming what replaces it.
+ *  Limit: a second copy of this wallet's key that closed the lock and did not share it is the receiver's own act, unseen here.
+ *
+ *  Order, cheapest first: the inputs, the lock's terms, the receiver, the receiver's own closes, the time, the naming's shape and
+ *  its lane, the receiver's keeper, the keeper's bond in the wallet's own directory, the naming's signature, a shown settlement,
+ *  and last the lock's FPROOF against the pinned root. -> `{ kind: "proven", final: true, lock, keeper, closeBy, refundOpens,
+ *  acceptUntil, proof }`, `lock` being the row `checkVoucher` takes. Any other answer is `{ kind, final: false, code, failure,
+ *  missing, remedy }`, `kind` "refused" (never accept this lock) or "pending" / "held" / "above-cap" (not yet). */
+export async function checkVoucherLock(wallet, { proof, naming, receiver, receiverKeeper, closed, settlement, laneBatches, nowSec } = {}) {
+  if (!wallet?.lane) return lockVerdict("pending", "NoRoot", "This wallet has no keeper directory root for this network.", "the root, built into the wallet at the genesis initiation", "update the wallet once this network has held its genesis");
+  if (!proof?.record || !naming) return lockVerdict("pending", "NoProof", "This wallet holds no proof of this voucher lock.", "the lock's FPROOF and the KKEEP1 that names its lane", "ask the payer for the lock's proof, or a node with KOBJ_LANES");
+  if (!KEY64.test(String(receiver)) || !KEY64.test(String(receiverKeeper))) return lockVerdict("refused", "BadInput", "The receiver or its keeper is not a key.", "the receiver's key and the key its own KKEEP1 names", "pass both 64-hex keys");
+  // Lane K3b: the batch count is a node's unsigned word, so it is refused by name, never read.
+  if (laneBatches !== undefined) return lockVerdict("refused", "UnprovenLaneState", "This check was given the lane's batch count, a node's unsigned word, and it reads only signed or own facts.", "this wallet's own closes (closed), and the lane keeper's signed batch 0 receipt (settlement) when a node says the lane is settled", "pass closed from this wallet's store and settlement from KOBJ_GET, and drop laneBatches");
+  const ownCloses = closed instanceof Set ? closed : Array.isArray(closed) ? new Set(closed) : null;
+  if (!ownCloses) return lockVerdict("refused", "NoOwnCloses", "This check was not given this wallet's own closes, so it cannot prove that the lane is unsettled.", "the CIDs of the voucher locks this receiver signed a close for, from its own store", "pass closed (an empty list when this wallet closed none)");
+  if (!Number.isSafeInteger(nowSec)) return lockVerdict("refused", "BadInput", "The time is not a whole number.", "the time in seconds", "pass the time as a whole number");
+
+  const cid = await sha256Hex(proof.record);
+  const terms = readKeeperLock(proof.record);
+  if (!terms || terms.purpose !== PURPOSE.VOUCHER || !terms.device) return lockVerdict("refused", "NotVoucherLock", "This record is not a voucher lock made on a keeper list.", "a KKNLOCK1 of purpose voucher that names its device", "ask the payer for its voucher lock");
+  if (terms.amount <= 0n || terms.deadline <= terms.at) return lockVerdict("refused", "NotVoucherLock", `This lock holds ${terms.amount} with deadline ${terms.deadline}, stamped ${terms.at}.`, "a lock above zero whose deadline is after its own stamp", "ask the payer for a new voucher lock");
+  const lock = { cid, locker: terms.locker, beneficiary: terms.beneficiary, amount: terms.amount, deadline: terms.deadline, device: terms.device, chain: terms.chain, purpose: terms.purpose, at: terms.at };
+  if (lock.beneficiary !== receiver) return lockVerdict("refused", "WrongReceiver", "This voucher lock pays another key.", `a voucher lock whose beneficiary is ${receiver}`, "ask the payer for a lock made for you", { lock });
+  if (ownCloses.has(cid)) return lockVerdict("refused", "LaneSettled", "This wallet already signed a close for this lock, and the first close settles it.", "a lock this wallet has not closed", "give nothing more against this lock", { lock });
+  const closeBy = lock.deadline - 1;
+  const refundOpens = lock.deadline + SEGMENT_TIME_SKEW_SECS;
+  const acceptUntil = lock.deadline - VOUCHER_ACCEPT_MARGIN_SECS;
+  const times = { closeBy, refundOpens, acceptUntil };
+  if (nowSec >= acceptUntil) return lockVerdict("refused", "LockEnding", `This lock's deadline ${lock.deadline} is less than ${VOUCHER_ACCEPT_MARGIN_SECS} s away at ${nowSec}.`, "a lock with time left to file its close", "ask the payer for a lock with a later deadline", { lock, ...times });
+
+  let keep;
+  try {
+    keep = readObjectKeep(naming);
+  } catch (e) {
+    return lockVerdict("refused", "Unreadable", `The lane's naming does not read: ${e?.message ?? e}.`, "the lane's KKEEP1 as its locker signed it", "ask a node for the naming with KOBJ_LANES", { lock });
+  }
+  const wrongNaming = (what) => lockVerdict("refused", "WrongNaming", `This lane's naming ${what}.`, `a KKEEP1 by the locker, at position 0 citing the network root, for lane obj:vouch:${cid}`, "give nothing against this lock", { lock });
+  const laneId = await sha256Hex(objectLaneName("vouch", cid));
+  if (keep.laneId !== laneId) return wrongNaming("names another lane");
+  if (keep.authority !== lock.locker) return wrongNaming("was signed by a key that did not make the lock");
+  if (keep.position !== 0n || keep.prev !== wallet.lane.networkRoot) return wrongNaming(`sits at position ${keep.position} citing ${keep.prev}`);
+  if (keep.keeper !== receiverKeeper) return lockVerdict("refused", "NotYourKeeper", `This lane is kept by ${keep.keeper}, and your list is kept by ${receiverKeeper}.`, "a voucher lane kept by the keeper of your own list", "ask the payer to name your keeper in the lane's KKEEP1", { lock });
+
+  // The directory entries the proof carries move the wallet's own fold first (each is checked under the root it ships), so the
+  // keeper's standing below is the wallet's and never the node's word. `checkProof` meets them again and skips them.
+  const lane = wallet.lane;
+  const moved = await lane.ingest(proof.entries);
+  if (moved) return { ...moved, lock };
+  if (lane.convicted.has(keep.keeper)) return lockVerdict("refused", "KeeperConvicted", `The lane's keeper was convicted at directory position ${lane.convicted.get(keep.keeper)}.`, "a lane kept by a keeper in good standing", "give nothing against this lock", { lock });
+  let bond = null;
+  for (const [slot, held] of lane.bonds) if (slot.split(":")[0] === keep.keeper && held.bondRef === keep.bondRef) bond = held;
+  if (!bond) return lockVerdict("pending", "KeeperNotListed", "The lane's keeper holds no bond in this wallet's directory under the bond its naming cites.", `the KKBOND1 ${keep.bondRef} in the keeper directory`, "connect to a node so the wallet can update its keeper directory, or ask the payer to name a bonded keeper", { lock });
+
+  let signed = false;
+  try {
+    signed = await verifyEd25519(keep.authority, new TextEncoder().encode(keep.prefix), keep.signature);
+  } catch {
+    signed = false;
+  }
+  if (!signed) return wrongNaming("does not verify under the locker's key");
+
+  // Lane K3b: a settlement a node shows is read from the lane keeper's own signed receipt for batch 0, never from its word.
+  if (settlement !== undefined && settlement !== null) {
+    const badSettlement = (what) => lockVerdict("refused", "BadSettlement", `The settlement shown for this lane ${what}.`, `the receipt ${keep.keeper} signed on ${wallet.network} for batch 0 of lane obj:vouch:${cid}, or no settlement`, "ask another node for the lane's batch 0 with KOBJ_GET, and give nothing against this lock until it is clear", { lock });
+    let shown;
+    try {
+      shown = readObjectReceipt(settlement);
+    } catch (e) {
+      return badSettlement(`does not read as an object lane receipt: ${e?.message ?? e}`);
+    }
+    if (shown.keeper !== keep.keeper) return badSettlement(`was signed by ${shown.keeper}, not the lane's keeper`);
+    if (shown.laneId !== laneId || shown.batch !== 0n) return badSettlement(`is for lane id ${shown.laneId} at batch ${shown.batch}`);
+    let verified = false;
+    try {
+      verified = await verifyEd25519(shown.keeper, networkCovered(wallet.network, new TextEncoder().encode(shown.prefix)), shown.signature);
+    } catch {
+      verified = false;
+    }
+    if (!verified) return badSettlement(`does not verify under the lane keeper's key on ${wallet.network}`);
+    return lockVerdict("refused", "LaneSettled", "The lane's keeper signed batch 0 of this lane, so the lock is already closed or refunded.", "a lane with no batch", "give nothing against this lock", { lock, settlement: await sha256Hex(settlement) });
+  }
+
+  const proved = await checkProof(wallet, proof);
+  if (proved.kind !== "proven" || !proved.final) return { ...proved, lock };
+  if (proved.recordCid !== cid) return lockVerdict("refused", "WrongRecord", "The proof covers another record.", `the FPROOF of lock ${cid}`, "ask the payer for the lock's own proof", { lock });
+  return { kind: "proven", final: true, lock, keeper: keep.keeper, ...times, proof: proved };
 }

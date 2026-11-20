@@ -82,7 +82,9 @@ export function parseNativeSendReply(reply) {
   return { kind: "error", raw: String(reply).trim() };
 }
 
-/** `NATIVE_BALANCE` -> bigint, or `null` when the chain was never minted on that node (not a zero). */
+/** `NATIVE_BALANCE` -> bigint, or `null` when the chain was never minted on that node (not a zero).
+ *  The answer is one node's unsigned word (offline audit 2026-11-17, lane 6 finding 2c): a screen never shows it as a balance. A balance a
+ *  person sees is `provenBalance` (`flx-proven-balance.mjs`), the key's list head and credits under their keepers' receipts. */
 export async function nativeBalance(wire, chainId, holderHex) {
   const parts = String(await wire.send(`NATIVE_BALANCE\t${chainId}\t${holderHex}`)).trim().split("\t");
   return parts[0] === "BALANCE" ? BigInt(parts[3]) : null;
