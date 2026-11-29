@@ -21,7 +21,17 @@
    holds a Public ID that can sign (auth.js refuses to sign without one). The design's percentage is not drawn: the
    session reports no progress, so the running check shows a moving bar with no number.
 
-   REDUCTION TEST (each state, docs/PRODUCT-DESIGN-LAWS.md)
+   DESIGN 2 "STEPS" (owner pick 2026-11-29, keeper-work/auth-redesign-2026-11-29/BRIEF.md; it supersedes the layout lines below, the
+   states and their sources stay). After Connect every sign-in screen stands in one panel on the left (css/auth.css "DESIGN 2"): the three
+   steps Open file, Unlock, Checked; an eyebrow; the headline at 29; one line; one input or one card; one main key; one row of quiet links.
+   The 3D on the right is FLOW's and the forge's, unchanged; the ID ring and the name stand over it and light only while the file is open.
+   REDUCTION TEST, design 2: 1 About: opening your FXN ID on this device. 2 Dominant action: not open, Open my FXN ID file; unlock, the
+   panel's Next (Unlock on its last step); checking, none; signed in, Enter your account. 3 Know now: the step you are on, and whose file.
+   4 Hidden until asked: what the file is, the PIN answer, Details (key, level, session, Forget). 5 Repeated elsewhere: the keys are /account's
+   too. 6 Only because the data has it: the chip (a saved identity), the security level. 7 Removable: the ring over the 3D, the steps on a
+   phone. 8 Leaving keeps state: the session outlives the page. 9 Returning: read again on mount. 10 If WebGL is missing: the panel says it all.
+
+   REDUCTION TEST (each state, docs/PRODUCT-DESIGN-LAWS.md; the 2026-10-25 layout, superseded by design 2 above)
    1 About: opening your FXN ID on this device. 2 Dominant action: none, Choose your FXN ID file; file, Open (the
    panel's own submit); verify, none (it runs by itself); connected, Enter your master account; missing, Choose your
    FXN ID file again. It is the one filled action, in the complement (--secondary), laws 71-77. 3 Know now: whether a
@@ -77,32 +87,40 @@
   function short(v, head, tail) { v = String(v || ''); return v.length > head + tail + 1 ? v.slice(0, head) + '…' + v.slice(-tail) : v; }
   function hexOf(b64) { try { var bin = atob(b64), out = ''; for (var i = 0; i < bin.length; i++) out += bin.charCodeAt(i).toString(16).padStart(2, '0'); return out; } catch (e) { return ''; } }
 
-  /* The rail: four steps, in the design's words. Each state lights them (done / here / waiting) and may say what the
-     step is doing now (the line under a step's name). */
-  var STEPS = [['Identity', 'Choose your FXN ID file'], ['Verify', 'Check the file opens and signs'], ['Connect', 'Sign in with your FXN ID'], ['Ready', 'Your identity opens the grid']];
+  /* The steps: three, in the words of design 2 "Steps" (owner pick, 2026-11-29; keeper-work/auth-redesign-2026-11-29/BRIEF.md): Open file,
+     Unlock, Checked. A done step carries a tick, the current one a ring. Each state lights them (done / here / waiting); the line under a
+     step's name is read by a screen reader only (css/auth.css "DESIGN 2"). The four steps of 2026-11-05 (Identity, Verify, Connect, Ready)
+     left in the same change: two of them named no step the visitor takes. */
+  var STEPS = [['Open file', 'Open your FXN ID file on this device'], ['Unlock', 'Type what opens the file'], ['Checked', 'The file opened and can sign']];
   var RAIL = {
     none: { at: 0, lines: {} },
-    file: { at: 1, lines: { 1: 'Reading the file on this device' } },
-    verify: { at: 1, lines: { 1: 'Checking the PIN, password and Master ID' } },
-    connected: { at: 3, done: 4, lines: { 0: 'Your FXN ID file is open', 1: 'The file opened and signs', 2: 'Signed in on this tab' } },
-    missing: { at: 1, done: 1, warn: 1, lines: { 0: 'Saved identity details found', 1: 'The file must be chosen again first' } },
+    file: { at: 1, lines: { 0: 'Your FXN ID file is read' } },
+    verify: { at: 2, lines: { 2: 'Checking the file on this device' } },
+    connected: { at: 3, done: 3, lines: { 0: 'Your FXN ID file is open', 1: 'The file opened', 2: 'Signed in on this tab' } },
+    missing: { at: 0, lines: { 0: 'Your saved details are here. Open the file again' } },
     create: { at: 0, lines: { 0: 'Making your FXN ID file' } },
     words: { at: 0, lines: { 0: 'Writing down your words' } },
     saved: { at: 0, done: 0, lines: { 0: 'Your new file is saved. Choose it' } }
   };
   /* a failure lights its step as stopped (the steps before it done) */
   function failRail(step, line) { var lines = {}; lines[step] = line; return { at: step, done: step, warn: 1, lines: lines }; }
+  /* the headline is one sentence at 29 in design 2, so the sign-in states keep only the first part */
   var TITLES = {
-    none: ['No FXN ID', 'loaded.'], file: ['FXN ID file', 'selected.'], verify: ['Verifying', 'identity.'],
-    connected: ['Identity', 'connected.'], missing: ['FXN ID file', 'missing.'],
+    none: ['Welcome back.', ''], file: ['Type your PIN.', ''], verify: ['Checking your file.', ''],
+    connected: ['You are in.', ''], missing: ['Welcome back.', ''],
     create: ['Initiate', 'FXN ID.'], words: ['Save your', 'Emergency Kit.'], saved: ['FXN ID file', 'saved.']
   };
+  /* the eyebrow over the headline names the screen (design 2); a state with none here keeps the page's own "FXN ID · Sign in" */
+  var EYEBROWS = { none: 'FXN ID', missing: 'FXN ID', verify: 'Checking', connected: 'Signed in' };
+  /* the unlock screens: the sign-in panel already asks one thing per step (ark-ui's Auth Kit panel: its data-ark-auth="steps" list and its
+     Next and Back), so the page names the field the panel asks for now. A field with no row here keeps the PIN's words */
+  var UNLOCK_TITLES = { pin: 'Type your PIN.', password: 'Type your password.', word: 'Type your key word.', secretKey: 'Type your Secret Key.', icon: 'Pick your icon.', keep: 'Choose how long you stay signed in.' };
   var LEDES = {
-    none: 'Choose your FXN ID file to sign in to the DEFXN network.',
-    file: 'This device reads your FXN ID file. The file stays here and is never uploaded. Each step asks for one thing that opens it.',
-    verify: 'This device checks your FXN ID file. Your identity shows when every check passes.',
-    connected: 'Your FXN ID is open on this tab. You can now sign in to DEFXN sites and the network.',
-    missing: 'This device saved your identity details, but no FXN ID file is open. Choose the file again to sign in.',
+    none: 'Open your FXN ID file to sign in.',
+    file: 'It opens your FXN ID file on this device.',
+    verify: 'This takes a few seconds.',
+    connected: '',
+    missing: 'Open your FXN ID file to sign in.',
     create: 'This device makes your new FXN ID file. Pick a name and a PIN. You type the PIN each time you open the file.',
     words: 'Write both on paper. Together they bring your identity back. Then save the file.',
     saved: 'Your new FXN ID file is in your downloads. Choose it now to sign in.'
@@ -144,6 +162,9 @@
     ended: { title: ['Connection', 'ended.'], step: 0, lede: 'You signed out. Your FXN ID file is closed on this tab.' }
   };
   var EXPLAIN = 'An FXN ID file (.auth.fxn) holds the keys that sign for you. It stays on this device and is never uploaded. Your PIN and password open it. Your recovery words bring it back if you lose the file.';
+  /* the answer under "I forgot my PIN": only what the panel itself says (its unlock hint: neither the PIN nor the password is sent anywhere)
+     and what EXPLAIN says about the recovery words */
+  var FORGOT = 'Your PIN is never sent anywhere, so no one can reset it. Your recovery words bring your identity back.';
 
   ArkUI.pageModules.auth = {
     mount: function (host) {
@@ -160,7 +181,8 @@
 
       /* ---- the words ---- */
       var words = el('div', 'auth-words hud-left rise'); words.setAttribute('data-ui', '');
-      var eyebrow = el('p', 'auth-eyebrow hud-kicker mono'); eyebrow.appendChild(el('i')); eyebrow.appendChild(el('b', 'dash')); eyebrow.appendChild(document.createTextNode('FXN ID · Sign in'));
+      var eyebrow = el('p', 'auth-eyebrow hud-kicker mono'); eyebrow.appendChild(el('i')); eyebrow.appendChild(el('b', 'dash'));
+      var eyebrowText = el('span', 'auth-eyebrow-text', 'FXN ID · Sign in'); eyebrow.appendChild(eyebrowText);   /* paint sets it per screen (EYEBROWS) */
       var title = el('h1', 'hud-title'); title.id = 'auth-title'; var t1 = el('b'), t2 = el('span'); title.appendChild(t1);
       /* a real space between the headline's two parts (polish pass, 2026-11-11): the text read "No FXN IDloaded." to a screen reader, a search and a
          copy, because the gap was drawn by the sheet alone (css/auth.css, a generated space). Markup only; where the parts are two lines the space folds away */
@@ -177,6 +199,17 @@
       forgeMark.setAttribute('aria-hidden', 'true'); forgeRule.setAttribute('aria-hidden', 'true'); forgeRule.appendChild(el('span', 'auth-forge-rule-plate'));
       words.insertBefore(forgeMark, title); words.insertBefore(forgeRule, title); words.insertBefore(forgeNo, title);
       page.appendChild(words);
+      /* ---- the ID over the 3D (design 2, owner pick 2026-11-29): the ring with the name under it, on the 3D side of the panel. It lights only
+         while an FXN ID is open on this tab; with no saved name it is not shown. Words only: the 3D itself is the stage frame's (FLOW below) ---- */
+      var whoBox = el('div', 'auth-who'); whoBox.setAttribute('aria-hidden', 'true'); whoBox.hidden = true;
+      var whoRing = el('span', 'auth-ring'), whoName = el('b'), whoState = el('span');
+      whoBox.appendChild(whoRing); whoBox.appendChild(whoName); whoBox.appendChild(whoState); page.appendChild(whoBox);
+      function whoPaint(s) {
+        var saved = ArkUI.localIdentity.current(), on = s === 'connected' || s === 'offline', name = saved ? (saved.displayName || saved.identityId || '') : '';
+        whoBox.hidden = !name || creating;
+        whoName.textContent = name; whoState.textContent = on ? 'Connected' : 'Not signed in';
+        whoRing.classList.toggle('is-on', on);
+      }
 
       /* ---- the right column: three facts of the real state (the step, the network, the session) ---- */
       var right = el('div', 'hud-right rise'), stats = el('dl', 'hud-stats'); right.appendChild(stats); page.appendChild(right);
@@ -512,7 +545,7 @@
           it.li.classList.toggle('is-done', done); it.li.classList.toggle('is-here', here); it.li.classList.toggle('is-warn', !!r.warn && i === r.at);
           it.line.textContent = r.lines[i] || it.base;
         });
-        if (s === 'connected') railItems[3].li.classList.add('is-here');
+        /* (signed in: every step is done and none is current; the fourth step, Ready, that stood lit here left with the four steps) */
         statsPaint(s, r);
       }
 
@@ -538,14 +571,21 @@
         another: { icon: 'back', name: 'Choose another file', line: 'Pick a different FXN ID file', run: function () { fileName = ''; choose(); } },
         forget: { icon: 'trash', name: 'Forget saved identity details', arrow: false, run: function () { session.signOut(); ArkUI.localIdentity.clear(); happened = 'cleared'; paint(true); } },
         /* the way home inside the sign-in card: the same words and route as the link under the two plates (audit mac17: this state had only the foot's chip) */
-        home: { icon: 'back', name: ArkCopy.text('NAV.BAR.GATE.HOME'), arrow: false, route: 'zero' }
+        home: { icon: 'back', name: ArkCopy.text('NAV.BAR.GATE.HOME'), arrow: false, route: 'zero' },
+        /* design 2's quiet links (BRIEF.md "The screens"): its own words, so the refusal screens keep theirs ("What is an FXN ID file?") */
+        whatfile: { icon: 'book', name: 'What is this file?', run: function () { toggleExplain(); } },
+        /* Back on the unlock screens: the panel's own Back while it has a step before this one, else the panel's "Choose another FXN ID file",
+           which closes the read file and returns to the first screen (the panel's own two buttons are hidden, css/auth.css "DESIGN 2") */
+        unback: { icon: 'back', name: 'Back', run: function () { var p = panel(); if (p && p.querySelector('[data-action="back"]')) act('back'); else { fileName = ''; act('clear'); } } },
+        forgot: { icon: 'info', name: 'I forgot my PIN', run: function () { forgotOpen = !forgotOpen; paint(true); } }
       };
+      var forgotOpen = false;
       function explain() { var p = el('p', 'auth-explain tp-panel', EXPLAIN); p.id = 'auth-explain'; p.hidden = !explainOpen; return p; }
       function wireExplain(node) { node.querySelectorAll('.auth-card[data-card="what"]').forEach(function (c) { c.setAttribute('aria-expanded', String(explainOpen)); c.setAttribute('aria-controls', 'auth-explain'); }); }
       function main(label, run, cls) {
         /* .intro-portal-enter: the home's filled button, one shared class (css/world-pages.css); .auth-main keeps what is this page's own */
         var b = el('button', 'auth-main intro-portal-enter ' + (cls || '')); b.type = 'button';
-        b.appendChild(icon(cls === 'is-big' ? 'file' : 'arrow')); b.appendChild(el('span', null, label)); if (cls === 'is-big') b.appendChild(icon('arrow', 'auth-main-go'));
+        b.appendChild(icon('arrow')); b.appendChild(el('span', null, label));   /* (the 76 px "is-big" button of the first screen left with design 2) */
         b.addEventListener('click', run); return b;
       }
       function note(iconName, text, cls) { var p = el('p', 'auth-note ' + (cls || '')); p.appendChild(icon(iconName)); p.appendChild(el('span', null, text)); return p; }
@@ -561,34 +601,69 @@
         });
         return dl;
       }
-      function tile(iconName, name, line, cls) { var t = el('div', 'auth-tile ' + (cls || '')); t.appendChild(icon(iconName)); var w = el('span'); w.appendChild(el('b', null, name)); if (line) w.appendChild(el('small', null, line)); t.appendChild(w); return t; }
-      function idHead(eyebrowText, name, badge, tone) {
-        var h = el('div', 'auth-id-head');
-        var av = el('span', 'auth-avatar'); h.appendChild(av);
-        var w = el('div'); w.appendChild(el('p', 'mono auth-id-eyebrow', eyebrowText)); w.appendChild(el('p', 'auth-id-name', name)); h.appendChild(w);
-        var b = el('span', 'auth-badge is-' + tone); b.appendChild(tone === 'warn' ? icon('warn') : el('i')); b.appendChild(document.createTextNode(badge)); h.appendChild(b);
-        return h;
+      /* DESIGN 2 PARTS (owner pick 2026-11-29). The ID chip: the ring, the name and the short Public ID, and "Connected" once the file is open.
+         It replaced the identity box (its badge, its three tiles and its four names on one card), which BRIEF.md "Taken away" lists */
+      function idChip(who, on) {
+        var c = el('div', 'auth-idchip'), ring = el('span', 'auth-ring' + (on ? ' is-on' : '')); ring.setAttribute('aria-hidden', 'true'); c.appendChild(ring);
+        var w = el('span', 'auth-idchip-words'); w.appendChild(el('b', null, who.displayName || who.identityId || 'Your FXN ID'));
+        var key = hexOf(who.publicKeyB64); if (key) w.appendChild(el('small', null, 'Public ID ' + short(key, 8, 8)));
+        c.appendChild(w);
+        if (on) { var st = el('span', 'auth-idchip-state'); st.appendChild(el('i')); st.appendChild(document.createTextNode('Connected')); c.appendChild(st); }
+        return c;
       }
+      /* the facts that were on the identity box now stand under one Details fold, with Forget last (BRIEF.md: Forget is not a first-level choice) */
+      function details(rows) {
+        var d = el('details', 'auth-more'); d.appendChild(el('summary', null, 'Details'));
+        d.appendChild(facts(rows)); d.appendChild(forgetAsk()); return d;
+      }
+      /* Forget asks once before it acts. Its action is the one it always had (CARDS.forget: sign out, clear the saved details); the old card ran
+         it on the first press. The words are the cleared screen's own (EVENTS.cleared) */
+      function forgetAsk() {
+        var box = el('div', 'auth-forget'), go = el('button', 'auth-forget-go', 'Forget this device'), ask = el('p', 'auth-forget-ask');
+        go.type = 'button'; ask.hidden = true;
+        ask.appendChild(el('span', null, 'This signs you out and removes your saved identity details from this device. Your FXN ID file is not changed.'));
+        var yes = el('button', 'auth-forget-go', 'Forget'), no = el('button', 'auth-forget-go', 'Keep'); yes.type = no.type = 'button';
+        ask.appendChild(yes); ask.appendChild(no);
+        go.addEventListener('click', function () { go.hidden = true; ask.hidden = false; no.focus(); });
+        no.addEventListener('click', function () { ask.hidden = true; go.hidden = false; go.focus(); });
+        yes.addEventListener('click', CARDS.forget.run);
+        box.appendChild(go); box.appendChild(ask); return box;
+      }
+      function forgot() { var p = el('p', 'auth-explain auth-forgot', FORGOT); p.hidden = !forgotOpen; return p; }
 
-      function bodyNone() {
-        var f = document.createDocumentFragment();
-        var wrap = el('div', 'auth-big-wrap'); wrap.appendChild(main('Choose your FXN ID file', choose, 'is-big')); f.appendChild(wrap);
-        f.appendChild(note('lock', 'Your FXN ID file stays on this device. It is never uploaded.'));
-        /* two quiet text links under the action (audit mac12): Deploy a bundle and Your domains are not part of signing in, so they left this
-           screen (the bar's menus and the signed-in state still reach them) */
-        f.appendChild(grid(routeHref('zero') ? ['create', 'what', 'home'] : ['create', 'what'], 'is-links'));
+      /* NOT OPEN (BRIEF.md "The screens"): the headline, the chip when this device saved an identity, the one button, the quiet links, the note.
+         "Use another file" is left out: a browser opens a file only through its picker, so it would open the same picker as the button */
+      function bodyOut() {
+        var f = document.createDocumentFragment(), who = ArkUI.localIdentity.current();
+        if (who) f.appendChild(idChip(who, false));
+        f.appendChild(main('Open my FXN ID file', choose));
+        f.appendChild(grid(['create', 'whatfile'], 'is-links'));
+        f.appendChild(note('lock', 'Your file stays on this device. It is never uploaded.'));
+        if (who) f.appendChild(details([['Public ID key', hexOf(who.publicKeyB64), short(hexOf(who.publicKeyB64), 14, 8)]]));
         f.appendChild(explain());
         return f;
       }
+      var bodyNone = bodyOut;
+      /* UNLOCK: one input per screen. The sign-in panel already asks one field per step with its own Next (ark-ui's Auth Kit panel), so its
+         form stands here as it is; the page names the step (EYEBROWS, UNLOCK_TITLES) and gives Back and "I forgot my PIN" */
       function bodyFile() {
         var f = document.createDocumentFragment(), p = panel(), busy = p && p.getAttribute('data-busy') === 'true';
-        var row = el('div', 'auth-file');   /* the mech kit's field shell (js/ark/mech-map.js); the glass panel left on 2026-11-13 */ row.appendChild(icon('file')); row.appendChild(el('b', 'auth-file-name', fileName || 'Your FXN ID file'));
-        var st = el('span', 'auth-file-state' + (busy ? ' is-busy' : ''), busy ? 'Reading on this device…' : 'Read · locked'); if (busy) st.insertBefore(el('i', 'auth-spin'), st.firstChild); else st.insertBefore(icon('lock'), st.firstChild);
-        row.appendChild(st); f.appendChild(row);
-        if (!busy) f.appendChild(panelSlot);   /* the lede above already says the file stays here (law 1: said once) */   /* the panel's PIN, password (and v10 factors) and its Open button */
-        f.appendChild(grid(['another', 'what'], 'is-two'));
-        f.appendChild(explain());
+        if (busy) {
+          var row = el('div', 'auth-file');   /* the mech kit's field shell (js/ark/mech-map.js) */ row.appendChild(icon('file')); row.appendChild(el('b', 'auth-file-name', fileName || 'Your FXN ID file'));
+          var st = el('span', 'auth-file-state is-busy', 'Reading on this device…'); st.insertBefore(el('i', 'auth-spin'), st.firstChild);
+          row.appendChild(st); f.appendChild(row);
+          return f;
+        }
+        f.appendChild(panelSlot);   /* the panel's field for this step and its Next (or Unlock on the last step) */
+        f.appendChild(grid(['unback', 'forgot'], 'is-links'));
+        f.appendChild(forgot());
         return f;
+      }
+      /* where the panel is in its unlock steps: its data-ark-auth="steps" list, less the file step it marks done */
+      function unlockAt() {
+        var p = panel(), lis = p ? [].slice.call(p.querySelectorAll('[data-ark-auth="steps"] > li')).filter(function (li) { return li.getAttribute('data-step') !== 'file'; }) : [];
+        var at = -1; lis.forEach(function (li, i) { if (li.getAttribute('data-state') === 'current') at = i; });
+        return { at: Math.max(at, 0), of: lis.length || 1, step: at >= 0 ? lis[at].getAttribute('data-step') : 'pin' };
       }
       function bodyVerify() {
         var f = document.createDocumentFragment(), c = checks || { file: 'pass', open: 'run', id: 'wait' };
@@ -633,57 +708,23 @@
           }));
           f.appendChild(fix);
         }
-        f.appendChild(note('lock', 'Your identity shows only when every check passes.'));
-        var g = grid(['another', 'what'], 'is-two'); f.appendChild(g);
-        f.appendChild(note('shield', 'Checks run on this device. Nothing is uploaded.', 'is-quiet'));
-        f.appendChild(explain());
+        /* design 2: the checks and one note; the two cards under them and the second note left (one idea per screen) */
+        f.appendChild(note('shield', 'Checks run on this device. Nothing is uploaded.'));
         return f;
       }
+      /* SIGNED IN (BRIEF.md "The screens"): the chip with "Connected", the one button, two quiet links, and under Details the Public ID key, the
+         security level, the session and Forget. The wallet address, the Master ID line, the network and the environment left with the box */
       function bodyConnected() {
         var f = document.createDocumentFragment(), who = ArkUI.localIdentity.current() || {};
-        var box = el('div', 'auth-id tp-panel');
-        box.appendChild(idHead('Your Public ID', who.displayName || who.identityId, 'Connected', 'live'));
-        var tiles = el('div', 'auth-tiles');
-        tiles.appendChild(tile('check', 'Connected', 'FXN ID open', 'is-live'));
-        tiles.appendChild(tile('stack', 'Identity on this device', 'Never uploaded'));
-        box.appendChild(tiles);
-        var key = hexOf(who.publicKeyB64);
-        /* names (owner, 2026-10-25): sites see and check the Public ID; the Master ID stays in the file and signs nothing here */
-        box.appendChild(facts([['Public ID key', key, short(key, 14, 8)], ['Wallet address', who.walletAddress, short(who.walletAddress, 8, 6)],
-          ['Master ID', 'Kept in your FXN ID file. It never signs here.', null, 'plain'], ['Security level', who.securityProfile]]));
+        f.appendChild(idChip(who, true));
+        var enter = link('account', 'auth-main intro-portal-enter'); enter.appendChild(icon('arrow')); enter.appendChild(el('span', null, 'Enter your account'));
+        f.appendChild(enter);
+        f.appendChild(grid(['deploy', 'domains'], 'is-links'));
         /* the session, from the panel's own "keep me signed in" line when it says one, else this tab only */
         var keep = session.container.querySelector('.ark-session-keep p, [data-ark-auth="keep"] p');
-        var kept = keep && keep.textContent && /until/.test(keep.textContent) ? keep.textContent.replace(/^Kept on this browser /, 'Kept ').replace(/\.$/, '') : 'On this tab only';
-        var foot = el('div', 'auth-id-foot');
-        [['Session', 'Active', kept, 'is-live'], ['Network', network.host ? network.label : '', network.host], ['Environment', 'Web browser', location.host]].forEach(function (c) {
-          if (!c[1]) return; var d = el('div', c[3] || ''); d.appendChild(el('small', 'mono', c[0])); d.appendChild(el('b', null, c[1])); if (c[2]) d.appendChild(el('span', null, c[2])); foot.appendChild(d);
-        });
-        box.appendChild(foot);
-        f.appendChild(box);
-        var acts = el('div', 'auth-actions');
-        var enter = link('account', 'auth-main intro-portal-enter'); enter.appendChild(icon('arrow')); enter.appendChild(el('span', null, 'Enter your master account'));
-        acts.appendChild(enter); acts.appendChild(card('deploy', 'is-slim')); acts.appendChild(card('domains', 'is-slim'));
-        f.appendChild(acts);
-        return f;
-      }
-      function bodyMissing() {
-        var f = document.createDocumentFragment(), who = ArkUI.localIdentity.current() || {};
-        var box = el('div', 'auth-id tp-panel is-missing');
-        box.appendChild(idHead('Saved Public ID found', who.displayName || who.identityId, 'File missing', 'warn'));
-        var tiles = el('div', 'auth-tiles');
-        tiles.appendChild(tile('user', 'Saved identity', who.displayName || ''));
-        if (network.label) tiles.appendChild(tile('globe', 'Network', network.label));
-        if (who.securityProfile) tiles.appendChild(tile('shield', 'Security level', who.securityProfile));
-        box.appendChild(tiles);
+        var kept = keep && keep.textContent && /until/.test(keep.textContent) ? keep.textContent.replace(/^Kept on this browser /, 'Kept ').replace(/\.$/, '') : 'This tab only';
         var key = hexOf(who.publicKeyB64);
-        box.appendChild(facts([['Public ID key', key, short(key, 14, 8)], ['Master ID', 'Kept in your FXN ID file, which is not open.', null, 'plain']]));
-        box.appendChild(note('info', 'Your identity details are saved on this device. You are not signed in.', 'is-in'));
-        f.appendChild(box);
-        var acts = el('div', 'auth-actions');
-        acts.appendChild(main('Choose your FXN ID file again', choose));
-        f.appendChild(acts);
-        f.appendChild(grid(['forget', 'what', 'create'], 'is-three'));
-        f.appendChild(explain());
+        f.appendChild(details([['Public ID key', key, short(key, 14, 8)], ['Security level', who.securityProfile], ['Session', kept, null, 'plain']]));
         return f;
       }
       function bodyWizard() {
@@ -805,7 +846,7 @@
         f.appendChild(explain());
         return f;
       }
-      var BODY = { fail: bodyFail, offline: bodyFail, restore: bodyFail, cleared: bodyFail, ended: bodyFail, create: bodyCreate, words: bodyCreate, saved: bodyCreate, none: bodyNone, file: bodyFile, verify: bodyVerify, connected: bodyConnected, missing: bodyMissing };
+      var BODY = { fail: bodyFail, offline: bodyFail, restore: bodyFail, cleared: bodyFail, ended: bodyFail, create: bodyCreate, words: bodyCreate, saved: bodyCreate, none: bodyNone, file: bodyFile, verify: bodyVerify, connected: bodyConnected, missing: bodyOut };
 
       /* ---- paint: the words, the body, the rail and the 3D follow the state ---- */
       var holdTimer = 0, painted = '', gate = null, phaseName = '', phaseTimer = 0;
@@ -828,18 +869,27 @@
         }
         if (s !== 'verify' && s !== 'file') checks = s === 'connected' ? checks : null;
         var cres = s === 'create' ? cresult() : null;
-        var key = s + '|' + (s === 'create' ? cstep + '|' + cerr + '|' + (cres ? cres.error + cres.text : '') : '') + '|' + failKind + '|' + (failErr ? failErr.message : '') + '|' + JSON.stringify(checks) + '|' + fileName + '|' + network.label;
+        var key = s + '|' + (s === 'create' ? cstep + '|' + cerr + '|' + (cres ? cres.error + cres.text : '') : '') + '|' + failKind + '|' + (failErr ? failErr.message : '') + '|' + JSON.stringify(checks) + '|' + fileName + '|' + network.label + '|' + (s === 'file' ? unlockAt().step : '');   /* the panel's Next moves to its next field: say it */
         if (!force && key === painted) return;
         var changed = s !== state; painted = key; state = s;
         page.dataset.state = s;
         if (!page.style.getPropertyValue('--auth-mark')) markVar();
         var words = s === 'fail' ? FAIL[failKind] : EVENTS[s] ? EVENTS[s] : s === 'create' ? CSTEPS[cstep] : { title: TITLES[s], lede: LEDES[s] };
-        /* a v10 file asks for two more factors: say so (the panel's form shows their fields) */
-        var fi = s === 'file' && session.fileInfo ? session.fileInfo() : null;
-        if (fi && fi.needsSecretKey) words = { title: words.title, lede: 'This device reads your FXN ID file. It is never uploaded. Type your PIN, password and key word, and pick your icon.' };
+        /* the unlock screens (design 2): the panel asks one field per step, a v10 file's key word, icon and Secret Key too, so the eyebrow
+           counts the panel's steps and the headline names its field. (The v10 line that listed every factor at once left with the split.) */
+        var eyebrowWords = EYEBROWS[s] || 'FXN ID · Sign in';
+        if (s === 'file') {
+          var pb = panel(), reading = pb && pb.getAttribute('data-busy') === 'true', u = unlockAt();
+          if (reading) { eyebrowWords = 'FXN ID'; words = { title: ['Reading your file.', ''], lede: 'Your file stays on this device. It is never uploaded.' }; }
+          else {
+            eyebrowWords = 'Unlock · ' + (u.at + 1) + ' of ' + u.of;
+            words = { title: [UNLOCK_TITLES[u.step] || UNLOCK_TITLES.pin, ''], lede: 'It opens ' + (fileName || 'your FXN ID file') + ' on this device.' };
+          }
+        }
+        eyebrowText.textContent = eyebrowWords;
         page.dataset.fail = s === 'fail' ? failKind : '';
         t1.textContent = words.title[0]; t2.textContent = words.title[1]; lede.textContent = words.lede;
-        if (changed) explainOpen = false;
+        if (changed) { explainOpen = false; forgotOpen = false; }
         var keepFocus = document.activeElement && body.contains(document.activeElement) && document.activeElement.closest('.auth-panel-slot');
         panelHold.appendChild(panelSlot);   /* back to its hidden holder before the body is rebuilt: the file input stays in the page */
         body.textContent = '';
@@ -859,6 +909,7 @@
         if (s === 'create') { var fi = body.querySelector('.auth-wpane input, .auth-wopt[aria-checked="true"]'); if (fi) fi.focus({ preventScroll: true }); }
         if (keepFocus) { var again = body.querySelector('.auth-panel-slot input'); if (again) again.focus(); }
         railPaint(s, words.step);
+        whoPaint(s);
         /* (audit mac17: the first state shows no facts row, so the facts node is no longer moved into its card; it stays the bar at the foot of
            the view, hidden in that state by statsPaint) */
         if (s === 'create') railItems[0].line.textContent = CSTEPS[cstep].label + ' \u00b7 ' + (cstep + 1) + ' of ' + CSTEPS.length;

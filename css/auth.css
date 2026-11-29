@@ -43,16 +43,7 @@
 .auth-main { display: inline-flex; align-items: center; gap: var(--sp-5); height: 52px; padding: 0 var(--sp-6) 0 var(--sp-5); width: fit-content; cursor: pointer;
   text-decoration: none; white-space: nowrap; }
 .auth-main .auth-ico { width: 20px; height: 20px; }
-.auth-main.is-big { width: 100%; height: 76px; justify-content: flex-start; gap: var(--sp-5); padding: 0 var(--sp-6); font-size: var(--fs-secondary); }
-.auth-main.is-big .auth-ico { width: 30px; height: 30px; }
-.auth-main.is-big .auth-main-go { margin-left: auto; width: 26px; height: 26px; }
-.auth-big-wrap { position: relative; padding: var(--sp-3); }
-/* the design's corner brackets round the big action: the base, as four short strokes */
-.auth-big-wrap::before { content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(hsl(var(--primary)), hsl(var(--primary))) 0 0 / 14px 2px no-repeat, linear-gradient(hsl(var(--primary)), hsl(var(--primary))) 0 0 / 2px 14px no-repeat,
-    linear-gradient(hsl(var(--primary)), hsl(var(--primary))) 100% 0 / 14px 2px no-repeat, linear-gradient(hsl(var(--primary)), hsl(var(--primary))) 100% 0 / 2px 14px no-repeat,
-    linear-gradient(hsl(var(--primary)), hsl(var(--primary))) 0 100% / 14px 2px no-repeat, linear-gradient(hsl(var(--primary)), hsl(var(--primary))) 0 100% / 2px 14px no-repeat,
-    linear-gradient(hsl(var(--primary)), hsl(var(--primary))) 100% 100% / 14px 2px no-repeat, linear-gradient(hsl(var(--primary)), hsl(var(--primary))) 100% 100% / 2px 14px no-repeat; }
+/* (the 76 px "is-big" button and its corner brackets left with design 2, 2026-11-29: the first screen's button is the one kit key) */
 
 .auth-ico { display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; }
 .auth-ico svg { width: 100%; height: 100%; }
@@ -63,8 +54,7 @@
 
 /* secondary actions: outlined cards with an icon, a name, a line and an arrow (they never fill) */
 .auth-cards { display: grid; gap: var(--sp-4); }
-.auth-cards.is-four, .auth-cards.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.auth-cards.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.auth-cards.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .auth-card { display: flex; align-items: center; gap: var(--sp-4); min-height: 64px;
   text-align: left; text-decoration: none; cursor: pointer; min-width: 0; }
 /* a card's own padding and face; a link that wears the kit's flat text action takes the kit's (AUDIT-12, fix 2) */
@@ -76,12 +66,6 @@
 .auth-card-go { margin-left: auto; width: 18px; height: 18px; color: hsl(var(--text)); }
 .auth-card.is-slim { min-height: 52px; }
 .auth-card.is-slim .auth-card-words small { display: none; }
-.auth-cards.is-three .auth-card-words small { display: none; }
-.auth-cards.is-three .auth-card { min-height: 54px; }
-.auth-cards.is-three .auth-card-go { display: none; }
-/* three across has no room for a name on one line: the icon stands above, the name may take two lines */
-.auth-cards.is-three .auth-card { flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4) var(--sp-4); }
-.auth-cards.is-three .auth-card-words b { white-space: normal; line-height: 1.15; }
 
 .auth-explain { margin: 0; padding: var(--sp-4) var(--sp-4); border-radius: 4px; border: 1px solid hsl(var(--primary-400)); font-size: var(--fs-tertiary); line-height: 1.5; color: hsl(var(--text)); }
 .auth-explain[hidden] { display: none; }
@@ -205,29 +189,8 @@
 /* a vertical dotted line joins the three marks */
 .auth-check:not(:last-child)::after { content: ''; position: absolute; left: 17px; top: 52px; bottom: -12px; border-left: 2px dotted hsl(var(--primary-400)); }
 
-/* ---- 4 connected, 5 missing: the identity card ---- */
-.auth-id { position: relative; padding: var(--sp-5) var(--sp-5) var(--sp-4); border-radius: 4px; border: 1px solid hsl(var(--primary-500) / .75); --tp-alpha: .68;
-  box-shadow: 0 0 0 1px hsl(var(--primary-300) / .35), 0 24px 60px -30px hsl(var(--primary) / .5); }
-.auth-id-head { display: flex; align-items: center; gap: var(--sp-5); }
-.auth-avatar { flex: none; width: 62px; height: 62px; border-radius: 50%; border: 1.5px solid hsl(var(--primary-500)); background: radial-gradient(circle at 50% 40%, hsl(var(--primary-300)), hsl(var(--canvas)) 72%) ;
-  position: relative; }
-.auth-avatar::after { content: ''; position: absolute; inset: 14px; background: hsl(var(--primary)); -webkit-mask: var(--auth-mark) center / contain no-repeat; mask: var(--auth-mark) center / contain no-repeat; }
-.auth-id-eyebrow { margin: 0; font-size: var(--fs-tertiary); color: hsl(var(--text)); }
-.auth-id-name { margin: var(--sp-2) 0 0; font: 800 var(--fs-primary)/1 var(--font-display); letter-spacing: -.035em; color: hsl(var(--text-strong)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 15ch; }
-.auth-badge { margin-left: auto; align-self: flex-start; display: inline-flex; align-items: center; gap: var(--sp-3); height: 30px; padding: 0 var(--sp-4); border-radius: 15px; font-size: var(--fs-tertiary); white-space: nowrap; }
-.auth-badge i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
-.auth-badge .auth-ico { width: 16px; height: 16px; }
-.auth-badge.is-live { color: hsl(var(--live)); background: hsl(var(--live) / .1); box-shadow: inset 0 0 0 1px hsl(var(--live) / .45); }
-.auth-badge.is-live { color: hsl(var(--text-strong)); }
-.auth-badge.is-live i { color: hsl(var(--live)); }
-.auth-badge.is-warn { color: hsl(var(--warning)); background: hsl(var(--warning) / .08); box-shadow: inset 0 0 0 1px hsl(var(--warning) / .55); }
-.auth-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-3); margin-top: var(--sp-4); }
-.auth-tile { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-4); border-radius: 4px; background: hsl(var(--text-strong) / .035); box-shadow: inset 0 0 0 1px hsl(var(--border-default)); min-width: 0; }
-.auth-tile .auth-ico { width: 20px; height: 20px; color: hsl(var(--text-strong)); }
-.auth-tile.is-live .auth-ico { color: hsl(var(--live)); }
-.auth-tile span { display: grid; gap: var(--sp-1); min-width: 0; }
-.auth-tile b { font: 500 var(--fs-tertiary)/1.2 var(--font-sans); color: hsl(var(--text-strong)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.auth-tile small { font-size: var(--fs-tertiary); color: hsl(var(--text-muted)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ---- the facts: under Details on the signed-in and not-open screens, and on the offline screen. (The identity box that held them, its
+   avatar, badge, tiles and foot, left with design 2 on 2026-11-29: BRIEF.md "Taken away") ---- */
 .auth-facts { margin: var(--sp-4) 0 0; padding-top: var(--sp-3); border-top: 1px solid hsl(var(--border-default)); display: grid; gap: var(--sp-1); }
 .auth-facts > div { display: grid; grid-template-columns: 150px minmax(0, 1fr) 28px; align-items: center; gap: var(--sp-4); min-height: 26px; }
 .auth-facts dt { font-size: var(--fs-tertiary); color: hsl(var(--text)); }
@@ -237,15 +200,6 @@
 .auth-copy { cursor: pointer; }
 .auth-copy svg { position: relative; z-index: 1; width: 16px; height: 16px; }
 .auth-copy.is-done { color: hsl(var(--live)); }
-.auth-id-foot { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid hsl(var(--border-default)); }
-.auth-id-foot > div { display: grid; gap: var(--sp-1); padding: 0 var(--sp-4); border-left: 1px solid hsl(var(--border-default)); min-width: 0; }
-.auth-id-foot > div:first-child { border-left: 0; padding-left: 0; }
-.auth-id-foot small { font-size: var(--fs-tertiary); letter-spacing: .18em; color: hsl(var(--text-muted)); }
-.auth-id-foot b { font: 500 var(--fs-secondary)/1.25 var(--font-sans); color: hsl(var(--text-strong)); }
-.auth-id-foot .is-live b::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: var(--sp-3); border-radius: 50%; background: hsl(var(--live)); box-shadow: 0 0 8px hsl(var(--live)); vertical-align: 1px; }
-.auth-id-foot span { font-size: var(--fs-tertiary); color: hsl(var(--text-muted)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.auth-id .auth-note.is-in { margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid hsl(var(--border-default)); color: hsl(var(--text)); font-size: var(--fs-tertiary); }
-.auth-id.is-missing { border-color: hsl(var(--primary-500) / .8); }
 .auth-actions { display: flex; gap: var(--sp-4); align-items: stretch; }
 .auth-actions .auth-main { flex: none; }
 .auth-actions .auth-card { flex: 1 1 0; min-width: 0; }
@@ -276,25 +230,14 @@
   .auth-lede { font-size: var(--fs-secondary); margin-top: var(--sp-4); }
   .auth-body { margin-top: var(--sp-4); gap: var(--sp-4); }
   .auth-main { height: 46px; font-size: var(--fs-secondary); }
-  .auth-main.is-big { height: 64px; font-size: var(--fs-secondary); }
   .auth-card { min-height: 54px; padding: var(--sp-3) var(--sp-4); }
   .auth-check { padding: var(--sp-4) 0; } .auth-check-mark { width: 30px; height: 30px; } .auth-check:not(:last-child)::after { left: 14px; top: 42px; }
-  .auth-id { padding: var(--sp-4) var(--sp-5) var(--sp-4); } .auth-avatar { width: 48px; height: 48px; } .auth-avatar::after { inset: 11px; }
-  .auth-tiles { margin-top: var(--sp-4); } .auth-tile { padding: var(--sp-3) var(--sp-4); }
   .auth-facts { margin-top: var(--sp-3); padding-top: var(--sp-3); } .auth-facts > div { min-height: 23px; } .auth-facts dt, .auth-facts dd { font-size: var(--fs-tertiary); }
-  .auth-id-foot { margin-top: var(--sp-3); padding-top: var(--sp-3); } .auth-id-foot b { font-size: var(--fs-tertiary); }
   .auth-file { height: 62px; }
   .auth-world .auth-kit-confirm { margin: var(--sp-3) 0; }
   .auth-panel-slot input, .auth-panel-slot [data-ark-auth="actions"] button { height: 40px; }
   .auth-step { grid-template-columns: 34px 1fr; } .auth-step:not(:last-child)::after { left: 16px; top: 40px; }
   .auth-step-words b:not(.mx-label) { font-size: var(--fs-secondary); } .auth-step-line { font-size: var(--fs-tertiary); }
-}
-/* connected: the card's two tiles repeat its badge, so they give their room to a second action row */
-@media (min-width: 901px) {
-  .auth-world[data-state="connected"] .auth-tiles { display: none; }
-  .auth-world[data-state="connected"] .auth-actions { flex-wrap: wrap; }
-  .auth-world[data-state="connected"] .auth-actions .auth-main { flex: 1 1 100%; justify-content: flex-start; }
-  .auth-world[data-state="connected"] .auth-actions .auth-card { flex: 1 1 40%; }
 }
 @media (max-width: 1360px) and (min-width: 901px) { .auth-card-words b { white-space: normal; line-height: 1.15; } }
 @media (max-width: 1360px) and (min-width: 901px) { .auth-words { width: min(580px, 45vw); } .auth-stage { left: 42%; } }
@@ -314,13 +257,9 @@
   .auth-step:not(:last-child)::after { display: none; }
   .auth-step-line { display: none; }
   .auth-step-words b:not(.mx-label) { font-size: var(--fs-tertiary); }
-  .auth-cards.is-four, .auth-cards.is-three { grid-template-columns: 1fr; }
   .auth-actions { flex-direction: column; } .auth-actions .auth-main { width: 100%; justify-content: center; }
-  .auth-tiles { grid-auto-flow: row; }
   .auth-facts > div { grid-template-columns: 110px minmax(0, 1fr) 28px; }
-  .auth-id-foot { grid-auto-flow: row; gap: var(--sp-3); } .auth-id-foot > div { border-left: 0; padding: 0; }
-  .auth-file-name { font-size: var(--fs-secondary); } .auth-main.is-big { font-size: var(--fs-secondary); }
-  .auth-id-head { flex-wrap: wrap; } .auth-id-name { font-size: var(--fs-primary); max-width: 100%; } .auth-badge { margin-left: 0; }
+  .auth-file-name { font-size: var(--fs-secondary); }
 }
 
 /* ---------- THE HOME'S LANGUAGE (owner, 2026-11-11: "also make sure we upgrade the auth"; the home is css/world-pages.css "intro portal" and
@@ -357,24 +296,7 @@
      was centred in its height, so the tag stood at 116 here, 140 on a topic page and moved with each state's length. The top room is a spacer
      and the only part that may shrink first: a state too tall for a low view gives up that room before anything is cut */
   .auth-world.hud-auth .hud-left::before { content: ""; flex: 0 1 var(--top-line, 47px); min-height: 0; }
-  /* THE FIRST STATE IS TWO COLUMNS (2026-11-11; the frame of Download and Not found, css/world-pages.css "two columns from the top line").
-     Left: the tag, the headline, the line, the one filled button and its note. Right, its top on the headline's top: the four ways on as
-     tiles (two rows of 47, 11 apart), the four sign-in steps 18 under them, and the answer to "What is an FXN ID file?" under those when it
-     is open. It was one column of six groups with the right 60% of the screen empty. The other states keep one column: each carries a form
-     or a box of its own under the headline, and each was fitted to that column */
-  .auth-world.hud-auth[data-state="none"] .hud-left { right: max(40px, 4vw) !important; width: auto !important;
-    display: grid; grid-template-columns: clamp(480px, 34vw, 660px) minmax(0, clamp(480px, 34vw, 660px)); grid-template-rows: repeat(5, max-content) minmax(0, 1fr); column-gap: var(--gap-max, 47px); row-gap: 0; justify-items: start; align-content: start; padding-top: var(--top-line, 47px);
-    --tiles-h: calc(2 * var(--ctl-main, 47px) + var(--gap-in, 11px)); }
-  /* (the spacer's content:none left on 2026-11-13: in this state the column is the kit's card, whose ::before is its top tab, laid absolute,
-     so it takes no room in the column) */
-  .auth-world.hud-auth[data-state="none"] .hud-body { display: contents; }
-  .auth-world.hud-auth[data-state="none"] .hud-left > *, .auth-world.hud-auth[data-state="none"] :is(.hud-go, .auth-note) { grid-column: 1; }
-  .auth-world.hud-auth[data-state="none"] .hud-left .hud-go { grid-row: 4; margin: 0 0 var(--gap-group, 18px); }   /* .hud-left: the weight to hold against the button's own margin rules below */
-  .auth-world.hud-auth[data-state="none"] .auth-note { grid-row: 5; }
-  .auth-world.hud-auth[data-state="none"] :is(.auth-cards, .auth-rail, .auth-explain) { grid-column: 2; grid-row: 2 / -1; justify-self: stretch; align-self: start; }
-  /* the three share the second column's one cell, so the steps and the answer are set down from its top by what stands over them */
-  .auth-world.hud-auth[data-state="none"] .auth-rail { position: relative; top: calc(var(--tiles-h) + var(--gap-group, 18px)); margin: 0; }
-  .auth-world.hud-auth[data-state="none"] .auth-explain { position: relative; top: calc(var(--tiles-h) + var(--ctl-small, 29px) + 2 * var(--gap-group, 18px)); margin: 0; }
+  /* (THE FIRST STATE IS TWO COLUMNS, 2026-11-11, and the one card that superseded it left with design 2 on 2026-11-29: "DESIGN 2" at the end) */
 }
 /* THE COLUMN'S PARTS, AT EVERY WIDTH (polish pass, 2026-11-11). The rules from here to "the three facts" stood inside the wide view's block, so
    a phone kept the older page: a plain tag under the top bar, empty corner brackets where the button had been, the four steps as large dots
@@ -403,7 +325,6 @@
   /* the arrow stands at the button's end; a button that carries two icons keeps its first in front. (2026-11-13: the arrow's slide on hover
      left: the button is a mech kit key, and a kit key's hover changes light only, law 84) */
   .auth-world.hud-auth .auth-main:not(.is-big) > .auth-ico:first-child, .auth-world.hud-auth .auth-main > .auth-main-go { order: 2; margin-left: 0; }
-  .auth-world.hud-auth .auth-big-wrap { padding: 0; } .auth-world.hud-auth .auth-big-wrap::before { content: none; } .auth-world.hud-auth .auth-big-wrap:empty { display: none; }
   /* the steps: the home's chips, the current one in mint, a passed one with its mark */
   .auth-world.hud-auth .auth-rail { order: 4; position: static; width: auto; display: flex; flex-direction: row; justify-content: flex-start; flex-wrap: wrap; gap: var(--sp-3, 7px); margin: var(--gap-section, 29px) 0 0; padding: 0; border: 0; }
   .auth-world.hud-auth .auth-step { display: inline-flex; align-items: center; gap: var(--sp-3, 7px); min-height: var(--ctl-small, 29px); padding: 0 var(--gap-in, 11px); border: 1px solid hsl(var(--text-strong) / .12); border-radius: var(--corner-ctl, 8px); background: hsl(var(--surface) / .88); box-shadow: none; cursor: default;
@@ -441,7 +362,7 @@
   /* the parts that are not mech kit parts yet (phase 2): the explanation, the file row, the kit box, the checks, the ID card, the pane, the tile.
      The cards, the result box, the wizard's choices, the fields, the panel's buttons and notice and Back are kit parts (js/ark/mech-map.js), so
      their corner, edge, ground and hover left this block on 2026-11-13 */
-  .auth-world.hud-auth :is(.auth-explain, .auth-kit, .auth-checks, .auth-id, .auth-wpane, .auth-tile) { border-radius: var(--dx-radius, 8px); border-color: hsl(var(--text-strong) / .14); box-shadow: none; }
+  .auth-world.hud-auth :is(.auth-explain, .auth-kit, .auth-checks, .auth-wpane) { border-radius: var(--dx-radius, 8px); border-color: hsl(var(--text-strong) / .14); box-shadow: none; }
   .auth-world.hud-auth .auth-card > .auth-ico:first-child { color: hsl(var(--primary)); }
   .auth-world.hud-auth .auth-card-words b { font: 600 var(--fs-secondary)/1.2 var(--font-sans); }
   /* (.auth-file and .auth-copy left this list on 2026-11-13: they are the kit's field shell and hub) */
@@ -495,8 +416,6 @@
 }
 /* ---------- THE STATES, SEEN (2026-11-11, third pass). Layer: app. Every state below was walked in the real browser with a throwaway FXN ID
    and looked at, at 1440x900 and 1280x720. Each rule names what was seen. Restyle only: no rule changes what a control does. ---------- */
-/* the avatar's mark came from the parked 3D world (--auth-mark). With no mark to mask, the avatar showed a mint square: it shows the ring alone */
-.auth-world:not([style*="--auth-mark"]) .auth-avatar::after { display: none; }
 /* the kit's word numbers were 9.17 px (a <small> inside an 11 px line): on the scale now */
 .auth-kit-words li small { font-size: inherit; }
 @media (min-width: 901px) {
@@ -533,11 +452,6 @@
   .auth-world.hud-auth:is([data-state="connected"], [data-state="missing"], [data-state="offline"]) .hud-go { margin: 0 0 18px; }
   .auth-world.hud-auth:is([data-state="connected"], [data-state="missing"]) .hud-body { gap: 11px; }
   .auth-world.hud-auth:is([data-state="connected"], [data-state="missing"]) .auth-rail { display: none; }
-  .auth-world.hud-auth .auth-id { padding: 11px 18px; }
-  /* the name was cut at its foot (a line height of 1 on a clipped line) and the badge ran past the box's edge */
-  .auth-world.hud-auth .auth-id-head > div { flex: 1 1 auto; min-width: 0; }
-  .auth-world.hud-auth .auth-id-name { max-width: 100%; line-height: 1.2; }
-  .auth-world.hud-auth .auth-badge { flex: none; }
   /* the file's own form (PIN, password, key word, icon, one per step): its second buttons take the outlined button's shape beside the filled one */
   .auth-world.hud-auth .auth-panel-slot [data-ark-auth="actions"] button { height: 56px; }
   /* the second buttons are the kit's inset key (js/ark/mech-map.js): their old outline, ground, face and ink left on 2026-11-13 */
@@ -551,10 +465,6 @@
   .auth-world.hud-auth:is([data-state="file"], [data-state="fail"]) .auth-rail { display: none; }
   .auth-world.hud-auth:is([data-state="file"], [data-state="verify"]) .auth-cards .auth-card { min-height: 47px; }
   .auth-world.hud-auth:is([data-state="file"], [data-state="verify"]) .auth-cards .auth-card-words small { display: none; }
-  /* the open FXN ID and the missing file on a short view: the line under the headline steps out (the box says it), and the missing file's
-     three tiles step out (its name, the network and the level stand in the box's head, the bar and the open account) */
-  .auth-world.hud-auth:is([data-state="connected"], [data-state="missing"]) .auth-lede { display: none; }
-  .auth-world.hud-auth[data-state="missing"] .auth-tiles { display: none; }
   /* a refusal: its box and the way out were cut by 59 px. The quiet line under them steps out with the steps */
   .auth-world.hud-auth[data-state="fail"] .auth-note.is-quiet { display: none; }
   /* the checks: the line above them and the two quiet lines under them step out, so the five rows and the way out fit */
@@ -580,16 +490,7 @@
 /* a phone's headline is the scale's 29, one whole step down, as the shared headline is on Download and Not found (css/world-pages.css
    .intro-portal-headline, 760 and under) */
 @media (max-width: 760px) { .auth-world.hud-auth h1.hud-title { font-size: var(--fs-primary); line-height: 1.05; } }
-/* a wide view, the first state: the four cards show their names, and the two rows are one height (56). Seen at 1280x720: the column was 479px
-   in a 507px room, so the tag stood 14px under the top bar's hairline. Seen at 1440x900 once the names stood whole: a row of 97 over a row of
-   64, because one name takes two lines in a 239px card. The second lines ("Make a new FXN ID file") stay on a phone, where a card is the
-   screen's width; the file and checks states already drop them on a short view */
-@media (min-width: 901px) {
-  /* 2026-11-11, one rhythm: a tile is 47 high (--ctl-main). The two rows were 57 and 56: a name on two lines stood in 7 of padding */
-  .auth-world.hud-auth[data-state="none"] .auth-cards .auth-card { min-height: var(--ctl-main, 47px); height: var(--ctl-main, 47px); padding-block: 0; }
-  .auth-world.hud-auth[data-state="none"] .auth-cards { gap: var(--gap-in, 11px); }
-  .auth-world.hud-auth[data-state="none"] .auth-cards .auth-card-words small { display: none; }
-}
+/* (the first state's four tiles, 47 high, left with design 2 on 2026-11-29: BRIEF.md "Taken away") */
 /* a phone: the four steps are chips of their own width, as on a wide view (they were stretched to half the screen each) */
 @media (max-width: 900px) { .auth-world.hud-auth .auth-step { flex: none; } }
 @media (prefers-reduced-motion: reduce) { .auth-world.hud-auth .hud-left > *, .auth-world.hud-auth .hud-right { animation: none !important; } .auth-world.hud-auth .auth-main, .auth-world.hud-auth .auth-main .auth-ico { transition: none; } }
@@ -728,19 +629,10 @@ html:has(.auth-world) #scene .fxn-nav a.fxn-nav-id { visibility: hidden; }
 /* (the hidden pill's stand-in arrow left on 2026-11-13: the pills are mech kit keys with no arrow on any page and no current-page state, so the
    pill is one width on the home and here and "Sign In" stands still; audit 8's 20-23 px came from an arrow dropped on one page only) */
 html:has(.auth-world) #scene .fxn-nav a.fxn-nav-you[aria-current="page"] { opacity: 1; pointer-events: none; cursor: default; }
-/* THE FIRST STATE IS ONE CARD (audit mac12; it supersedes "THE FIRST STATE IS TWO COLUMNS" above for the wide view). After Connect the page
-   shows one bounded surface on the 3D axis, centred between the bar and the foot, that fits 1280x720 and 1440x900 with no scroll. In it, in
-   this order: the headline, the line, the one filled action (--secondary) and its note, three quiet text links (Initiate FXN ID, What is an FXN ID file?,
-   Back home) and one step line. Audit mac17: the facts row left this state (the headline says the file is closed; js/pages/auth.js
-   statsPaint hides the row), and the four step labels became the one line */
+/* the facts row steps out where statsPaint hides it (the first state and the create flow) */
 .auth-world.hud-auth .hud-right[hidden] { display: none; }
-/* ONE STEP LINE (audit mac17, card gap 3; every width). The first state shows the live step alone: four labels carried little, and "03 Connect"
-   repeated the plate just pressed. The other states keep their four labels, or their own step row. Its form is the create head's (AUDIT-15
-   fix 6): the numeral "01" with its count " / 04", then the step's name, all three the kit's (js/ark/mech-map.js, css/mech-map.css); the
-   words "Step 1 of 4 · " left in the same change */
-.auth-step-of { display: none; }
-.auth-world.hud-auth[data-state="none"] .auth-step:not(.is-here) { display: none; }
-.auth-world.hud-auth[data-state="none"] .auth-step .auth-step-of { display: inline; }
+/* (THE FIRST STATE IS ONE CARD and ONE STEP LINE, audits mac12 and mac17, left with design 2 on 2026-11-29: the three steps stand whole in
+   the panel's first row, "DESIGN 2" at the end) */
 /* BACK HOME IS SAID ONCE (audit mac17, law 1). The first state carries its own "Back home": the link under the two plates, then the link in the
    card. The foot's chip (js/hero-motion.js, the site's own) said it a second time, so it steps out while this state stands, as it does on the
    home (css/world-pages.css [data-page="intro"]); the foot then holds the same things in the same places on both screens. Every other state of
@@ -754,34 +646,8 @@ html:has(.auth-world[data-state="none"]:not([hidden]):not([data-plates="3d"]):no
 .auth-world.hud-auth[data-plates="3d"] .auth-gate-home { display: none; }
 /* a short window (1280x720): the arcs' tops rise to y 88, so the line sits flush under the bar (seen in nyc-1166) */
 @media (max-height: 800px) { .auth-world.hud-auth[data-plates="3d"] .auth-gate-line { top: calc(var(--fxn-nav-h, 64px) - var(--py, 0px)); } }
-/* the three links are the mech kit's flat text action (js/ark/mech-map.js): the kit draws their padding, ink, face and lit bar, so this
-   sheet keeps only their layout (AUDIT-12: the old padding, muted ink and 400 sans face here beat the kit's). Two rows, 18 apart: the
-   first two links, then "Back home", which never wraps inside itself */
-.auth-world.hud-auth[data-state="none"] .auth-cards.is-links { order: 3; display: flex; flex-wrap: wrap; gap: var(--gap-group, 18px) var(--gap-section, 29px); margin: 0; position: static; top: auto; }
-.auth-world.hud-auth[data-state="none"] .auth-cards.is-links .auth-card { min-height: 0; height: auto; gap: 0; white-space: nowrap; }
-.auth-world.hud-auth[data-state="none"] .auth-cards.is-links .auth-card :is(.auth-ico, .auth-card-words small) { display: none; }
-.auth-world.hud-auth[data-state="none"] .auth-cards.is-links .auth-card-words b { font: inherit; white-space: nowrap; overflow: visible; }
-@media (min-width: 901px) {
-  /* ONE CARD (AUDIT-12, fix 1): the column is the mech kit's card shell (js/ark/mech-map.js gives it .mx-card here; css/mech-map.css sets
-     its cut, frame and band). The kit draws the frame, the well, the tab and the foot strip; this rule keeps the place and the size only.
-     676 wide (was 560): the three links set in two rows at the kit's display face. The 1.5 px line and 11 px corner of the old card left */
-  .auth-world.hud-auth[data-state="none"] .hud-left { left: 50% !important; right: auto !important; top: calc((100% - var(--fxn-foot-h, 47px)) / 2); bottom: auto; width: min(676px, calc(100% - 2 * var(--auth-x))) !important;
-    max-height: calc(100% - var(--fxn-foot-h, 47px) - 2 * var(--gap-group, 18px)); transform: translate(-50%, -50%);
-    display: flex; flex-direction: column; align-items: flex-start; padding: var(--gap-section, 29px); overflow: visible; }
-  /* stacked parts stand clear of the key's 7 px rail: 18 under the face leaves 11 between the rail and the note (AUDIT-12, fix 6) */
-  .auth-world.hud-auth[data-state="none"] .hud-left .hud-go { order: 1; margin: 0 0 var(--gap-group, 18px); }
-  .auth-world.hud-auth[data-state="none"] .auth-note { order: 2; margin: 0 0 var(--gap-group, 18px) var(--sp-3); }   /* 7 in: the kit's cap hangs 7 out (css/mech-map.css) */
-  .auth-world.hud-auth[data-state="none"] .auth-explain { order: 4; position: static; top: auto; margin: var(--gap-group, 18px) 0 0; }
-  .auth-world.hud-auth[data-state="none"] .auth-rail { order: 5; position: static; top: auto; margin: var(--gap-section, 29px) 0 0; }
-}
-/* THE CARD COMES OUT OF THE GATE (audit mac17, card gap 1, the page's part; the 3D's part is the dock's card step, js/pages/auth.js FLOW.cardIn).
-   After Connect the card rises from the gate's centre line (--auth-gate-y, the one value the two plates stand on) to its own place while the
-   plates part and fade, so the two states overlap and share one line. The distance is the gate's y less the card's centre (the middle of the
-   room between the bar and the foot): 68 px at 1440x900. Motion only on arrival; nothing under a pointer moves */
-@keyframes auth-card-from-gate { from { transform: translate(-50%, -50%) translateY(calc(var(--auth-gate-y, 58.5vh) - 50vh - (var(--fxn-nav-h, 64px) - var(--fxn-foot-h, 47px)) / 2)) scale(.94); } }
-@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
-  .auth-world.hud-auth[data-phase="card"][data-state="none"] .hud-left { animation: auth-card-from-gate .46s cubic-bezier(.22, .7, .18, 1) backwards; }
-}
+/* (the first state's link row, its centred card and the card's rise out of the gate left with design 2 on 2026-11-29: the quiet links of every
+   sign-in screen and the panel's slide in are "DESIGN 2" at the end) */
 /* THE 3D KEY PLATES CARRY THE FACE ([data-plates="3d"], set by js/pages/auth.js platesApply when fxn-3d says where its two key plates stand on
    screen). The pair's box and each button's place in it are the measured rectangles (--px --py --pw --ph on the pair, --x --y --w --h on a
    button, all px). The buttons keep their words, the press, the keyboard and the focus ring; the CSS faces (fill, rim, bolts, lower edge, grips,
@@ -900,3 +766,120 @@ html:has(.auth-world[data-plates="3d"][data-phase="muted"]:not([data-flow="forge
   .auth-world.hud-auth[data-flow="forge"] .hud-body > :is(.auth-note, .auth-actions:not(:empty)) { margin-top: var(--gap-in, 11px); }
   .auth-world.hud-auth[data-flow="forge"] .auth-kit-key { font-size: var(--fs-tertiary); }
 }
+
+/* ---------- DESIGN 2 "STEPS" (owner pick 2026-11-29: "We are going with 2 for the auth and remember to keep the 3d";
+   docs/fxn-vs-osf-2026-10-31/keeper-work/auth-redesign-2026-11-29/BRIEF.md). Layer: app (site UI). After Connect, every sign-in screen
+   (not open, unlock, checking, signed in, each refusal and event) stands in one panel on the left, 5 of 12 parts wide, on the page's surface
+   tone. Top to bottom: the three steps (Open file, Unlock, Checked), the eyebrow, the headline at 29, one line at 18, one input or one card,
+   the one main key, one row of quiet links, the note. The right of the view is the 3D: FLOW, CARDIN and the forge are untouched; the stage
+   frame only slides right by half the panel's width so the arcs stand in the open room, and the ID ring with the name stands over them.
+   Initiate FXN ID keeps its own forge panel ([data-flow="forge"] above). Sizes 11, 18, 29 only; colours are theme roles. Wide views (901
+   and up, the width this page's frame already switches at) lay the panel; a phone keeps its one column with the same parts. ---------- */
+
+/* the steps: a numbered ring each, the current one in the base colour, a done one with a tick in the live role */
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-rail { counter-reset: auth-step; display: flex; flex-wrap: wrap; gap: var(--gap-in, 11px) var(--gap-group, 18px); margin: 0; padding: 0; border: 0; position: static; width: auto; }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step { counter-increment: auth-step; display: inline-flex; align-items: center; gap: var(--sp-3, 7px); min-height: 0; padding: 0; border: 0; background: none;
+  font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: hsl(var(--text-faint)); }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step-dot { display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px hsl(var(--text-faint)); background: none; }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step-dot::before { content: counter(auth-step); font: 600 var(--fs-tertiary)/1 var(--font-mono); }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step-dot svg { display: none; width: 11px; height: 11px; }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step-words { display: inline; }
+/* the number and the line are read, not shown: the ring carries the number, and the line is for a screen reader */
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step-words > small,
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step-line { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step-words > b { font: inherit; color: inherit; }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step.is-here { color: hsl(var(--text-strong)); }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step.is-here .auth-step-dot { box-shadow: inset 0 0 0 1.5px hsl(var(--primary)); color: hsl(var(--primary)); }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step.is-done { color: hsl(var(--text-muted)); }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step.is-done .auth-step-dot { background: hsl(var(--live) / .2); box-shadow: inset 0 0 0 1px hsl(var(--live)); color: hsl(var(--live)); }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step.is-done .auth-step-dot::before { content: none; }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step.is-done .auth-step-dot svg { display: block; }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step.is-warn { color: hsl(var(--danger)); }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-step.is-warn .auth-step-dot { box-shadow: inset 0 0 0 1.5px hsl(var(--danger)); color: hsl(var(--danger)); }
+
+/* the eyebrow names the screen (js/pages/auth.js EYEBROWS): mono at 11, no pill */
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-eyebrow { display: block; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none;
+  font: 600 var(--fs-tertiary)/1.2 var(--font-mono); letter-spacing: .18em; text-transform: uppercase; color: hsl(var(--text-muted)); }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) h1.hud-title { margin: 0; font: 700 var(--fs-primary)/1.1 var(--font-display); letter-spacing: -.01em; color: hsl(var(--text-strong)); }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-lede { display: block; margin: 0; max-width: none; font: 400 var(--fs-secondary)/1.4 var(--font-sans); color: hsl(var(--text)); }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-lede:empty { display: none; }
+
+/* the ID chip and the ring (the chip's small ring and the large one over the 3D): lit only while the file is open */
+.auth-idchip { display: flex; align-items: center; gap: var(--gap-in, 11px); padding: var(--gap-in, 11px); border-radius: var(--corner-ctl, 8px); background: hsl(var(--text-strong) / .04); box-shadow: inset 0 0 0 1px hsl(var(--border-default)); min-width: 0; }
+.auth-ring { flex: none; width: 29px; height: 29px; border-radius: 50%; box-shadow: inset 0 0 0 2px hsl(var(--text-faint)); }
+.auth-ring.is-on { box-shadow: inset 0 0 0 2px hsl(var(--primary)), 0 0 18px hsl(var(--primary) / .35); }
+.auth-idchip-words { display: grid; gap: var(--sp-1, 2px); min-width: 0; }
+.auth-idchip-words b { font: 700 var(--fs-secondary)/1.2 var(--font-display); color: hsl(var(--text-strong)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.auth-idchip-words small { font: 500 var(--fs-tertiary)/1.2 var(--font-mono); color: hsl(var(--text-muted)); white-space: nowrap; }
+.auth-idchip-state { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-3, 7px); font-size: var(--fs-tertiary); color: hsl(var(--text-muted)); white-space: nowrap; }
+.auth-idchip-state i { width: 7px; height: 7px; border-radius: 50%; background: hsl(var(--live)); box-shadow: 0 0 7px hsl(var(--live) / .5); }
+
+/* one row of quiet links: the kit's small text action (js/ark/mech-map.js), words only */
+.auth-world.hud-auth .auth-cards.is-links { display: flex; flex-wrap: wrap; gap: var(--gap-in, 11px) var(--gap-group, 18px); margin: 0; position: static; top: auto; }
+.auth-world.hud-auth .auth-cards.is-links .auth-card { min-height: 0; height: auto; padding: 0; gap: 0; white-space: nowrap; }
+.auth-world.hud-auth .auth-cards.is-links .auth-card :is(.auth-ico, .auth-card-words small) { display: none; }
+.auth-world.hud-auth .auth-cards.is-links .auth-card-words b { font: inherit; white-space: nowrap; overflow: visible; }
+
+/* Details: the facts and Forget, folded until asked */
+.auth-more { font-size: var(--fs-tertiary); color: hsl(var(--text-muted)); }
+.auth-more > summary { cursor: pointer; width: fit-content; font: 600 var(--fs-tertiary)/1.2 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
+.auth-more > summary:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
+.auth-more .auth-facts { margin-top: var(--gap-in, 11px); }
+.auth-forget { margin-top: var(--gap-in, 11px); }
+.auth-forget-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3, 7px) var(--gap-group, 18px); margin: 0; color: hsl(var(--text)); line-height: 1.4; }
+.auth-forget-ask > span { flex: 1 1 100%; }
+.auth-forget-ask[hidden], .auth-forget-go[hidden] { display: none; }
+.auth-forgot[hidden] { display: none; }
+
+/* the sign-in panel's form on the unlock screens: one field per step (the panel's own steps); its step list, its Back and its "Choose
+   another FXN ID file" step out, because the eyebrow counts the steps and the quiet Back does both (js/pages/auth.js CARDS.unback) */
+.auth-world.hud-auth .auth-panel-slot [data-ark-auth="steps"], .auth-world.hud-auth .auth-panel-slot [data-ark-auth="actions"] button[data-action="back"] { display: none; }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-panel-slot form { grid-template-columns: minmax(0, 1fr); }
+.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-panel-slot [data-ark-auth="actions"] button[data-kind="primary"] { flex: 1 1 100%; justify-content: center; }
+
+/* the bar's Sign In hides on this page until the person is signed in: this page is where it leads */
+html:has(.auth-world:not([data-state="connected"], [data-state="offline"])) #scene .fxn-nav a.fxn-nav-you { visibility: hidden; }
+
+@keyframes auth-panel-in { from { transform: translateX(-100%); } }
+@media (min-width: 901px) {
+  /* THE PANEL: the left 5 of 12 parts (360 at the least), the bar above it, the foot below it, its parts in one column of 420 at most */
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) { --auth-panel-w: max(360px, calc(100vw * 5 / 12)); }
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .hud-left { position: absolute; left: 0 !important; right: auto !important; top: 0; bottom: var(--fxn-foot-h, 47px); width: var(--auth-panel-w) !important; max-height: none; transform: none;
+    display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: var(--gap-group, 18px); padding: var(--gap-section, 29px) var(--gap-max, 47px); overflow: hidden;
+    background: hsl(var(--surface)); border: 0; border-right: 1px solid hsl(var(--border-subtle)); border-radius: 0; box-shadow: none; }
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .hud-left::before { content: none; }
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .hud-body { display: contents; }
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) :is(.hud-left > *, .hud-body > *, .hud-dock > *) { width: 100%; max-width: 420px; margin: 0; }
+  /* the order of design 2: steps, eyebrow, headline, line, the input or card, the key, the links, the note, Details, the open answers */
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-rail { order: 0; margin-bottom: var(--gap-in, 11px); }
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-eyebrow { order: 1; margin-bottom: calc(var(--sp-3, 7px) - var(--gap-group, 18px)); }
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) h1.hud-title { order: 2; }
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-lede { order: 3; margin-top: calc(var(--gap-in, 11px) - var(--gap-group, 18px)); }
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .hud-body > * { order: 4; }
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .hud-go { order: 5; justify-content: center; }
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .hud-body > .auth-cards.is-links { order: 6; }
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .hud-body > .auth-note { order: 7; display: flex; }   /* shown on a short view too: the panel has the room the old column lacked */
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .hud-body > .auth-more { order: 8; }
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .hud-body > .auth-explain { order: 9; }
+  /* the step and file facts row said the step a second time: the steps row says it now */
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .hud-right { display: none; }
+  /* the ring and the name over the 3D, in the middle of the open room right of the panel */
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-who:not([hidden]) { position: absolute; z-index: 1; left: calc((100% + var(--auth-panel-w)) / 2); top: calc((100% - var(--fxn-foot-h, 47px)) / 2); transform: translate(-50%, -50%);
+    display: grid; justify-items: center; gap: var(--gap-in, 11px); text-align: center; pointer-events: none; }
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-who .auth-ring { width: 76px; height: 76px; }
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-who b { font: 700 var(--fs-secondary)/1.2 var(--font-display); color: hsl(var(--text-strong)); }
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .auth-who span:not(.auth-ring) { font: 500 var(--fs-tertiary)/1 var(--font-mono); color: hsl(var(--text-muted)); }
+  /* THE 3D STAYS ONE WORLD: the home's frame slides right by half the panel, so the arcs stand in the open room; its ranges play as they did.
+     translate, not transform: the frame's own transform (the home's hero, css/world-pages.css) is left as it is. The veil steps back to the
+     light one the two options had, because the words now stand on the panel and no longer on the 3D */
+  html:has(.auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"])) #scene .site-stage-frame[data-stage-object="portal101"] { translate: calc(max(360px, 100vw * 5 / 12) / 2) 0; }
+  html:has(.auth-world.hud-auth) #scene .site-stage-frame[data-stage-object="portal101"] { transition: transform var(--hero-ms, 0ms) cubic-bezier(.65, 0, .35, 1), translate .46s cubic-bezier(.22, .7, .18, 1); }
+  html:has(.auth-world.hud-auth[data-scene="world"][data-phase="card"]:not([data-flow="forge"])) { --auth-veil: .3; }
+}
+.auth-who[hidden] { display: none; }
+@media (max-width: 900px) { .auth-who { display: none; } }
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+  /* the panel comes in from the left edge while the plates leave, so no frame between the two screens is empty */
+  .auth-world.hud-auth[data-phase="card"]:not([data-flow="forge"]) .hud-left { animation: auth-panel-in .46s cubic-bezier(.22, .7, .18, 1) backwards; }
+}
+@media (prefers-reduced-motion: reduce) { html:has(.auth-world.hud-auth) #scene .site-stage-frame[data-stage-object="portal101"] { transition: none; } }

@@ -32,7 +32,7 @@
 <script src="js/bootstrap.js?v=20261115-first1"></script>
 <!-- The mech map (js/ark/mech-map.js): the one table of which site class wears which part of the mech kit (assets/kit/defxn-mech.css).
      In <head> and before the body, so the bar and the hero words are dressed as the parser writes them, never after a first paint. -->
-<script src="js/ark/mech-map.js?v=20261114-mid1"></script>
+<script src="js/ark/mech-map.js?v=20261129-steps1"></script>
 
 <!-- The SHARED stylesheets: the ones every route needs. A route's own sheets are not linked here; the page
      loader (js/ark/page-loader.js loadStyles) links them, in cascade order, before the page mounts, and
@@ -108,7 +108,7 @@
 <link rel="stylesheet" href="css/bundle/shell-7.css?v=812f0f53" data-ark-sheets="css/home-swiss.css assets/kit/defxn-marks.data.css css/world.css css/world-pages.css" />
 <link rel="stylesheet" href="css/bundle/shell-8.css?v=d52fd91f" data-ark-sheets="css/motion.css" />
 <link rel="stylesheet" href="css/bundle/shell-9.css?v=2dfc3a47" data-ark-sheets="css/space-frame.css" />
-<link rel="stylesheet" href="css/bundle/shell-10.css?v=10c72d06" data-ark-sheets="css/auth.css" />
+<link rel="stylesheet" href="css/bundle/shell-10.css?v=f36aa98b" data-ark-sheets="css/auth.css" />
 <link rel="stylesheet" href="css/bundle/shell-11.css?v=b05a027d" data-ark-sheets="css/lattice.css" />
 <link rel="stylesheet" href="css/bundle/shell-12.css?v=7a8026ab" data-ark-sheets="css/loader-plaza.css css/ark-blocks.css" />
 <link rel="stylesheet" href="css/bundle/shell-13.css?v=28522a02" data-ark-sheets="css/components.css css/mech-map.css" />
@@ -201,7 +201,7 @@ html.buffer-went:not(.home-reveal) :is(.world-page,.dx-foot,#fxn-nav,.intro-worl
 <link rel="preload" as="script" href="js/content/secrets/index.js" />
 <link rel="preload" as="script" href="js/bundle/shell-2.js?v=f3567df9" />
 <link rel="preload" as="script" href="js/ark/vendor/engines.js" />
-<link rel="preload" as="script" href="js/min/manifest.js?v=21011e4e" />
+<link rel="preload" as="script" href="js/min/manifest.js?v=ac2304bb" />
 <link rel="preload" as="script" href="js/ark/vendor/backgrounds.js" />
 <link rel="preload" as="script" href="assets/kit/defxn-product.js?v=20261020-w4" />
 <link rel="preload" as="script" href="js/bundle/shell-3.js?v=285f79bb" />
@@ -349,7 +349,7 @@ html.buffer-went:not(.home-reveal) :is(.world-page,.dx-foot,#fxn-nav,.intro-worl
 <!-- The files that keep their own request, together (scripts/build-shell.cjs): the min manifest (its stamp is written by
      npm run build:pages), the backgrounds entry (it reads document.currentScript for its folder) and the family kit (synced
      from flux/defxn-product-kit). Each only defines something read later, so they stand here, after the runtime. -->
-<script src="js/min/manifest.js?v=21011e4e" defer></script>
+<script src="js/min/manifest.js?v=ac2304bb" defer></script>
 <script src="js/ark/vendor/backgrounds.js" data-shell="live" defer></script>
 <script src="assets/kit/defxn-product.js?v=20261020-w4" data-shell="live" defer></script>
 <script src="js/ark/story-diagrams.js?v=20261003-alignment98" defer></script>
@@ -426,7 +426,7 @@ html.buffer-went:not(.home-reveal) :is(.world-page,.dx-foot,#fxn-nav,.intro-worl
 <script src="js/content/secrets/index.js"></script>
 <script src="js/bundle/shell-2.js?v=f3567df9" defer></script>
 <script src="js/ark/vendor/engines.js" data-shell="live" defer></script>
-<script src="js/min/manifest.js?v=21011e4e" defer></script>
+<script src="js/min/manifest.js?v=ac2304bb" defer></script>
 <script src="js/ark/vendor/backgrounds.js" data-shell="live" defer></script>
 <script src="assets/kit/defxn-product.js?v=20261020-w4" data-shell="live" defer></script>
 <script src="js/bundle/shell-3.js?v=285f79bb" defer></script>

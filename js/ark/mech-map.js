@@ -83,16 +83,12 @@
        numeral with its count as a label (AUDIT-14 fix 7: a 1 px hairline and a display number were the old look) */
     ['.auth-forge-rule', 'mx-divider'],
     ['.auth-forge-rule-plate', 'mx-divider__plate'],
-    /* ONE STEP COUNT (AUDIT-15 fix 6): the create head and the sign-in card's line are one form, the numeral with its count as a label and
-       the step's name as a label beside it. The card's line wears it only on the card (state "none"); its other states keep their chips */
-    ['.auth-forge-num, .auth-world.hud-auth[data-state="none"] .auth-step-no', 'mx-num'],
-    ['.auth-forge-num > small, .auth-world.hud-auth[data-state="none"] .auth-step-of', 'mx-label'],
-    ['.auth-forge-name, .auth-world.hud-auth[data-state="none"] .auth-step-words > b', 'mx-label'],
-    /* /auth's sign-in steps stay a line of words; each step's dot is sheet 04's status dot, lit for the live and passed steps. The
-       step's state is a class on its item, so the rows name the item as the holder (the fourth field): a class change there redresses it */
-    ['.auth-world.hud-auth .auth-step-dot', 'mx-status-dot'],
-    ['.auth-world.hud-auth .auth-step:not(.is-here, .is-done, .is-warn) .auth-step-dot', 'mx-status-dot--off', null, '.auth-step'],
-    ['.auth-world.hud-auth .auth-step.is-warn .auth-step-dot', 'mx-status-dot--danger', null, '.auth-step'],
+    /* ONE STEP COUNT (AUDIT-15 fix 6): the create head's numeral with its count as a label and the step's name as a label beside it.
+       (2026-11-29, design 2 "Steps": the sign-in card's step line and the status dots on its steps left. The three sign-in steps are drawn
+       by css/auth.css "DESIGN 2": a numbered ring, a tick once done) */
+    ['.auth-forge-num', 'mx-num'],
+    ['.auth-forge-num > small', 'mx-label'],
+    ['.auth-forge-name', 'mx-label'],
     /* sheet 04: a page's status pill over its headline (the home, a topic, the account) is the role tag; a status that is not live
        or open is the muted tag, so "Built, not live" never wears the light */
     ['.intro-portal-eyebrow', 'mx-lozenge mx-role-tag'],
@@ -136,8 +132,9 @@
     ['.auth-cards.is-links .auth-card', 'mx-text-action mx-text-action--sm'],
     ['.auth-fail', 'mx-card'],
     ['.auth-wopt', 'mx-card'],
-    /* /auth after Connect: the words column is one card on the 3D axis (wide views only; a phone keeps the bare column) */
-    ['.auth-world.hud-auth[data-state="none"] .hud-left', 'mx-card', '(min-width: 901px)'],
+    /* (2026-11-29, design 2 "Steps": after Connect the words stand in the left panel on the page's surface, not in a card on the 3D axis, so
+       the row that made the first state's column a card left.) Forget under Details is words too: the small text action */
+    ['.auth-more .auth-forget-go', 'mx-text-action mx-text-action--sm'],
     /* sheet 02: a round arrow and a copy button are hubs */
     ['.intro-world .intro-chips .intro-chip-go', 'mx-hub'],
     ['.auth-copy', 'mx-hub'],
