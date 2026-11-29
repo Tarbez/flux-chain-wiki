@@ -6,7 +6,7 @@
 .res1-row { padding: 4px 11px; border: 1px solid var(--border-default, transparent); border-radius: 6px; background: hsl(var(--surface) / .6); color: var(--text); font-size: var(--fs-tertiary, 11px); cursor: pointer; }
 .res1-row:hover { background: var(--raised); }
 .res1-row[aria-expanded="true"] { border-color: var(--primary); color: var(--text-strong); }
-.res1 .hud-tabs [aria-pressed="true"] { border-color: var(--primary); color: var(--text-strong); }
+/* (a pressed chip is the mech kit's lit segment, js/ark/mech-map.js; its own edge and ink left on 2026-11-13) */
 .res1-panel { display: grid; align-content: start; gap: 7px; }
 .res1-panel-title { margin: 0; font-size: var(--fs-secondary, 18px); color: var(--text-strong); }
 .res1-shift { margin: 0; font-size: var(--fs-tertiary, 11px); color: var(--text-muted); }

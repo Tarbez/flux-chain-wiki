@@ -10,11 +10,13 @@
 /* Nor on the brand: the bare DEFXN mark never gets a box behind it (owner, 2026-10-25); its focus ring is the kit's
    outline. .header-mark is the site's name for it (js/resolvers/header.js), and it joins the :not() without raising
    the rule's weight. */
-#scene :is(a,button,input):not(.ark-block *, .header-mark):focus-visible {
+/* Nor on a mech kit part (js/ark/mech-map.js): the kit lights a focused part itself (assets/kit/defxn-mech.css P10, light only), and
+   this tint turned a focused plate's face dark. [class*="mx-"] joins the :not() without raising the rule's weight. */
+#scene :is(a,button,input):not(.ark-block *, .header-mark, [class*="mx-"]):focus-visible {
   color:hsl(var(--text-strong));
   background-color:hsl(var(--raised));
 }
-#scene .ark-header a:not(:where(.header-mark)):focus-visible { color:hsl(var(--text-strong)) !important; background-color:hsl(var(--overlay)); }
+#scene .ark-header a:not(:where(.header-mark, [class*="mx-"])):focus-visible { color:hsl(var(--text-strong)) !important; background-color:hsl(var(--overlay)); }
 #scene .mesh-drag-target:focus-visible { background:hsl(var(--nested)); }
 #scene input[type="range"]:focus-visible { accent-color:hsl(var(--reference)); background-color:hsl(var(--overlay)); }
 /* Anything made focusable with tabindex that is not a link, button or field -- a tabpanel, a

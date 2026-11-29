@@ -48,11 +48,10 @@
 #scene .download-title-name { color:hsl(var(--primary)); }
 #scene .download-page .ark-hero__lede, #scene .download-page .ark-hero > p { max-width:30em; font-size:var(--fs-secondary); line-height:1.55; color:hsl(var(--text)); }
 #scene .download-page .ark-hero .ark-actions { gap:var(--s3); margin-top:var(--s2); }
-#scene .download-page .ark-hero .ark-btn { min-height:48px; padding:0 var(--s5) 0 var(--sp-5); border-radius:8px; font-weight:600; gap:var(--sp-4); }
-#scene .download-page .ark-hero .ark-btn--secondary { background:hsl(var(--surface) / .7); border:1px solid hsl(var(--border-strong)); color:hsl(var(--text-strong)); }
-#scene .download-page .ark-hero .ark-btn--primary { background:hsl(var(--primary)); color:hsl(var(--text-inverse)); border:0; border-radius:0; padding-right:var(--sp-6);
-  clip-path:polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); }
-#scene .download-page .ark-hero .ark-btn--primary:hover { filter:brightness(1.08); }
+/* the hero's buttons are mech kit keys (js/ark/mech-map.js; the primary is the view's dominant key): their corner, weight, ground, edge,
+   cut and hover left on 2026-11-13. Height, padding and gap stay */
+#scene .download-page .ark-hero .ark-btn { min-height:48px; padding:0 var(--s5) 0 var(--sp-5); gap:var(--sp-4); }
+#scene .download-page .ark-hero .ark-btn--primary { padding-right:var(--sp-6); }
 
 /* ---- left column: the depth tabs ---------------------------------------------------------------------------- */
 #scene .download-page .story-main > [data-story-depth] { margin-top:var(--s6); }
@@ -124,7 +123,9 @@
 .download-terminal-top { display:flex; align-items:center; justify-content:space-between; gap:var(--s3); min-height:34px; }
 #scene .download-page .download-terminal-top [data-ark-block="eyebrow"] { display:flex; align-items:center; gap:var(--sp-4); }
 #scene .download-page .download-terminal-top [data-ark-block="eyebrow"]::before { content:""; width:6px; height:6px; border-radius:50%; background:hsl(var(--primary)); box-shadow:0 0 8px hsl(var(--primary)); }
-#scene .download-page .download-terminal-top .copy-command [data-ark-part="button"], #scene .download-page .download-terminal-top .copy-command button { min-height:34px; height:34px; padding:0 var(--s3); border:1px solid hsl(var(--border-default)); border-radius:8px; background:hsl(var(--surface) / .6); color:hsl(var(--text)); font-size:var(--fs-tertiary); }
+/* the copy button is a mech kit key (js/ark/mech-map.js): its edge, corner, ground and ink left on 2026-11-13; it keeps its 34 px height
+   and its copy glyph below */
+#scene .download-page .download-terminal-top .copy-command [data-ark-part="button"], #scene .download-page .download-terminal-top .copy-command button { min-height:34px; height:34px; padding:0 var(--s3); }
 #scene .download-page .download-terminal-top .copy-command [data-ark-part="button"]::before, #scene .download-page .download-terminal-top .copy-command button::before { content:""; display:inline-block; width:14px; height:14px; margin-right:var(--sp-3); vertical-align:-2px; background:currentColor;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15V5a2 2 0 0 1 2-2h10'/%3E%3C/svg%3E") center/contain no-repeat;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15V5a2 2 0 0 1 2-2h10'/%3E%3C/svg%3E") center/contain no-repeat; }
@@ -340,8 +341,7 @@
    neighbour  --primary-300..700 support: the commands, the step dots, the lit ID rows, the info mark, Next step
    complement --secondary        the ONE dominant action on the page: Create your FXN ID
    Surfaces stay desaturated; nothing else is saturated. */
-#scene .download-page .ark-hero .ark-btn--primary { background:hsl(var(--secondary)); color:hsl(var(--secondary-ink, var(--text-inverse))); }
-#scene .download-page .ark-hero .ark-btn--primary:hover { background:hsl(var(--secondary-600, var(--secondary))); filter:none; }
+/* (the primary's complement fill left on 2026-11-13: it is the mech kit's dominant key, whose strip carries the complement) */
 #scene .download-code code { color:hsl(var(--primary-700, var(--primary))); }
 #scene .download-dot[aria-current="step"] { border-color:hsl(var(--primary-600, var(--primary))); background:hsl(var(--primary-600, var(--primary))); box-shadow:none; }
 #scene .download-page .download-terminal-top [data-ark-block="eyebrow"]::before { background:hsl(var(--primary-600, var(--primary))); box-shadow:none; }

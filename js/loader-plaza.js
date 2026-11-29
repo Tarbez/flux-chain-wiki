@@ -2,8 +2,11 @@
    load board; fxn-3d docs/design/direction/portal-101/NOTES.md "The load board and the home hero"). Layer: app. Look: css/loader-plaza.css and the
    inline first-paint rules in index.html. It replaces the plaza gate of 2026-11-10 (two stills and the loader's own headline).
 
-   What it is. The first paint is the empty ground: floor rings, floor lines, a low disc and an empty bar, drawn by index.html alone (no script, no
-   picture, no font). This file then shows what has really loaded, and lets the plaza arrive one stop at a time.
+   What it is. The first paint is the empty ground: the two bright floor rings, the low disc and an empty bar, drawn by index.html alone (no script,
+   no picture, no font). This file then shows what has really loaded, and lets the plaza arrive one stop at a time.
+   ONE OBJECT (2026-11-11, the polish pass). The load shows the plaza alone in the middle of the page, with the bar clear under it. A cover in the
+   ground's colour (scripts/loader-ground.mjs "THE COVER") hides the outer floor rings, the floor traces and the frame's edges, over the first
+   paint and over the live frame alike; it opens with what arrives (uncover) and leaves when the lift starts (lift).
 
    The flow on a fresh load of / or /intro:
    1. EMPTY. html.plaza-hold keeps the loader up. The bar is empty.
@@ -32,60 +35,127 @@
                        portal: its centre `ox` right of the frame's centre (or `x` as a share of the width) and `y` down the frame, its outer radius
                        `R`, each as a share of the drawn frame's height. Side by side: the centre goes to HERO.x of the width. Stacked (4:3 and
                        narrow views): the portal stands above the words, scaled to the room between HERO.top and the words.
-     load(at, wordsH)  the load's place. Since portal101r113 the load camera itself frames the plaza on the right (LOAD_CAM aims left of the plaza),
-                       so the frame and the drawn ground of the first paint stand exactly where hero() puts them and the lift into the hero moves
-                       nothing in CSS. load() adds what only the load needs: `bar`, the load bar's place (small, under the plaza's centre, above the
-                       dock), and `solid`, how far from the left the hero's words reach: the ground is faded out over that part, so no floor ring
-                       runs under a word (0 when stacked: the words stand under the picture there).
-     ground()          the plaza's ground in the load camera's frame, read off the first paint's own SVG (scripts/loader-ground.mjs draws it through
-                       LOAD_CAM): the widest floor ring that lies inside the frame. Shares of the frame's height, from the frame's centre. */
+     load(at, wordsH)  the load's place: where the frame (and the first paint's drawing, on the same pixels) must move so the load's one object
+                       and its bar stand in the middle of the page, and `bar`, the bar's place under it.
+     ground()          the load's one object in the load camera's frame: the opening of the first paint's cover, read off the SVG
+                       (scripts/loader-ground.mjs draws it through LOAD_CAM). Shares of the frame's height, from the frame's centre.
+     lift(t, ms)       the first paint's cover follows the frame to the hero's place `t` in `ms` (the lift), on the frame's own curve. */
   var PH = window.ArkPlazaHero = (function () {
-    var HERO = { x: .65, top: 80, pad: 40 }, NOW = { ox: .224, y: .43, R: .288 }, kept = null;
+    /* rings, tall: the settled hero's whole picture over the portal's own width (measured at 1440 x 900: the outer floor ring is 1.52 portals
+       wide, and the portal with its rings and the glow under it is 1.15 portals high) */
+    /* 2026-11-12, round 8 of the audit against the owner's picture: the hero camera itself now frames the portal at the picture's size and place
+       (fxn-3d portal101r113h4, its HEROIN camera keys: further back, aimed lower and left), so the frame is drawn full size (k 1) and the city
+       fills the width; NOW is that camera's portal (centre 24% of the height right of the frame's centre, 32% down, outer radius 24% of the height) */
+    var HERO = { x: .684, y: .32, k: 1, top: 80, pad: 40, rings: 1.52, tall: 1.15 }, NOW = { ox: .24, y: .32, R: .244 }, kept = null;
     function stacked() { return innerWidth / innerHeight < 1.45 || innerWidth < 900; }
     function hero(at, wordsH) {
       var W = innerWidth, H = innerHeight, Hd = Math.min(H, W / 1.6), px = at.ox != null ? W / 2 + at.ox * Hd : at.x * W, py = H / 2 + (at.y - .5) * Hd, R = at.R * Hd;
-      if (!stacked()) return { dx: Math.round(HERO.x * W - px), dy: 0, k: 1, stack: false, sx: HERO.x * W, sy: py, sR: R };
-      var low = H - HERO.pad - (wordsH || 280) - 18, D = Math.max(120, Math.min(2 * R, low - HERO.top, W - 32)), k = D / (2 * R);
+      /* SIDE BY SIDE (owner's home picture, 2026-11-12): the portal is drawn at HERO.k of the frame's size and its centre stands at HERO.x across and
+         HERO.y down the view (the picture: centre at 65% / 31%, ring about 29% of the width). The frame is scaled about its own centre (the view's
+         centre), so the move is what is left after the scale. Before: k 1 and no move up, the centre at 43% */
+      /* at full size the camera places the portal itself (round 8): the frame does not move. The frame's own measure of the portal now counts the
+         orbit and the lights round it, and moving the frame by it lifted the scene about 100 px into the top bar (seen in the site, 2026-11-12) */
+      /* SQUARE ON (owner 2026-11-12, "symmetrically perfect"): the hero camera now looks straight at the portal (yaw 0, aim on its axis), so the
+         portal stands at the frame's centre and the frame moves sideways by (HERO.x - 0.5) of the width to put it at HERO.x. An aim off the axis had
+         placed it there before, but showed the ring's inner wall on one side. Only a sideways move: the camera still sets the height */
+      if (!stacked() && HERO.k === 1) return { dx: Math.round((HERO.x - .5) * W), dy: 0, k: 1, stack: false, sx: HERO.x * W, sy: HERO.y * H, sR: NOW.R * Hd };
+      if (!stacked()) { var ks = HERO.k, cx = W / 2, cy = H / 2;
+        return { dx: Math.round(HERO.x * W - cx - ks * (px - cx)), dy: Math.round(HERO.y * H - cy - ks * (py - cy)), k: ks, stack: false, sx: HERO.x * W, sy: HERO.y * H, sR: R * ks }; }
+      /* STACKED, THE PORTAL FILLS ITS ROOM (2026-11-11, the polish pass: on a phone it stood 140px wide in 380px of empty ground, because the
+         frame is drawn at the view's width over 1.6 and was never scaled up). `fit` is the room itself, the bound when the portal must shrink.
+         `grow` is how large it may be drawn when there is room to spare: its floor rings (HERO.rings portals wide) stay inside the view, its
+         glow (HERO.tall portals high with the rings) stays above the words, and it is never drawn more than twice its size */
+      var low = H - HERO.pad - (wordsH || 280) - 18, fit = Math.min(low - HERO.top, W - 32), grow = Math.min((low - HERO.top) / HERO.tall, (W - 32) / HERO.rings, 4 * R);
+      var D = Math.max(120, Math.min(fit, Math.max(2 * R, grow))), k = D / (2 * R);
       return { dx: Math.round((W / 2 - px) * k), dy: Math.round((HERO.top + low) / 2 - H / 2 - (py - H / 2) * k), k: +k.toFixed(4), stack: true, low: low, sx: W / 2, sy: (HERO.top + low) / 2, sR: D / 2 };
     }
+    /* THE LOAD'S ONE OBJECT (2026-11-11, the polish pass): what the load screen shows is the opening of the first paint's cover (the dais, the
+       stones and the two bright rings; scripts/loader-ground.mjs "THE COVER" writes its box on the cover's group). Shares of the frame's height
+       from the frame's centre: left, top, right, bottom. With no cover to read (a bare document), portal101r113's own */
     function ground() {
       if (kept) return kept;
-      var svg = L && L.querySelector('svg.plaza-ground'), vb = svg && svg.viewBox && svg.viewBox.baseVal, best = null;
-      if (vb && vb.height > 0) Array.prototype.forEach.call(svg.querySelectorAll('.r path'), function (p) {
-        var b; try { b = p.getBBox(); } catch (e) { return; }
-        if (b.width / 2 < vb.width / 2 && (!best || b.width > best.width)) best = b;
-      });
-      /* with no drawn ground to read (a bare document), the ring of portal101r112's load camera */
-      kept = best ? { ox: (best.x + best.width / 2) / vb.height, oy: (best.y + best.height / 2) / vb.height, rx: best.width / 2 / vb.height, ry: best.height / 2 / vb.height } : { ox: 0, oy: .195, rx: .635, ry: .293 };
+      var svg = L && L.querySelector('svg.plaza-ground'), vb = svg && svg.viewBox && svg.viewBox.baseVal, c = svg && svg.querySelector('.c[data-box]');
+      var b = c && vb && vb.height > 0 ? c.getAttribute('data-box').split(' ').map(function (v) { return parseFloat(v) / vb.height; }) : [];
+      kept = b.length === 4 && b.every(isFinite) ? { l: b[0], t: b[1], r: b[2], b: b[3] } : { l: -.321, t: -.172, r: .845, b: .421 };
       return kept;
-    }
-    /* the dock's top edge on the home (css/world-pages.css .intro-world --dock-h), read from the sheet so the number is written once */
-    function dockTop() {
-      var probe = document.createElement('section'); probe.className = 'intro-world'; probe.hidden = true; (document.body || root).appendChild(probe);
-      var h = parseFloat(getComputedStyle(probe).getPropertyValue('--dock-h')); probe.remove();
-      return innerHeight - (h > 0 ? h : 191);
-    }
-    /* the right edge of the hero's words column (css/world-pages.css .intro-portal-words), read from the sheet through a hidden copy of the two boxes */
-    function wordsRight() {
-      var pg = document.createElement('section'), w = document.createElement('div');
-      pg.className = 'intro-world'; pg.style.visibility = 'hidden'; w.className = 'intro-portal-words'; pg.appendChild(w); (document.body || root).appendChild(pg);
-      var r = w.getBoundingClientRect().right; pg.remove();
-      return r > 0 ? Math.round(r) : Math.round(innerWidth * .38);
     }
     function load(at, wordsH) {
       var W = innerWidth, H = innerHeight, Hd = Math.min(H, W / 1.6), h = hero(at, wordsH), g = ground();
-      /* a point of the frame on screen, through the hero's transform (about the frame's centre) */
-      var cx = W / 2 + h.k * g.ox * Hd + h.dx, bottom = H / 2 + h.k * (g.oy + g.ry) * Hd + h.dy;
-      /* floor: the dock's top edge; the ground is not drawn below it, so no floor ring crosses the status bar or the chips during the load */
-      return { dx: h.dx, dy: h.dy, k: h.k, stack: h.stack, low: h.low, solid: h.stack ? 0 : wordsRight(), floor: h.stack ? H : dockTop(),
-        bar: { x: Math.round(cx), y: Math.round(Math.min(bottom + 14, (h.stack ? h.low : dockTop()) - 14)), w: Math.round(.18 * Hd) } };
+      /* THE LOAD STANDS IN THE CENTRE OF THE PAGE (owner 2026-11-11: "it is not centered"). The load is its own screen (css/loader-plaza.css
+         "THE LOAD IS ITS OWN SCREEN"), with no words beside it. The lift into the hero then moves the frame from here to the hero's place
+         (js/pages/intro.js heroIn) */
+      /* ONE OBJECT IN THE MIDDLE, THE BAR CLEAR UNDER IT (2026-11-11, the polish pass). The object (ground(): the cover's opening) and the bar
+         under it are one group, and the frame is moved until that group stands on the page's centre, across and down, at every size, stacked or
+         side by side. The bar stands BAR.gap under the opening, so it never lies on a stone or a ring. A view too small for the group at the
+         hero's scale (a phone held upright) draws the load smaller: the group keeps BAR.pad to every edge */
+      var gw = (g.r - g.l) * Hd, gh = (g.b - g.t) * Hd + BAR.gap + BAR.h;
+      var k = Math.min(h.k, (W - 2 * BAR.pad) / gw, (H - 2 * BAR.pad) / gh), cdx = -Math.round(k * (g.l + g.r) / 2 * Hd);
+      var top = k * g.t * Hd, bottom = k * g.b * Hd, cdy = -Math.round((top + bottom + BAR.gap + BAR.h) / 2);
+      return { dx: cdx, dy: cdy, k: +k.toFixed(4), stack: h.stack, low: h.low,
+        bar: { x: Math.round(W / 2), y: Math.round(H / 2 + bottom + cdy + BAR.gap + BAR.h / 2), w: Math.round(Math.max(120, .18 * k * Hd)) } };
     }
+    /* the bar under the object, in px: its gap to the opening and the group's least room to the page's edges (both 18, a step of the scale),
+       and its own height */
+    var BAR = { gap: 18, pad: 18, h: 4 };
     /* LOAD_HOLD: what the portal frame is asked to hold under the load screen (the empty ground, else the plaza at rest on a document without the
        load stops). One name for the two files that ask for it: js/ark/stage.js starts the frame early with it (warmHold, set below when this load
        will show the portal) and js/pages/intro.js asks the stage for the same frame, which must be the same address */
-    return { HERO: HERO, NOW: NOW, LOAD_HOLD: 'LOADSTART.PLAZAREST', stacked: stacked, hero: hero, load: load, ground: ground };
+    return { HERO: HERO, NOW: NOW, LOAD_HOLD: 'HEROIN.PORTALREST',   /* 2026-11-12: the frame is asked for the hero's rest directly (the plaza load is off; was 'LOADSTART.PLAZAREST') */ stacked: stacked, hero: hero, load: load, ground: ground };
   })();
   if (!L) return;
+  /* THE PLAZA LOAD IS OFF (owner, 2026-11-12: "stop moving and animate the home object. Just have a nice fast logo small compacted neat and then it
+     disappears when the 3d home is ready"; "no intro page anymore, only a site quick loading buffer"; "for the first time", so moves inside the site
+     never show it). Everything after the `return` below (the stops, the bar, the lift, the cover) is the old path, kept and not run: redesign dresses,
+     never removes. What runs instead is the buffer: the small DEFXN mark (index.html #world-loader.buffer) until the home's 3D frame has drawn its
+     rest, then a 180 ms fade and the element is removed. The frame is warmed straight onto the hero's rest hold, already in its shifted place. */
+  (function buffer() {
+    var still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), SAFETY_MS = 4000, FADE_MS = 180, ROUTE_DRAWN_MS = 1200;
+    var home = /^\/(?:intro\/?)?$/.test(location.pathname), gone = false;
+    root.classList.add('plaza-hold');
+    /* the home's words (#hero-first, written by the build) are made ready under the buffer; another route's copy is taken out of the document */
+    var first = document.getElementById('hero-first');
+    if (first && !home) { first.remove(); first = null; }
+    if (first) {
+      var firstPlace = function () { if (first.isConnected) first.classList.toggle('hero-stack', PH.stacked()); else removeEventListener('resize', firstPlace); };
+      firstPlace(); first.hidden = false; first.classList.add('is-on'); addEventListener('resize', firstPlace);
+    }
+    if (home) PH.warmHold = PH.LOAD_HOLD;
+    function leave() {
+      if (gone) return; gone = true; clearTimeout(safety);
+      /* the home shows at once under the fading mark: plaza-hold goes first, plaza-done (what the picture tool waits for) when the fade ends */
+      /* THE HOME REVEAL (owner, 2026-11-12): on a first load of the home the parts come in one after another (css/loader-plaza.css "THE HOME REVEAL").
+         The class is set in the same tick as plaza-hold goes, so no part shows whole for a frame, and removed after the last part ends (1800 ms).
+         Not for reduced motion, and not for the way back from /auth (html.flow-in has its own entrance); the words stay in the document either way */
+      if (home && !still && !root.classList.contains('flow-in')) {
+        /* THE WORDS STAND WHEN THE REVEAL ENDS (2026-11-13, measured in the FXN Browser). The tag, the headline and the line carry their own entrance
+           (css/world-pages.css hero-word-in), which played under the buffer. The reveal's rule outranks it; when the class went at 1900 ms the old
+           entrance took over as a new animation and played again: the three went to opacity 0 and rose a second time over 400 ms. .is-taken is the
+           words' own "stand as you are" (css/loader-plaza.css), set before the reveal starts, so nothing is left to play when the class goes */
+        var revealWords = document.querySelector('.intro-portal-words'); if (revealWords) revealWords.classList.add('is-taken');
+        root.classList.add('home-reveal'); setTimeout(function () { root.classList.remove('home-reveal'); }, 1900);
+        /* THE 3D BUILDS IN WITH THE PAGE (owner 2026-11-12, FXN Core Site World): the frame held the rest behind the mark; now it plays REVEAL, the
+           portal generator's build (fxn-3d world/portal101 REVEAL: 36 frames at 24 fps, ending on the rest frame, so it stays there). It starts while
+           the page's reveal still has the frame near opacity 0 (css/loader-plaza.css), so the step from the rest to the build's first frame is not seen */
+        var st = window.ArkUI && ArkUI.stage;
+        if (st && st.play) st.play('REVEAL', { rate: 24 });
+      }
+      root.classList.add('buffer-went'); root.classList.remove('plaza-hold', 'plaza-live');
+      L.classList.add('buffer-out'); L.setAttribute('aria-busy', 'false');
+      setTimeout(function () { root.classList.add('plaza-done'); if (L.parentNode) L.parentNode.removeChild(L); }, still ? 0 : FADE_MS);
+    }
+    var safety = setTimeout(leave, SAFETY_MS);
+    /* the home leaves when its hero has settled (intro.js says ark-hero-settled once the frame has drawn the rest hold, or gave up on the 3D) */
+    if (home) addEventListener('ark-hero-settled', leave, { once: true });
+    else {
+      /* another first route: the buffer waits for that page, then for its 3D frame's first drawing, at most ROUTE_DRAWN_MS more */
+      addEventListener('ark:route-ready', function () {
+        var done = false, go = function () { if (!done) { done = true; leave(); } };
+        setTimeout(go, ROUTE_DRAWN_MS);
+        if (window.ArkUI && ArkUI.stage && ArkUI.stage.on) ArkUI.stage.on('drawn', go);
+      }, { once: true });
+    }
+  })();
+  return;
   L.classList.add('plaza'); root.classList.add('plaza-hold');
   var still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   var home = /^\/(?:intro\/?)?$/.test(location.pathname);
@@ -94,11 +164,17 @@
   function placeLoad(at, wordsH) {
     var t = PH.load(at && at.R ? at : PH.NOW, wordsH > 0 ? wordsH : 0);
     L.style.setProperty('--load-t', 'translate(' + t.dx + 'px, ' + t.dy + 'px) scale(' + t.k + ')');
-    L.style.setProperty('--load-solid', t.solid + 'px'); L.style.setProperty('--load-fade', t.stack ? '0px' : '120px'); L.style.setProperty('--load-floor', t.floor + 'px');
     L.style.setProperty('--load-bar-x', t.bar.x + 'px'); L.style.setProperty('--load-bar-y', t.bar.y + 'px'); L.style.setProperty('--load-bar-w', t.bar.w + 'px');
   }
   /* intro.js places the ground again once it knows the words' height and the document's own portal place (PH.placeLoad) */
-  if (home) { L.classList.add('hero-load'); placeLoad(); PH.placeLoad = placeLoad; addEventListener('resize', function () { if (!finished) placeLoad(); }); }
+  /* the lift: the cover goes with the frame (the same move, time and curve as css/world-pages.css --hero-t) while it fades (css/loader-plaza.css
+     .opening), so its edge never slides over the picture under it */
+  function lift(t, ms) {
+    lifted = true; L.style.setProperty('--load-ms', (ms || 0) + 'ms');
+    L.style.setProperty('--load-t', 'translate(' + t.dx + 'px, ' + t.dy + 'px) scale(' + t.k + ')');
+  }
+  var lifted = false;
+  if (home) { L.classList.add('hero-load'); placeLoad(); PH.placeLoad = function (at, wordsH) { if (!lifted) placeLoad(at, wordsH); }; PH.lift = lift; addEventListener('resize', function () { if (!finished && !lifted) placeLoad(); }); }
   /* THE HOME'S WORDS SHOW NOW (2026-11-11, speed lane 1C; audit F05). index.html carries the hero's words as markup (#hero-first, written by the
      build from the manifest); this script, the first one the page runs after its sheets, shows them on the home, over the drawn ground, before any
      shell script has been asked for. Stacked or side by side is decided here as js/pages/intro.js decides it for the page (PH.stacked), again on a
@@ -127,7 +203,10 @@
      CAP_MS   the whole sequence when the load was slow: a slow load is not made slower.
      Between the two, every millisecond the 3D came later than EARLY_MS is taken off the sequence, down to CAP_MS.
      RATE_MIN and RATE_MAX bound a stop's frame rate (the film's own rate is 24) */
-  var FEEL = { CALM_MS: 5200, CAP_MS: 2500, EARLY_MS: 1500, RATE_MIN: 24, RATE_MAX: 90, LAG_MS: 40 }, seqMs = FEEL.CAP_MS;
+  /* Owner 2026-11-11: "shorten the load to about 3 seconds. Same stones, same order, faster." The fifteen stops take 1.6 s whenever the 3D shows
+     (CALM_MS was 5200 and CAP_MS 2500), and the lift into the hero plays at twice the film's rate, 1.33 s (js/pages/intro.js heroIn): 2.9 s from
+     the first stone to the hero. RATE_MAX went from 90 to 120 so a stop of 10 frames fits its part of 107 ms */
+  var FEEL = { CALM_MS: 1600, CAP_MS: 1600, EARLY_MS: 1500, RATE_MIN: 24, RATE_MAX: 120, LAG_MS: 40 }, seqMs = FEEL.CAP_MS;
   function stopMs() { return seqMs / of; }
   /* THE SEQUENCE KEEPS ITS OWN CLOCK (2026-11-11, speed lane 1). Measured on the build node (cold, 5 loads): the 15 stops took about 316 ms each
      against a part of 275, so the sequence ran 0.6 s over its budget. Cause: a stop played at the rate that fills its whole part, and its `held`
@@ -175,7 +254,7 @@
      holds). The load then finishes by state: the last stop's end is asked for as one frame-long range, the stops count as held, and the loader goes
      on. The studio answers that range on the first frame it gets, which is when the visitor looks: they find the plaza whole, and the hero follows */
   function finishStops() {
-    clearTimeout(stopTimer); playing = false; waitTag = null;
+    clearTimeout(stopTimer); playing = false; waitTag = null; uncover(of);
     /* the load was not played: intro.js then holds the hero's rest frame and plays no lift (its plaza-open listener reads this) */
     window.ArkPlazaSkipped = true;
     if (stage && has3d !== false && (stops || plazaIn)) { var end = stops ? stops[of - 1][1] : plazaIn[1]; owed = false; stage.post({ range: [end, end], tag: (stops ? 'stop:' : 'load:') + (of - 1) }, 'portal'); }
@@ -203,10 +282,18 @@
     if (now < due) { clearTimeout(dueTimer); dueTimer = setTimeout(pump, due - now); return; }
     if (now - due > part / 2) { seqStart += now - due; due = now; }
     var rate = stopRate(next, Math.max(part / 2, due + part - now - lag));
-    playing = true; startedAt = now; playMs = stopLen(next) * 1000 / rate; waitTag = playStop(next, of, rate);
+    uncover(next); playing = true; startedAt = now; playMs = stopLen(next) * 1000 / rate; waitTag = playStop(next, of, rate);
     clearTimeout(stopTimer); stopTimer = setTimeout(function () { stopHeld(waitTag); }, WAIT_STOP);
   }
   var dueTimer = 0;
+  /* THE COVER OPENS WITH WHAT ARRIVES (scripts/loader-ground.mjs "THREE COVERS"; css/loader-plaza.css .stones-in, .mark-in). The empty ground
+     shows the floor alone. The first stone's stop opens the cover to the stones' height. The mark's first stop opens it to the mark's: with
+     the document's stops that is the third stop from the end (fxn-3d portal101 PLAZASTOPS: twelve stones, two for the mark, one for the
+     rings); the old reveal cut into parts brings the mark with the stones, so both open at once */
+  function uncover(n) {
+    L.classList.add('stones-in');
+    if (!stops || n >= of - 3) L.classList.add('mark-in');
+  }
   /* real: the frame's own answer (not the ceiling's): its delay past the range's length is the lag the next stops allow for */
   function stopHeld(tag, real) {
     if (!playing || tag !== waitTag) return;

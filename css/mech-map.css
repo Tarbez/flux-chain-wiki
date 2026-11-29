@@ -1,0 +1,135 @@
+/* =====================================================================
+   THE SITE'S NUMBERS FOR THE MECH KIT (2026-11-13). Layer: app.
+   ---------------------------------------------------------------------
+   js/ark/mech-map.js gives the site's own classes the kit's parts (assets/kit/defxn-mech.css, synced from
+   flux/defxn-product-kit/src/mech.css). The kit draws every part; this sheet only sets the numbers a part reads
+   (--mx-cut, --mx-frame, --mx-band, --mx-rail-h, --mx-strip-h, --mx-hub, --mx-ring-size) and the sizes and gaps a part's own
+   defaults would change where the site's room is fixed (the bar is 65 high, the footer 47, /auth fits 1280x720).
+   No colour, no chamfer, no bevel and no ring is written here: those are the kit's. Last in the cascade
+   (ArkUI.styleOrder, js/pages/catalog.js); every rule is a site class plus a kit class, so it reaches only a mapped part.
+   Every gap is on the space scale (--sp-*: 2 4 7 11 18 29 47).
+   ===================================================================== */
+
+/* ---- the bar: its two keys are the kit's small key (29 high, 11 px mono label: the one label size a 29 px control holds; the kit's
+   key label elsewhere is 18). css/navigation.css places them ---- */
+.fxn-nav .mx-key { --mx-strip-w: 40%; min-inline-size: 0; }
+
+/* ---- the footer's Back and the two-options screen's "Back home": return chips, 29 high ----
+   ONE RETURN CHIP (phase 5, AUDIT-15: /auth's chip was 32 high with a lower-case 18 px label and the kit's hook; the footer's 29 high with
+   mono capitals and a straight arrow). Both are 29 high, 11 a side, the 11 px mono capitals at .08em, and the kit's return hook at 11 px,
+   7 before the words */
+#scene .site-footer-strip .mx-return-chip, .auth-world .auth-gate-home.mx-return-chip {
+  --mx-cut: 7px; border-inline-width: var(--sp-2); block-size: 29px; min-block-size: 29px; padding: 0 var(--sp-4); gap: var(--sp-3);
+  font: 600 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase;
+}
+#scene .site-footer-strip .mx-return-chip > .mx-glyph, .auth-world .auth-gate-home.mx-return-chip > .mx-glyph { --mx-glyph-size: 11px; }
+
+/* ---- the home: Enter FXN and the second button keep the kit's key (47 high, its 7 px rail under it, the kit's 18 px label). The five
+   cards are card shells on a 5 px frame with a 14 px cut; the round arrow is a 36 px hub with an 18 px arrow, large enough to read as
+   blocks (AUDIT-13 fix 7: 4, 11 and 29 read thin) ---- */
+.intro-world .intro-chips .mx-card { --mx-cut: 14px; --mx-frame: 5px; --mx-band: 7px; min-block-size: 0; }
+.intro-world .intro-chips .mx-hub { --mx-hub: 36px; }
+.intro-world .intro-chips .mx-hub > svg { position: relative; z-index: 1; width: 18px; height: 18px; }
+
+/* ---- /auth ---- */
+/* the sign-in card (state "none", 901 px and up): the kit's card on a 7 px frame with an 11 px band (AUDIT-12 fix 1) */
+.auth-world.hud-auth[data-state="none"] .hud-left.mx-card { --mx-cut: 18px; --mx-frame: 7px; --mx-band: 11px; min-block-size: 0; }
+/* the cards, the result box and the wizard's choices: card shells on a thin frame; their heights are css/auth.css's */
+.auth-world :is(.auth-card, .auth-fail, .auth-wopt).mx-card,
+.auth-world .auth-panel-slot [data-ark-auth="icons"] button.mx-card { --mx-cut: 11px; --mx-frame: 4px; --mx-band: 7px; min-block-size: 0; }
+.auth-world .auth-panel-slot [data-ark-auth="icons"] button.mx-card { --mx-cut: 7px; --mx-frame: 3px; --mx-band: 5px; }
+/* a field: the control is its own shell, as high as css/auth.css sets it (44, 47 or 56), never the kit's 58; the chosen file's row too */
+.auth-world :is(input, .auth-file).mx-field { --mx-cut: 11px; --mx-frame: 4px; --mx-band: 7px; min-block-size: 0; min-inline-size: 0; border-inline-width: var(--sp-3); }
+/* the keys: the panel's buttons stand 44 high (the kit's key asks 47) */
+.auth-world .auth-panel-slot .mx-key { min-block-size: 0; }
+.auth-world.hud-auth[data-flow="forge"] .auth-wback.mx-key { --mx-rail-h: 4px; min-block-size: 0; }
+/* the back key sizes to its words (NYC nyc-638: "Back to sign in" was cut at a fixed key width), and stands 11 clear of Next's 7 px rail
+   (AUDIT-12 fix 6: it stood 4 px under it, so the two read as one stack) */
+.auth-world .auth-wback.mx-key { inline-size: auto; max-inline-size: none; white-space: nowrap; overflow: visible; padding-inline: var(--gap-group, 18px); }
+.auth-world.hud-auth[data-flow="forge"] .auth-wback.mx-key { margin-block-start: var(--sp-4); }
+/* (AUDIT-13) the forge's back key is the small key: css/auth.css's forge rule set its padding to 0, which outweighed the rule above, so the
+   label filled the key edge to edge. Here the small key's own 11 a side, at the forge rule's weight and more */
+.auth-world.hud-auth[data-flow="forge"] .auth-wback.mx-key.mx-key--sm { padding-inline: var(--sp-4); }
+/* the notes and errors: info strips and callouts at the note's own size, so a note is one quiet row. The half hub cap hangs 7 px out of
+   the strip, and the strip stands 7 px in, so the cap's edge is the column's edge (AUDIT-12 fix 6: it hung 9 px outside) */
+.auth-world :is(.auth-note, .auth-werr, [data-ark-auth="notice"]).mx-callout { --mx-frame: 3px; --mx-band: 5px; min-inline-size: 0; padding-block: var(--sp-2); margin-inline-start: var(--sp-3); }
+.auth-world .mx-callout::before { inline-size: 29px; left: calc(var(--sp-3) * -1); top: -6px; bottom: -8px; }
+.auth-world.hud-auth[data-flow="forge"] :is(.auth-note, .auth-werr).mx-callout { margin-block-start: var(--sp-4); }
+/* the confirm box: a 29 px kit checkbox beside its words */
+.auth-world .auth-kit-confirm > .mx-check { inline-size: 29px; block-size: 29px; border-width: 5px; }
+/* the spinner: an 18 px ring where the 20 px spinner turned */
+.auth-world .mx-spinner { --mx-ring-size: 18px; }
+/* the copy button beside a fact: a 29 px hub */
+.auth-world .auth-copy.mx-hub { --mx-hub: 29px; }
+
+/* ---- every page (phase 2) ---- */
+/* settings: the opener is a 29 px small key holding its gear (css/settings.css draws the gear as the key's ::before glyph) */
+.settings-trigger.mx-key { padding: 0; }
+/* fields: Ark's controls and groups, the explorer's and the account's inputs keep their own heights (44 and up) on a thin frame */
+:is(.ark-field__control, .ark-field__group, .mesh-explorer-page input, .mesh-explorer-page select, .mesh-source-search input, .account-page input, .account-page select).mx-field {
+  --mx-cut: 11px; --mx-frame: 4px; --mx-band: 7px; min-block-size: 0; min-inline-size: 0; border-inline-width: var(--sp-3);
+}
+/* segmented choices: a segment is as high as its row allows (29 and up), never the selector bank's fixed 40 */
+:is(.settings-choice, .hud-chip, .learn-speed-chip, .ark-choice__text).mx-selector__seg { --mx-rail-h: 4px; block-size: auto; min-block-size: 29px; }
+/* tabs: a tab is as wide as its word; the rows that hold them were fitted to their words */
+:is(.hud-tabs, .learn-tabs, .ark-tabs__list) > .mx-tab { min-inline-size: 0; }
+/* breadcrumbs: the arrow plates are the separators */
+.mx-breadcrumb .ark-breadcrumb__separator { display: none; }
+/* feedback: Ark's valid line and the account's notice are one quiet info row */
+:is(.ark-field__valid, .account-page [data-ark-auth="notice"]).mx-callout { --mx-frame: 3px; --mx-band: 5px; min-inline-size: 0; padding-block: var(--sp-2); margin-inline-start: var(--sp-3); }
+/* tables: Ark's table is a well on a 4 px frame */
+.ark-table.mx-frame { --mx-cut: 11px; --mx-frame: 4px; --mx-band: 7px; }
+/* its cells keep the kit's 29 px row: Ark's own 11 px block padding and top alignment made 36 */
+.ark-table__table.mx-table :is(th, td) { padding: 0 var(--sp-4); vertical-align: middle; line-height: 1.3; }
+/* the authorization panel: the popover shell on the dialog's frame */
+.admin-auth-panel.mx-pop { --mx-cut: 18px; --mx-frame: 7px; }
+
+/* ---- every page (phase 3, 2026-11-13) ---- */
+/* the status pill over a headline: the role tag on a thin frame, 29 high (css/world-pages.css sets its height and padding) */
+.intro-portal-eyebrow.mx-lozenge { --mx-cut: 11px; --mx-frame: 4px; --mx-band: 4px; }
+/* the dock's bar of figures and Download's foot bar: the stat row as tall as the site sets it; the dot an 18 px status dot */
+.intro-status.mx-stats, .download-page .hud-right.mx-stats { --mx-cut: 11px; --mx-frame: 4px; --mx-band: 7px; }
+.intro-status-dot.mx-status-dot { --mx-hub: 18px; }
+/* Download's foot bar: the counts group and the links group are cells with no padding of their own (their parts carry it) */
+.download-page :is(.hud-stats, .hud-actions).mx-stat { padding: 0; }
+/* the topic row: 29 px page keys, as wide as their words */
+.topic-jump .mx-page { min-inline-size: 0; }
+/* a topic's steps: 29 px rings; each item carries the 7 between steps (the list has no gap). The gate page sets its steps in a row, where no
+   rail post joins them */
+.topic-steps.mx-stepper--numbered { --mx-step-size: 29px; }
+.topic-steps.mx-stepper > .mx-stepper__item:not(:last-child) { padding-block-end: var(--sp-3); }
+.topic-page.is-gate .topic-steps.mx-stepper > .mx-stepper__item { padding-block-end: 0; }
+.topic-page.is-gate .topic-steps.mx-stepper > .mx-stepper__item::before { display: none; }
+/* a feature item's icon: a 29 px hub holding a 14 px glyph */
+.intro-feature-hub.mx-hub { --mx-hub: 29px; }
+.intro-feature-hub.mx-hub > .mx-glyph { --mx-glyph-size: 14px; }
+/* the sign-in steps' dot: an 11 px status dot (the step line is 11 px words) */
+.auth-world.hud-auth .auth-step-dot.mx-status-dot { --mx-hub: 11px; }
+/* the account's lock: a 29 px hub with a 14 px lock */
+.account-locked-mark.mx-hub { --mx-hub: 29px; }
+.account-locked-mark.mx-hub > .mx-glyph { --mx-glyph-size: 14px; }
+/* Download's apps: cards on the thin frame, as tall as their words */
+.download-page .download-apps > .mx-card { --mx-cut: 11px; --mx-frame: 4px; --mx-band: 7px; min-block-size: 0; }
+/* the learn tabs: one joined row in the words column, so a tab is as wide as its word with 18 a side */
+.learn-tabs > .mx-tab { padding-inline: var(--sp-5); }
+/* the settings panel: the popover shell on a thin frame; its scroll keeps the shell's tab and strip inside it */
+.settings-panel.mx-pop { --mx-cut: 14px; --mx-frame: 4px; --mx-band: 7px; }
+/* Ark's button wearing a key: Ark's own 11 px label (css/ark-blocks.css, later than the kit, same weight) gives way to the key's label, so a
+   47 px key holds the 18 px label every main key carries (AUDIT-13: "Connect" on the account page was 11 px) */
+.ark-btn.mx-key:not(.mx-key--sm) { font-family: var(--font-sans); font-size: var(--fs-secondary); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+
+/* ---- every page (phase 4, 2026-11-13, AUDIT-14) ---- */
+/* /learn's Topics tab (and /fxn/): the table's well on a 4 px frame, the 11 px cut of the site's other wells */
+.learn-topics.mx-frame { --mx-cut: 11px; --mx-frame: 4px; --mx-band: 7px; }
+/* the create flow's head: the divider 11 high (the hairline, its gap and its padding were 23; the short view's 15 is css/auth.css's 4 under
+   it), the number at 29 with its count at the 11 px label */
+.auth-world.hud-auth[data-flow="forge"] .auth-forge-rule.mx-divider { block-size: var(--sp-4); }
+/* ONE STEP COUNT (phase 5, AUDIT-15 fix 6): the create head's count and the sign-in card's step line are one form at one size, the numeral at
+   18 with its " / 08" or " / 04" at the 11 px label, then the step's name at the 11 px label, 7 after it on the numeral's baseline. The
+   create numeral was 29 and the card's line plain 11 px words ("Step 1 of 4 · Identity") */
+@media (min-width: 901px) { .auth-world.hud-auth[data-flow="forge"] .auth-forge-no { display: flex; align-items: baseline; gap: var(--sp-3); } }
+.auth-world.hud-auth[data-state="none"] .auth-step .auth-step-words { align-items: baseline; }
+.auth-world.hud-auth :is(.auth-forge-num, .auth-step-no).mx-num { font-size: var(--fs-secondary); font-weight: 600; line-height: 1; letter-spacing: 0; }
+/* the create flow's note: the forge rule in css/auth.css sets every body part's margin to 0, which took the strip's 7 px inset with it, so the
+   half hub cap hung 7 px out of the column (AUDIT-14: cap at x 80, column at x 87). The inset again, at the forge rule's weight and more */
+.auth-world.hud-auth[data-flow="forge"] :is(.auth-note, .auth-werr).mx-callout { margin-inline-start: var(--sp-3); }

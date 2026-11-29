@@ -287,6 +287,16 @@
         if(stageRetention)stageRetention.hold(mounted[outgoing],mounted[page],immediate || stageSwap);
         // Outgoing content must leave under its OWN route styles. Switching the
         // ancestor's data-page first reflows home cards into the incoming layout.
+        /* A PAGE MAY START ITS OWN WAY OUT AT THE PRESS (2026-11-13, one world: pages never cut). el.arkLeave(nextPage) is called once, before the
+           hide, with the catalog key of the page that comes next; it may return a promise, and the hide waits for it. The home uses it on the way
+           to /auth (js/pages/intro.js): its hide takes no time, so its words and cards went in one frame while the 3D had 1250 ms left to play.
+           Never with motion off, and never longer than 1 s: a promise that does not settle (a paused tab) must not hold the navigation */
+        if (outgoing && !immediate && !stageSwap && mounted[outgoing] && typeof mounted[outgoing].arkLeave === 'function') {
+          var leaving = null;
+          try { leaving = mounted[outgoing].arkLeave(page); } catch (error) { if (window.console) console.error('[ark] page leave failed', error); }
+          if (leaving && typeof leaving.then === 'function') await Promise.race([Promise.resolve(leaving).catch(function () {}), new Promise(function (resolve) { setTimeout(resolve, 1000); })]);
+          if (ticket !== request) return false;
+        }
         if (outgoing) await presence.hide(outgoing, immediate || stageSwap, zoomTransition ? { duration: lifecycleTiming.fadeMs, quick: true } : undefined);
         if (ticket !== request) return false;
         // Discard interrupted exits as well: no third page may leak into this handoff.

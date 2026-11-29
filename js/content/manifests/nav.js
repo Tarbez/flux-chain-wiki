@@ -126,6 +126,12 @@ ArkManifest.define({
     "BAR.RESOURCES": { "label": "Bar menu: resources. Its panel lists Learn and FXN ID", "kind": "line", "section": "Bar", "value": "Resources" },
     "BAR.SKIP": { "label": "The skip link, the first thing the Tab key reaches: it moves focus past the bar to the page", "kind": "line", "section": "Bar", "value": "Skip to content" },
     "BAR.SIGNIN": { "label": "Bar link: sign in", "kind": "line", "section": "Bar", "value": "Sign In" },
+    "BAR.ONSITE": { "label": "Products panel: the label of its first row, this site's own product pages (Names, The game, Releases, Apps). The rest of the panel is the family kit's catalog", "kind": "line", "section": "Bar", "value": "On this site" },
+    "BAR.SIGNOUT": { "label": "The \"who is here\" menu: its last control. It closes the key in this tab and forgets the details saved on this device", "kind": "line", "section": "Bar", "value": "Sign out" },
+    "BAR.SIGNOUT.NOTE": { "label": "The \"who is here\" menu: what Sign out does, shown when the pointer rests on it", "kind": "line", "section": "Bar", "value": "Closes your key in this tab and forgets the details saved on this device. Your FXN ID file is not touched." },
+    "BAR.CONNECT": { "label": "/auth, first screen: the filled chip that opens the sign-in card (the dark chip beside it is BAR.INITIATE)", "kind": "line", "section": "Bar", "value": "Connect" },
+    "BAR.GATE.LINE": { "label": "/auth, first screen: the one line over the two options. It names the screen and the choice (audit mac12, 2026-11-13)", "kind": "line", "section": "Bar", "value": "Sign in to DEFXN. Connect your FXN ID file, or initiate a new FXN ID." },
+    "BAR.GATE.HOME": { "label": "/auth: the quiet link that goes to the home, under the two options and again in the sign-in card after Connect (audits mac15 and mac17, 2026-11-13)", "kind": "line", "section": "Bar", "value": "Back home" },
     "BAR.INITIATE": { "label": "Bar action, filled: opens /auth. Word law: never \"create an identity\"", "kind": "line", "section": "Bar", "value": "Initiate FXN ID" },
     "BRAND.NAME": {
       "label": "Wordmark",

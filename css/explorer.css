@@ -14,7 +14,8 @@
 #scene .mesh-explorer-connect code { color:hsl(var(--text-strong)); font-size:var(--fs-tertiary); }
 #scene .mesh-explorer-connect-actions label,#scene .mesh-explorer-controls label { display:block; color:hsl(var(--text-strong)); font:600 var(--fs-tertiary)/1.4 "Albert Sans",sans-serif; }
 #scene .mesh-explorer-connect-actions label span { color:hsl(var(--text-muted)); font-weight:400; }
-#scene .mesh-explorer-page input,#scene .mesh-explorer-page select { display:block; width:100%; min-height:44px; margin:var(--sp-3) 0 var(--sp-4); padding:var(--sp-4) var(--sp-4); box-sizing:border-box; border:1px solid hsl(var(--border-default)); border-radius:2px; background:hsl(var(--surface) / .66); color:hsl(var(--text-strong)); font:400 var(--fs-tertiary)/1.4 "Albert Sans",sans-serif; }
+/* the inputs are mech kit field shells (js/ark/mech-map.js): their edge, corner, ground, ink and the old Albert Sans face left on 2026-11-13 */
+#scene .mesh-explorer-page input,#scene .mesh-explorer-page select { display:block; width:100%; min-height:44px; margin:var(--sp-3) 0 var(--sp-4); padding:var(--sp-4) var(--sp-4); box-sizing:border-box; }
 #scene .mesh-explorer-buttons { display:flex; flex-wrap:wrap; gap:var(--sp-3); }
 #scene .mesh-explorer-page button:where(:not(.ark-term__trigger)) { min-height:44px; border:1px solid hsl(var(--border-default)); border-radius:2px; background:transparent; color:hsl(var(--text-strong)); cursor:pointer; font:600 var(--fs-tertiary)/1.4 "Albert Sans",sans-serif; }
 #scene .mesh-explorer-buttons button { padding:var(--sp-4) var(--sp-4); }

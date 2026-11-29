@@ -24,9 +24,16 @@
    ===================================================================== */
 
 /* ---- The bar ------------------------------------------------------------------------------ */
+/* THE BAR'S HEIGHT, BY NAME (polish pass, 2026-11-11). One row, 64px (the kit's --dx-bar-h), from 1160px. Under 1160px the bar is TWO rows,
+   92px (see "two rows" below), because its eight controls do not fit one row there. Measured in the FXN browser with the words at the
+   scale's 11 in tracked capitals: the row is 1034px wide in a 640px view, 1039 in 768, 1093 in 1024 (the last controls stood past the right
+   edge and the bar scrolled sideways), and 788 in a 390px phone, which showed four of the eight. A page that starts under the bar reads this
+   variable for its top room; nothing else knows the number */
+:root { --fxn-nav-h:var(--dx-bar-h,52px); }
+@media (max-width:1159.98px) { :root { --fxn-nav-h:92px; } }
 .fxn-nav {
  position:fixed; top:0; left:0; right:0; z-index:20;
- height:calc(var(--dx-bar-h,52px) + env(safe-area-inset-top,0px));
+ height:calc(var(--fxn-nav-h) + env(safe-area-inset-top,0px));
  padding:env(safe-area-inset-top,0px) max(var(--dx-gutter,24px),env(safe-area-inset-right,0px)) 0 max(var(--dx-gutter,24px),env(safe-area-inset-left,0px));
  box-sizing:border-box; display:flex; align-items:center; gap:var(--sp-5,20px);
  font-family:var(--font-sans); pointer-events:none;
@@ -41,32 +48,47 @@
 /* adopted into the scene (js/resolvers/header.js): the scene is the viewport, so the place is the same */
 #scene .fxn-nav { position:absolute; }
 .fxn-nav > * { pointer-events:auto; }
-/* the canvas behind the bar, fading out at its foot: the pages start under the bar and the 3D world would otherwise show
-   through the band (seen on /learn and the topic pages); the ring view keeps the bar bare */
-.fxn-nav::before { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
- background:linear-gradient(hsl(var(--canvas)) 0 72%, hsl(var(--canvas) / 0)); }
+/* the canvas behind the bar: a page in the shared frame starts under the bar (css/world-pages.css, 64px down), so the band is the page's own
+   ground carried up to the top edge, whole. It faded to clear over its last 28% until 2026-11-13, and on /download, /learn and /fxn/ the
+   fade showed the near-black stage behind it: a dark strip from y 47 to 65 with a hard edge at 66 (AUDIT-14 fix 6). The ring view keeps the
+   bar bare; /auth keeps its fade, because its room starts at the top edge and its 3D stands under the bar */
+.fxn-nav::before { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:hsl(var(--canvas)); }
+html:has(.auth-world) .fxn-nav::before { background:linear-gradient(hsl(var(--canvas)) 0 72%, hsl(var(--canvas) / 0)); }
 html[data-portal-ring] .fxn-nav::before { background:none; }
 .ark-header::after { content:none; }
 
 /* ---- The controls ------------------------------------------------------------------------- */
+/* THE TWO BUTTONS ARE MECH KIT KEYS (2026-11-13, js/ark/mech-map.js: Get FXN Browser the inset key, Initiate FXN ID the plate key). The kit
+   draws their face, edge, corner, ink and type (assets/kit/defxn-mech.css); this file keeps only where they stand and how high they are.
+   Every paint rule for a plain link below says :where(:not([class*="mx-"])), which adds no weight, so it never reaches a kit part */
 .fxn-nav a {
- position:relative; display:inline-flex; align-items:center; min-height:36px; padding:0 var(--sp-3,12px); border-radius:var(--dx-radius,8px);
- color:hsl(var(--text)); text-decoration:none; white-space:nowrap;
- font:600 var(--fs-tertiary)/1 var(--font-sans); letter-spacing:.14em; text-transform:uppercase;
+ position:relative; display:inline-flex; align-items:center; min-height:36px; padding:0 var(--sp-3,12px);
+ text-decoration:none; white-space:nowrap;
  transition:color .15s var(--ease-ui,ease), background-color .15s var(--ease-ui,ease), border-color .15s var(--ease-ui,ease);
 }
-.fxn-nav a:hover { color:hsl(var(--text-strong)); }
-.fxn-nav a:focus-visible { outline:2px solid hsl(var(--primary)); outline-offset:2px; }
+.fxn-nav a:where(:not([class*="mx-"])) {
+ border-radius:var(--dx-radius,8px); color:hsl(var(--text));
+ font:600 var(--fs-tertiary)/1 var(--font-sans); letter-spacing:.14em; text-transform:uppercase;
+}
+.fxn-nav a:where(:not([class*="mx-"])):hover { color:hsl(var(--text-strong)); }
+/* THE BAR'S RING IS THE SITE'S ONE RING: the reference colour, 2px, 3px out. Inside the scene the site's focus sheet draws it (css/focus.css
+   and css/components.css, id weight), and the home's filled button wears the same ring (css/world-pages.css). The rule here says the same
+   values, so the bar has that ring before it is adopted into the scene too (it said the base colour 2px out, which the site's sheet
+   out-ranked: seen 2026-11-11 on a menu button). The site's sheet also tints a focused link's ground and ink; the two buttons keep their own
+   (css/focus.css leaves the kit's keys out of that tint: the kit lights a focused key itself) */
+.fxn-nav a:focus-visible { outline:2px solid hsl(var(--reference)); outline-offset:3px; }
 /* the current route: the base colour and a 2px line under the word */
-.fxn-nav a[aria-current="page"] { color:hsl(var(--primary)); }
-.fxn-nav a[aria-current="page"]::after { content:""; position:absolute; left:var(--sp-3,12px); right:var(--sp-3,12px); bottom:4px; height:2px; border-radius:2px; background:hsl(var(--primary)); }
+.fxn-nav a:where(:not([class*="mx-"]))[aria-current="page"] { color:hsl(var(--primary)); }
+.fxn-nav a:where(:not([class*="mx-"]))[aria-current="page"]::after { content:""; position:absolute; left:var(--sp-3,12px); right:var(--sp-3,12px); bottom:4px; height:2px; border-radius:2px; background:hsl(var(--primary)); }
 .fxn-nav-links { display:flex; align-items:center; gap:var(--sp-3,12px); }
 /* the mark and the wordmark: one link, the way home. The mark stands on the bar's left edge (no inset), a 44px target high.
    The wordmark is the brand's name (NAV.BRAND.NAME) in FXN Basalt at the scale's 18, widely tracked; a phone keeps the mark alone */
 .fxn-nav-mark { min-height:44px; padding:0; gap:var(--sp-3,12px); justify-content:flex-start; color:hsl(var(--text-strong)); }
 .fxn-nav-mark .dx-mark { background:currentColor; flex:0 0 auto; }
 .fxn-nav a.fxn-nav-mark .fxn-nav-word { font:800 var(--fs-secondary)/1 var(--font-display); letter-spacing:.3em; margin-right:-.3em; text-transform:uppercase; }
-.fxn-nav-mark[aria-current="page"]::after { content:none; }
+/* the mark and the two buttons never wear the current page's 2px line: it is the plain links' sign. (Seen 2026-11-11 on /auth and /download:
+   the line stood inside Initiate FXN ID and Get FXN Browser, because these three rules were one class weaker than the line's own rule) */
+.fxn-nav a.fxn-nav-mark[aria-current="page"]::after { content:none; }   /* the two buttons are kit keys: their ::after is the kit's lit strip, and the line's rule above leaves them out */
 @media (max-width:639.98px) { .fxn-nav-mark { min-width:44px; justify-content:center; } .fxn-nav-mark .fxn-nav-word { display:none; } }
 /* ---- The four menus (js/resolvers/header.js buildHeaderMenus) ---------------------------------
    A button with a drawn chevron opens a panel of links under it. The button wears the links' own type; the panel is the overlay surface with a
@@ -79,60 +101,202 @@ html[data-portal-ring] .fxn-nav::before { background:none; }
  transition:color .15s var(--ease-ui,ease), background-color .15s var(--ease-ui,ease);
 }
 .fxn-nav .fxn-nav-trigger:hover, .fxn-nav .fxn-nav-trigger[aria-expanded="true"] { color:hsl(var(--text-strong)); }
-.fxn-nav .fxn-nav-trigger:focus-visible { outline:2px solid hsl(var(--primary)); outline-offset:2px; }
+.fxn-nav .fxn-nav-trigger:focus-visible { outline:2px solid hsl(var(--reference)); outline-offset:3px; }
 .fxn-nav .fxn-nav-trigger[data-here] { color:hsl(var(--primary)); }
 .fxn-nav .fxn-nav-trigger[data-here]::after { content:""; position:absolute; left:var(--sp-3,12px); right:var(--sp-3,12px); bottom:4px; height:2px; border-radius:2px; background:hsl(var(--primary)); }
 .fxn-nav-chev { flex:0 0 auto; width:6px; height:6px; margin-top:-3px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(45deg); transition:transform .15s var(--ease-ui,ease); }
 .fxn-nav-trigger[aria-expanded="true"] .fxn-nav-chev { transform:rotate(-135deg); margin-top:3px; }
+/* THE PANEL HANGS UNDER ITS WORD (polish pass, 2026-11-11). Seen at 1440x900 and 1280x720: the panel's top edge stood 6px above the bar's
+   hairline, and its items' words began 5px right of the button's word. Now the panel's top is the bar's foot plus one step (the button is
+   36 high in a 64 bar, so its foot is 14px above the hairline: 14 + 4), and its left edge is pulled back by its own edge and padding, so each
+   item's first letter stands under the button's first letter. The corner is the kit's (--dx-radius) */
 .fxn-nav-panel {
- position:absolute; top:calc(100% + 8px); left:0; z-index:30; min-width:220px; padding:var(--sp-2,8px); box-sizing:border-box;
- display:flex; flex-direction:column; gap:2px; background:hsl(var(--overlay)); border:1px solid hsl(var(--border-subtle)); border-radius:8px;
+ position:absolute; top:calc(100% + (var(--fxn-nav-h) - 36px) / 2 + var(--sp-2,4px)); left:calc(-1 * var(--sp-2,4px) - 1px); z-index:30; min-width:220px; padding:var(--sp-2,4px); box-sizing:border-box;
+ display:flex; flex-direction:column; gap:var(--sp-1,2px); background:hsl(var(--overlay)); border:1px solid hsl(var(--border-subtle)); border-radius:var(--dx-radius,8px);
  box-shadow:0 18px 47px -18px hsl(var(--canvas) / .8);
 }
 .fxn-nav-panel[hidden] { display:none; }
-.fxn-nav .fxn-nav-panel a { display:flex; width:100%; box-sizing:border-box; min-height:36px; padding:0 var(--sp-3,12px); border-radius:6px; font:500 var(--fs-tertiary)/1 var(--font-sans); letter-spacing:.04em; text-transform:none; color:hsl(var(--text)); }
+.fxn-nav .fxn-nav-panel a { display:flex; width:100%; box-sizing:border-box; min-height:36px; padding:0 var(--sp-3,7px); border-radius:var(--sp-2,4px); font:500 var(--fs-tertiary)/1 var(--font-sans); letter-spacing:.04em; text-transform:none; color:hsl(var(--text)); }
 .fxn-nav .fxn-nav-panel a:hover, .fxn-nav .fxn-nav-panel a:focus-visible { color:hsl(var(--text-strong)); background:hsl(var(--text-strong) / .06); }
+/* the ring stands inside the item, so the panel's own edge never cuts it */
+.fxn-nav .fxn-nav-panel a:focus-visible, #scene .fxn-nav .fxn-nav-panel a:focus-visible { outline-offset:-2px; }
 .fxn-nav .fxn-nav-panel a[aria-current="page"] { color:hsl(var(--primary)); }
 .fxn-nav .fxn-nav-panel a[aria-current="page"]::after { content:none; }
-@media (min-width:1280px) { .fxn-nav .fxn-nav-trigger { font:500 var(--fs-secondary)/1 var(--font-sans); letter-spacing:0; text-transform:none; } .fxn-nav .fxn-nav-panel a { font-size:var(--fs-secondary); } }
-/* a phone: the panel is a stacked sheet under the bar, the width of the screen less the gutters */
+/* at the scale's 18 an item is set as the button above it is: no tracking (the 11's .04em read as loose at 18) */
+@media (min-width:1280px) { .fxn-nav .fxn-nav-trigger { font:500 var(--fs-secondary)/1 var(--font-sans); letter-spacing:0; text-transform:none; } .fxn-nav .fxn-nav-panel a { font-size:var(--fs-secondary); letter-spacing:0; } }
+/* TWO ROWS UNDER 1160px (polish pass, 2026-11-11). Seen at 390x844 on every page: one row of eight controls was 788px wide in a 390px screen,
+   so Resources was cut in half and Sign In, Get FXN Browser and Initiate FXN ID could not be reached at all. Seen at 640, 768 and 1024 wide: the
+   same row ran past the right edge (the widths are with the bar's height, above). With no new control (a menu button is the owner's pick), the
+   bar stands in two rows inside the screen: the mark, then Sign In and the two buttons at the right; under them the four menu buttons. Nothing
+   overlaps and nothing scrolls sideways. The words stay the scale's 11 in tracked capitals, as the one-row bar has them under 1280px; only a
+   phone (under 640px) sets them in sentence case with no tracking, because tracked capitals do not fit a 375px screen. Rows: 44 and 40, with
+   4 over and 4 under (92). Fits from 340px wide */
+@media (max-width:1159.98px) {
+ .fxn-nav { flex-wrap:wrap; align-content:flex-start; row-gap:0; column-gap:var(--sp-4,11px); padding-top:calc(env(safe-area-inset-top,0px) + var(--sp-2,4px)); }
+ /* the ground behind both rows is whole: the one-row bar's fade at its foot would run through the second row's words */
+ .fxn-nav::before, html:has(.auth-world) .fxn-nav::before { background:hsl(var(--canvas)); }
+ .fxn-nav-links { order:5; flex:0 0 100%; min-height:40px; justify-content:flex-start; gap:var(--sp-5,18px); }
+ .fxn-nav a.fxn-nav-mark { min-height:44px; }   /* the mark is the first row's height: a 44px target */
+ .fxn-nav .fxn-nav-trigger { padding:0 var(--sp-2,4px); }
+ .fxn-nav .fxn-nav-item:first-child .fxn-nav-trigger { padding-left:0; } .fxn-nav .fxn-nav-item:last-child .fxn-nav-trigger { padding-right:0; }
+ .fxn-nav .fxn-nav-trigger[data-here]::after { left:var(--sp-2,4px); right:var(--sp-2,4px); } .fxn-nav .fxn-nav-item:first-child .fxn-nav-trigger[data-here]::after { left:0; } .fxn-nav .fxn-nav-item:last-child .fxn-nav-trigger[data-here]::after { right:0; }
+ /* the panel hangs one step under the bar's foot (the button is 36 high in the 40 row, 6 over the hairline), under its word as on a wide view */
+ .fxn-nav-panel { top:calc(100% + 6px + var(--sp-2,4px)); left:calc(-1 * var(--sp-3,7px) - 1px); }
+ .fxn-nav .fxn-nav-item:first-child .fxn-nav-panel { left:calc(-1 * var(--sp-3,7px) - var(--sp-2,4px) - 1px); }
+ /* THE BAR'S ROOM. A page in the shared frame (.world-page, css/world-pages.css: 64px down, the one-row bar's height) starts under BOTH rows.
+    Seen at 390x844 on a topic page and on Learn after the bar became two rows: the page's tag stood at y 93, 1px under the bar's hairline. The
+    home fills the screen behind the bar and /auth sets its own room, so neither is moved */
+ #scene .world-page:not(.intro-world, .auth-world) { top:calc(var(--fxn-nav-h) + env(safe-area-inset-top,0px)); }
+}
+/* a phone: the four menu buttons are spread over the width, and the panel is a sheet under the bar, the width of the screen less the gutters */
 @media (max-width:639.98px) {
+ .fxn-nav { column-gap:var(--sp-2,4px); }
+ .fxn-nav-links { justify-content:space-between; gap:0; }
+ .fxn-nav .fxn-nav-trigger { letter-spacing:0; text-transform:none; }
  .fxn-nav-item { position:static; }
- .fxn-nav .fxn-nav-trigger { letter-spacing:.08em; padding:0 var(--sp-2,8px); }
- .fxn-nav-panel { position:fixed; top:calc(var(--dx-bar-h,52px) + env(safe-area-inset-top,0px) + 8px); left:16px; right:16px; min-width:0; }
+ .fxn-nav-panel, .fxn-nav .fxn-nav-item:first-child .fxn-nav-panel { position:fixed; top:calc(var(--fxn-nav-h) + env(safe-area-inset-top,0px) + var(--sp-2,4px)); left:max(var(--dx-gutter,18px),env(safe-area-inset-left,0px)); right:max(var(--dx-gutter,18px),env(safe-area-inset-right,0px)); min-width:0; }
 }
 @media (prefers-reduced-motion:reduce) { .fxn-nav .fxn-nav-trigger, .fxn-nav-chev { transition:none; } }
 /* who you are: Sign in, or Account once signed in (js/resolvers/header.js); it opens the right-hand cluster */
 /* No search button (audit F08, 2026-11-11): the site has no search, and the lens opened an unrelated page. Sign In now leads the right-hand cluster */
-.fxn-nav-you { margin-left:auto; }
-/* Initiate FXN ID: the bar's filled button, in the complement, as the owner's picture has it. On the home it stands beside
-   the hero's own amber button: a known second spend of the complement (law 73), the owner's call of 2026-11-11 */
-.fxn-nav a.fxn-nav-id { min-height:40px; padding:0 var(--sp-5,20px); font-weight:700; color:hsl(var(--secondary-ink,var(--text-inverse))); background:hsl(var(--secondary)); }
-.fxn-nav a.fxn-nav-id:hover { color:hsl(var(--secondary-ink,var(--text-inverse))); background:hsl(var(--secondary-600,var(--secondary))); }
-.fxn-nav-id[aria-current="page"]::after { content:none; }
+.fxn-nav-you, .fxn-nav-you-item { margin-left:auto; }
+.fxn-nav .fxn-nav-you[hidden], .fxn-nav-you-item[hidden] { display:none; }
+/* no Sign In for a visitor with no FXN ID (owner, 2026-11-14): Get FXN Browser then opens the right-hand cluster; with the account link or the
+   "who is here" menu shown, that leads it as before */
+.fxn-nav .fxn-nav-action { margin-left:auto; }
+.fxn-nav:has(.fxn-nav-you:not([hidden]), .fxn-nav-you-item:not([hidden])) .fxn-nav-action { margin-left:0; }
+/* ---- The "who is here" menu (js/resolvers/header.js buildHeaderYou; owner, 2026-11-11: "the user dropdown is missing") ----
+   A visitor with an FXN ID on this device gets a fifth menu in place of the Sign In link: the button says their name and wears the four menus'
+   button dress; the panel is the four menus' panel (.fxn-nav-panel: the same ground, edge, corner, items, hover and ring). Inside: who is here
+   (the name at the scale's 18, the state and one sentence at 11), the one action as a menu item, the network list (the wallet module's own
+   listbox, dressed at the end of this file) under a mono label, then Sign out as a menu item. The state's dot is the trust colour once signed
+   in; no amber. A long name is cut with an ellipsis and never widens the bar */
+.fxn-nav-you-name { display:block; max-width:11em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.3; }
+.fxn-nav-you-panel { width:288px; max-width:calc(100vw - 2 * var(--sp-5,18px)); }
+.fxn-nav-you-head { display:grid; gap:var(--sp-2,4px); padding:var(--sp-3,7px) var(--sp-3,7px) var(--sp-4,11px); margin-bottom:var(--sp-1,2px); border-bottom:1px solid hsl(var(--border-subtle)); }
+.fxn-nav-you-who { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 var(--fs-secondary)/1.3 var(--font-sans); color:hsl(var(--text-strong)); }
+.fxn-nav-you-state { display:flex; align-items:center; gap:var(--sp-3,7px); font:400 var(--fs-tertiary)/1.3 var(--font-mono); letter-spacing:.12em; text-transform:uppercase; color:hsl(var(--text-muted)); }
+.fxn-nav-you-state::before { content:""; flex:0 0 auto; width:7px; height:7px; border-radius:50%; background:currentColor; }
+.fxn-nav-you-item[data-you="in"] .fxn-nav-you-state { color:hsl(var(--trust,var(--success))); }
+.fxn-nav-you-line { margin:var(--sp-2,4px) 0 0; font:400 var(--fs-tertiary)/1.5 var(--font-sans); color:hsl(var(--text-muted)); white-space:normal; }
+.fxn-nav-you-net { display:grid; gap:var(--sp-2,4px); margin:var(--sp-1,2px) 0; padding:var(--sp-3,7px) 0; border-top:1px solid hsl(var(--border-subtle)); border-bottom:1px solid hsl(var(--border-subtle)); }
+.fxn-nav-you-net[hidden] { display:none; }
+/* a mono label over a group inside a panel: the network list here, this site's pages in the Products panel */
+.fxn-mega-label { padding:0 var(--sp-3,7px); font:400 var(--fs-tertiary)/1.5 var(--font-mono); letter-spacing:.12em; text-transform:uppercase; color:hsl(var(--text-muted)); white-space:nowrap; }
+.fxn-nav .fxn-nav-you-out {
+ display:flex; align-items:center; width:100%; box-sizing:border-box; min-height:36px; padding:0 var(--sp-3,7px); border:0; border-radius:var(--sp-2,4px);
+ background:none; color:hsl(var(--text)); cursor:pointer; text-align:left; font:400 var(--fs-tertiary)/1 var(--font-sans); letter-spacing:.04em;
+ transition:color .15s var(--ease-ui,ease), background-color .15s var(--ease-ui,ease);
+}
+.fxn-nav .fxn-nav-you-out:hover, .fxn-nav .fxn-nav-you-out:focus-visible { color:hsl(var(--text-strong)); background:hsl(var(--text-strong) / .06); }
+.fxn-nav .fxn-nav-you-out:focus-visible, #scene .fxn-nav .fxn-nav-you-out:focus-visible { outline:2px solid hsl(var(--reference)); outline-offset:-2px; }
+@media (min-width:1280px) { .fxn-nav .fxn-nav-you-out { font-size:var(--fs-secondary); letter-spacing:0; } }
+/* under 1160px the button stands in the bar's first row, so its panel hangs from the bar's foot (48px under the button, then one step) and keeps
+   to the button's right edge: at its left edge it ran past the screen. A phone's panel is the sheet every menu's panel is there (above) */
+@media (max-width:1159.98px) { .fxn-nav .fxn-nav-you-item .fxn-nav-panel { top:calc(100% + 48px + var(--sp-2,4px)); left:auto; right:0; } }
+@media (max-width:639.98px) { .fxn-nav .fxn-nav-you-item .fxn-nav-panel { top:calc(var(--fxn-nav-h) + env(safe-area-inset-top,0px) + var(--sp-2,4px)); left:max(var(--dx-gutter,18px),env(safe-area-inset-left,0px)); right:max(var(--dx-gutter,18px),env(safe-area-inset-right,0px)); width:auto; max-width:none; } .fxn-nav .fxn-nav-you-trigger { padding:0 var(--sp-2,4px); } .fxn-nav-you-name { max-width:7em; } }
+@media (prefers-reduced-motion:reduce) { .fxn-nav .fxn-nav-you-out { transition:none; } }
+
+/* ---- The Products panel (js/resolvers/header.js buildHeaderMega; owner, 2026-11-11: "the resolutions / products megadropdown" is missing) ----
+   The panel is the family kit's product switcher (assets/kit/defxn-components.css, .dx-switch*; its home dress is the kit's
+   [data-dx-mode="home"] rules): Find a product, the categories, the chosen category's products, the preview of the one pointed at, the keys and
+   the family home. This file only stands it in the new bar and gives it the bar's panel rule:
+     the wrapper   carries the kit bar's name and mode so the kit's home dress applies; the kit bar's own box (sticky, glass, hairline) is taken off
+     the place     under its word: its left edge is the button's (--fxn-mega-x, measured by the script when it opens), its right edge the page's
+     the panel     the menus' ground, edge, corner and shadow (not the kit's 2px base top and 12px corner); no dimming layer under it
+     the type      the scale's 11 and 18 only (the kit set the preview's name at 29) and one weight (FXN Basalt Text has one)
+     no scroll     from 1160px a row is the mark, the name, one line and the facts; its tags stand in the preview beside it, where the kit
+                   already shows the same facts, so the longest category (five products) fits a 720px-high view with no scroll
+     one column    under 1160px (the two-row bar) and on a phone: the categories, then the chosen category's products with "All categories"
+                   to go back, in a sheet under the bar that scrolls inside itself. The preview and the keys step out there, as the kit has
+                   them on a phone
+   This site's own product pages stand in the panel's first row (.fxn-mega-site), dressed as the menus' items. */
+.fxn-nav .fxn-nav-mega.dx-bar { position:relative; top:auto; z-index:auto; height:auto; min-height:0; padding:0; gap:0; flex-wrap:nowrap; background:none; -webkit-backdrop-filter:none; backdrop-filter:none; border:0; }
+.fxn-nav .fxn-nav-mega .dx-switch { display:flex; align-items:center; }
+.fxn-nav .fxn-nav-mega .dx-switch__scrim { display:none; }
+.fxn-nav .fxn-nav-mega.dx-bar .dx-switch__panel {
+ position:absolute; z-index:30; top:calc(100% + (var(--fxn-nav-h) - 36px) / 2 + var(--sp-2,4px)); left:calc(-1 * var(--sp-2,4px) - 1px); right:auto;
+ width:min(1200px, calc(100vw - var(--fxn-mega-x,221px) - var(--fxn-edge) + var(--sp-2,4px) + 1px));
+ height:min(700px, calc(100dvh - var(--fxn-nav-h) - var(--sp-6,29px))); max-height:none;
+ grid-template-columns:220px minmax(0,1fr) minmax(320px,36%); grid-template-rows:auto auto minmax(0,1fr) auto;
+ grid-template-areas:"site site site" "top top top" "rail list preview" "foot foot foot";
+ border:1px solid hsl(var(--border-subtle)); border-radius:var(--dx-radius,8px); background:hsl(var(--overlay)); box-shadow:0 18px 47px -18px hsl(var(--canvas) / .8);
+ overflow:hidden; animation:none; text-transform:none; letter-spacing:0;
+}
+.fxn-nav .fxn-nav-mega .dx-switch__panel[hidden] { display:none; }
+.fxn-nav .fxn-nav-mega .dx-switch__panel * { font-weight:400; }
+.fxn-nav .fxn-nav-mega .dx-switch__panel .dx-preview__name { font-size:var(--fs-secondary); }
+.fxn-nav .fxn-nav-mega .dx-switch__panel :is(.dx-switch__rail, .dx-switch__stage, .dx-switch__preview) { overflow:auto; scrollbar-width:thin; }
+/* THE KIT'S LINKS INSIDE THE BAR. A link in the panel is the kit's (a product's card, Open, the family home), never one of the bar's own links:
+   the bar's link rule (.fxn-nav a: one line of tracked capitals, 36 high, in a row) outranks the kit's one-class rules, so what the kit set
+   is said again here, by name */
+.fxn-nav .fxn-nav-mega .dx-switch__panel a { letter-spacing:0; text-transform:none; white-space:normal; }
+.fxn-nav .fxn-nav-mega .dx-switch__panel a::after { content:none; }
+.fxn-nav .fxn-nav-mega .dx-switch__panel a:focus-visible { outline-offset:-2px; }
+.fxn-nav .fxn-nav-mega .dx-switch__panel a.dx-product-link { display:grid; align-items:center; font:400 var(--fs-tertiary)/1.35 var(--font-sans); color:hsl(var(--text)); }
+/* Open is the bar's soft action here (the base colour, outlined, as Get FXN Browser is): the kit's home dress fills it with the complement, and
+   the complement is the page's to spend once (law 73), so the bar's panels carry none */
+.fxn-nav .fxn-nav-mega .dx-switch__panel a.dx-cta { display:flex; justify-content:center; padding:0 var(--sp-5,18px); border:1px solid hsl(var(--primary) / .55); background:none; color:hsl(var(--primary)); }
+.fxn-nav .fxn-nav-mega .dx-switch__panel a.dx-cta:is(:hover, :focus-visible) { border-color:hsl(var(--primary)); background:hsl(var(--primary) / .12); color:hsl(var(--primary)); }
+.fxn-nav .fxn-nav-mega .dx-switch__panel a.dx-switch__home { min-height:44px; padding:0 var(--sp-4,11px); color:hsl(var(--text-muted)); }
+.fxn-nav .fxn-nav-mega .dx-switch__panel a.dx-switch__home:hover { color:hsl(var(--text-strong)); }
+/* this site's pages: a label, then the links as the menus' items, in one row */
+.fxn-mega-site { grid-area:site; display:flex; align-items:center; flex-wrap:wrap; gap:var(--sp-1,2px) var(--sp-3,7px); padding:var(--sp-3,7px) var(--sp-4,11px); border-bottom:1px solid hsl(var(--border-subtle)); }
+.fxn-nav .fxn-nav-mega .fxn-mega-site a { min-height:36px; padding:0 var(--sp-3,7px); border-radius:var(--sp-2,4px); font:400 var(--fs-tertiary)/1 var(--font-sans); letter-spacing:.04em; white-space:nowrap; color:hsl(var(--text)); }
+.fxn-nav .fxn-nav-mega .fxn-mega-site a:hover, .fxn-nav .fxn-nav-mega .fxn-mega-site a:focus-visible { color:hsl(var(--text-strong)); background:hsl(var(--text-strong) / .06); }
+.fxn-nav .fxn-nav-mega .fxn-mega-site a[aria-current="page"] { color:hsl(var(--primary)); }
+@media (min-width:1280px) { .fxn-nav .fxn-nav-mega .fxn-mega-site a { font-size:var(--fs-secondary); letter-spacing:0; } }
+@media (min-width:1160px) {
+ .fxn-nav .fxn-nav-mega .dx-switch__panel .dx-row__tags { display:none; }
+ .fxn-nav .fxn-nav-mega .dx-switch__panel .dx-product-link__line { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+ .fxn-nav .fxn-nav-mega .dx-switch__panel .dx-product-link { padding:var(--sp-3,7px) var(--sp-4,11px); }
+ .fxn-nav .fxn-nav-mega .dx-switch__panel :is(.dx-lane__list, .dx-lane, .dx-resolvers, .dx-switch__results) { gap:var(--sp-3,7px); }
+ /* the preview fits its column with no scroll (measured 2026-11-11 at 1280x720: Posts and Play stood 102px too tall, and their caveat and
+    related products lay under Open). Its facts stand two pairs to a row at the scale's 11, and its inner room is one step smaller */
+ .fxn-nav .fxn-nav-mega .dx-switch__panel .dx-switch__preview { gap:var(--sp-3,7px); padding:var(--sp-4,11px); margin:var(--sp-4,11px); }
+ .fxn-nav .fxn-nav-mega .dx-switch__panel .dx-switch__preview .dx-preview__foot { bottom:calc(-1 * var(--sp-4,11px)); margin:var(--sp-2,4px) calc(-1 * var(--sp-4,11px)) calc(-1 * var(--sp-4,11px)); padding:var(--sp-3,7px) var(--sp-4,11px) var(--sp-4,11px); }
+ .fxn-nav .fxn-nav-mega .dx-switch__panel .dx-facts { grid-template-columns:max-content minmax(0,1fr) max-content minmax(0,1fr); align-items:baseline; gap:var(--sp-3,7px) var(--sp-4,11px); padding:var(--sp-3,7px) 0; }
+ .fxn-nav .fxn-nav-mega .dx-switch__panel .dx-facts dd { font-size:var(--fs-tertiary); }
+}
+/* a low view: a related product is its mark and its name; its line is in the list beside the preview */
+@media (min-width:1160px) and (max-height:820px) { .fxn-nav .fxn-nav-mega .dx-switch__panel .dx-related__line { display:none; } }
+@media (max-width:1159.98px) {
+ .fxn-nav .fxn-nav-mega.dx-bar { position:static; }
+ .fxn-nav .fxn-nav-mega .dx-switch { position:static; }
+ .fxn-nav .fxn-nav-mega.dx-bar .dx-switch__panel {
+  position:fixed; top:calc(var(--fxn-nav-h) + env(safe-area-inset-top,0px) + var(--sp-2,4px)); left:var(--fxn-edge); right:var(--fxn-edge); width:auto;
+  height:auto; max-height:calc(100dvh - var(--fxn-nav-h) - env(safe-area-inset-top,0px) - var(--sp-5,18px)); overflow:auto; overscroll-behavior:contain;
+  grid-template-columns:minmax(0,1fr); grid-template-rows:none; grid-template-areas:"site" "top" "rail" "list" "foot";
+ }
+ .fxn-nav .fxn-nav-mega .dx-switch__panel :is(.dx-switch__rail, .dx-switch__stage) { overflow:visible; border:0; }
+ .fxn-nav .fxn-nav-mega .dx-switch__panel[data-dx-depth="rail"] .dx-switch__stage, .fxn-nav .fxn-nav-mega .dx-switch__panel[data-dx-depth="stage"] .dx-switch__rail { display:none; }
+ .fxn-nav .fxn-nav-mega .dx-switch__panel :is(.dx-switch__preview, .dx-switch__keys) { display:none; }
+ .fxn-nav .fxn-nav-mega .dx-switch__panel[data-dx-depth="stage"] .dx-switch__back { display:inline-flex; }
+ .fxn-nav .fxn-nav-mega .dx-switch__panel .dx-lane__head { display:block; }
+}
+/* Initiate FXN ID and Get FXN Browser: the mech kit's plate key and inset key (js/ark/mech-map.js). Their paint, the amber fill, the mint
+   outline, the outlined state on /auth and the hover washes, left on 2026-11-13: the kit draws both keys, and its plate key lights its strip in
+   the base (mint), so the complement stays the page's one action (law 73) on every view, the home included. Here only height and room */
+.fxn-nav a.fxn-nav-id { min-height:var(--ctl-bar,36px); padding:0 var(--sp-5,20px); }
 .fxn-nav-id[hidden] { display:none; }
 /* from 1280px the bar's words are the scale's 18 in sentence case, as the picture has them at every size (audit F09: they
    turned to 11px capitals below 1400). The 1440 row is kept as it is at 1280: measured at 1280x720 on 2026-11-11 with tighter
    gaps, the row ended 216px short of the room, and the full gaps and paddings add 149px. Below 1280 the words keep the
    scale's 11 in tracked capitals */
 @media (min-width:1280px) {
- .fxn-nav a { font:500 var(--fs-secondary)/1 var(--font-sans); letter-spacing:0; text-transform:none; }
- .fxn-nav a.fxn-nav-action { font-weight:600; }
- .fxn-nav a.fxn-nav-id { font-weight:700; }
+ .fxn-nav a:where(:not([class*="mx-"])) { font:500 var(--fs-secondary)/1 var(--font-sans); letter-spacing:0; text-transform:none; }
 }
-/* the one soft action: a mint outlined button, 40 high. The page keeps the complement for its own dominant action */
-.fxn-nav a.fxn-nav-action { min-height:40px; border:1px solid hsl(var(--primary) / .55); color:hsl(var(--primary)); padding:0 var(--sp-5,20px); }
-.fxn-nav-action:hover { color:hsl(var(--primary)); background:hsl(var(--primary) / .12); border-color:hsl(var(--primary)); }
-.fxn-nav-action[aria-current="page"]::after { content:none; }
-.fxn-nav-action[aria-current="page"] { background:hsl(var(--primary) / .12); }
+/* Every control in the bar is one height, 36 (--ctl-bar, css/world-pages.css "ONE RHYTHM"): the two buttons were 40 beside links of 36 */
+.fxn-nav a.fxn-nav-action { min-height:var(--ctl-bar,36px); padding:0 var(--sp-5,20px); }
 /* a control the row fit moved out (kept for the drivers; nothing folds today) */
 .fxn-nav .header-collapsed { display:none; }
 /* the scene pattern's legacy nav child, until js/resolvers/header.js removes it on mount */
 .fxn-nav > #primary-navigation { display:none; }
+/* a phone's first row (the two rows are set with the menus above): the mark, then Sign In and the two buttons, each 36 high with less padding */
 @media (max-width:639.98px) {
- .fxn-nav { gap:var(--sp-2,8px); }
- .fxn-nav a { letter-spacing:.08em; padding:0 var(--sp-2,8px); }
- .fxn-nav a.fxn-nav-action { padding:0 var(--sp-3,12px); min-height:36px; }
+ .fxn-nav a { padding:0 var(--sp-2,4px); }
+ .fxn-nav a:where(:not([class*="mx-"])) { letter-spacing:0; text-transform:none; }
+ .fxn-nav a:is(.fxn-nav-action, .fxn-nav-id) { padding:0 var(--sp-3,7px); min-height:36px; }
  .fxn-nav a.fxn-nav-mark { padding:0; }
 }
 @media (prefers-reduced-motion:reduce) { .fxn-nav a { transition:none; } }
@@ -145,33 +309,56 @@ html[data-portal-ring] .fxn-nav::before { background:none; }
    dress (the glass, the edge, the 54px room for the gear, the family name from 860.02px) is the kit's home footer
    ([data-dx-mode="home"], moved there from this file 2026-10-28); this file places the strip and dresses this site's
    links, lines and controls in it. */
+/* THE FOOTER IN THE NEW LOOK (owner, 2026-11-11: "Footer is missing"; law: a redesign dresses, never removes). The 2026-11-09 redesign left the
+   footer as the glass bar above (14px in from the sides, 12px up, a 12px radius), which is not the new bar's look, and hid it on the home.
+   Now it is the bar's mirror: one row across the view's foot, a hairline along its top, the canvas behind it fading out upward, and its words on
+   the bar's own side edges (--fxn-edge: 58px at 1440, 51 at 1280, the logo's left edge and the status bar's). Its content is what it was
+   (js/hero-motion.js: the family name, the credit, the price, the rights line, Back) and the widths at which each part steps back are unchanged.
+   Type is the scale's 11. The settings gear leads the row: its drawing stands on the left edge, the name after it.
+   On the home the footer stands under the first screen (css/world-pages.css "the home's footer"); on every other page it is the view's last row. */
+:root { --fxn-edge:max(var(--dx-gutter,24px),env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)); --fxn-foot-h:var(--sp-7,47px); }
+@media (min-width:900px) { :root { --fxn-edge:max(40px,4vw,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)); } }
 #scene .site-footer-strip {
- position:absolute; z-index:14; left:max(14px,env(safe-area-inset-left,0px)); right:max(14px,env(safe-area-inset-right,0px)); bottom:max(12px,env(safe-area-inset-bottom,0px));
- height:44px; pointer-events:none;
+ position:absolute; z-index:14; left:0; right:0; bottom:0;
+ height:calc(var(--fxn-foot-h) + env(safe-area-inset-bottom,0px)); pointer-events:none;
 }
+#scene .site-footer-strip .dx-foot[data-dx-mode="home"] {
+ height:100%; padding:0 var(--fxn-edge) env(safe-area-inset-bottom,0px); gap:0 var(--sp-5,18px); justify-content:space-between;
+ border:0; border-top:1px solid hsl(var(--border-subtle)); border-radius:0; box-shadow:none;
+ background:linear-gradient(hsl(var(--canvas) / 0), hsl(var(--canvas)) 28%); -webkit-backdrop-filter:none; backdrop-filter:none;
+ font:400 var(--fs-tertiary)/1 var(--font-sans); color:hsl(var(--text));
+}
+/* the family name: shown at every width, after the gear (34px wide, its drawing 9px inside its box), with no divider: no links follow it today */
+#scene .site-footer-strip .dx-foot[data-dx-mode="home"] .dx-foot__name {
+ display:inline-flex; height:auto; margin:0; padding:0 0 0 var(--sp-6,29px); border:0;   /* 29: the gear's drawing is 18 wide on the edge, and the name stands 11 after it */
+ font:400 var(--fs-tertiary)/1 var(--font-sans); letter-spacing:.04em; color:hsl(var(--text));   /* --text, not --text-muted: muted read 3.5 against 1 on the home's ground (AUDIT-13); text needs 4.5 */
+}
+#scene .site-footer-strip .dx-foot[data-dx-mode="home"] .dx-foot__end { gap:var(--sp-5,18px); margin-left:auto; }
 #scene .site-footer-strip > :not([data-ark-skin-deco]) { pointer-events:auto; }   /* a card skin's pieces stay unclickable: its corners had caught footer clicks */
 #scene .site-footer-strip nav { gap:var(--sp-1); }
 #scene .site-footer-strip nav a {
  position:relative; display:inline-flex; align-items:center; height:32px; min-height:32px; padding:0 var(--sp-4); border-radius:8px;
- font:500 var(--fs-tertiary)/1 var(--dx-font-sans,var(--font-sans,sans-serif)); letter-spacing:0; text-transform:none;
+ font:500 var(--fs-tertiary)/1 var(--dx-font-sans,var(--font-sans)); letter-spacing:0; text-transform:none;
  color:hsl(var(--text-muted)); background:none; text-decoration:none; transition:color .15s var(--ease-ui), background-color .15s var(--ease-ui);
 }
 #scene .site-footer-strip nav a:hover { color:hsl(var(--text-strong)); background:hsl(var(--text-strong) / .06); }
 #scene .site-footer-strip nav a[aria-current="page"] { color:hsl(var(--text-strong)); }
 #scene .site-footer-strip nav a[aria-current="page"]::after { content:""; position:absolute; left:10px; right:10px; bottom:3px; height:2px; border-radius:2px; background:hsl(var(--primary)); }
 /* the credit and rights line join the row (css/settings.css still places them on their own) */
-#scene .site-footer-strip :is(.site-credit,.site-copyright,.site-price) { position:static; font:500 var(--fs-tertiary)/1 var(--dx-font-mono,var(--font-mono,monospace)); letter-spacing:.04em; color:hsl(var(--text-faint)); white-space:nowrap; }
-/* Back (js/hero-motion.js) closes the row: a small outlined control, the header's shape at its smaller size */
+#scene .site-footer-strip :is(.site-credit,.site-copyright,.site-price) { position:static; font:500 var(--fs-tertiary)/1 var(--dx-font-mono,var(--font-mono)); letter-spacing:.04em; color:hsl(var(--text-muted)); white-space:nowrap; }   /* --text-muted, not --text-faint (audit 7, 2026-11-13): the footer's 11 px words read 3.5:1; text needs 4.5:1 */
+/* Back (js/hero-motion.js) closes the row: the mech kit's return chip (js/ark/mech-map.js, 2026-11-13: its face, dark end caps and ink are the
+   kit's), at the bar's small height */
 #scene .site-footer-strip .hero-motion-toggle {
- position:static; display:inline-flex; align-items:center; height:30px; min-height:30px; padding:0 var(--sp-4); border:1px solid hsl(var(--border-default)); border-radius:8px;
- background:hsl(var(--surface) / .6); color:hsl(var(--text)); font:600 var(--fs-tertiary)/1 var(--dx-font-mono,var(--font-mono,monospace)); letter-spacing:.08em;
- text-transform:uppercase; white-space:nowrap; cursor:pointer; transition:color .15s var(--ease-ui), border-color .15s var(--ease-ui), background-color .15s var(--ease-ui);
-}
-#scene .site-footer-strip .hero-motion-toggle:hover { color:hsl(var(--text-strong)); border-color:hsl(var(--border-strong)); background:hsl(var(--raised)); letter-spacing:.08em; }
-/* the settings gear stands inside the bar's left end (css/settings.css owns the control; this only places and sizes it) */
-#scene .site-settings { left:calc(max(14px,env(safe-area-inset-left,0px)) + 6px); bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 5px); }
-#scene .site-settings, #scene .site-settings .settings-root { width:34px; }
-#scene .site-settings .settings-trigger { width:34px; height:34px; border-radius:8px; font-size:var(--fs-secondary); }
+ position:static; display:inline-flex; align-items:center; white-space:nowrap; cursor:pointer;
+}   /* its height, padding and label (29 high, the 11 px mono capitals) are css/mech-map.css's, one rule with /auth's "Back home" */
+/* Back's arrow is the kit's return hook glyph (.mx-glyph--undo, written by js/hero-motion.js), the one /auth's "Back home" carries; the
+   straight arrow this sheet drew as a mask left on 2026-11-13 (AUDIT-15: two return chips, two arrows). Its size and the gap are
+   css/mech-map.css's, one rule for both chips */
+/* the settings gear stands inside the bar's left end (css/settings.css owns the control; this only places and sizes it). The control is a
+   small one, 29 (--ctl-small); its drawing is 18 wide and starts on the bar's left edge (the box's 5.5 of room on each side stands outside it) */
+#scene .site-settings { left:calc(var(--fxn-edge) - 5.5px); bottom:calc((var(--fxn-foot-h) - var(--ctl-small,29px)) / 2 + env(safe-area-inset-bottom,0px)); }
+#scene .site-settings, #scene .site-settings .settings-root { width:var(--ctl-small,29px); }
+#scene .site-settings .settings-trigger { width:var(--ctl-small,29px); height:var(--ctl-small,29px); }   /* the kit's small key draws its cut */
 /* Narrower screens: the credit steps back, then the rights line, then the name; the section links and Back always stay
    (the links scroll sideways when they still do not fit). The credit shows from 1600px. */
 @media(max-width:1599.98px) { #scene .site-footer-strip .site-credit { display:none; } }
@@ -182,8 +369,6 @@ html[data-portal-ring] .fxn-nav::before { background:none; }
 @media(max-width:639.98px) { #scene .site-footer-strip .site-price { display:none; } }
 #scene .site-footer-strip .site-price[data-price-state="live"] { color:hsl(var(--text-strong)); }
 @media(max-width:760px) {
- #scene .site-footer-strip { left:8px; right:8px; bottom:8px; }
- #scene .site-settings { left:14px; bottom:13px; }
  #scene .site-footer-strip nav { overflow-x:auto; scrollbar-width:none; -webkit-mask-image:linear-gradient(90deg, #000 85%, transparent); mask-image:linear-gradient(90deg, #000 85%, transparent); }
  #scene .site-footer-strip nav a { padding:0 var(--sp-3); font-size:var(--fs-tertiary); }
  .hero-alive[data-page="zero"] .ark-hero-body { bottom:165px; }
@@ -197,7 +382,7 @@ html[data-portal-ring] .fxn-nav::before { background:none; }
 .network-option {
  display:flex; align-items:center; gap:var(--sp-3); width:100%; height:36px; padding:0 var(--sp-4);
  border:0; border-radius:6px; background:transparent; color:hsl(var(--text-muted));
- font:500 var(--fs-tertiary)/1.2 var(--font-sans,sans-serif); text-align:left; cursor:pointer;
+ font:500 var(--fs-tertiary)/1.2 var(--font-sans); text-align:left; cursor:pointer;
  transition:background-color 150ms var(--ease-ui),color 150ms var(--ease-ui);
 }
 .network-option::before { content:""; width:6px; height:6px; border-radius:50%; background:transparent; flex:0 0 auto; border:1px solid hsl(var(--text-faint)); }
@@ -205,3 +390,133 @@ html[data-portal-ring] .fxn-nav::before { background:none; }
 .network-option.is-selected { color:hsl(var(--text-strong)); background:hsl(var(--reference-100)); }
 .network-option.is-selected::before { background:hsl(var(--trust,var(--success))); border-color:hsl(var(--trust,var(--success))); }
 .network-option:focus-visible { outline:2px solid hsl(var(--reference)); outline-offset:-2px; }
+/* THE BAR, COMPACT (owner, 2026-11-12: "I want to see the home navbar redesign now compacted"). Layer: app. The one-row bar (1160px and wider)
+   is 47 high (--ctl-main, was 64) and every control in it is 29 high (--ctl-small, was 36): the mark, the four menu words, Sign In and the two
+   buttons. The parts stand 18 apart (was 29), the menu words 7 apart with 7 inside (was 12 and 12), the buttons keep 18 inside (11 was tried: the words stood on the edge).
+   The type does not change: 18 for the words and the buttons. The rows inside an open panel keep their own height. The two-row bar under
+   1160px is not touched here */
+@media (min-width:1160px) {
+ :root { --fxn-nav-h:var(--ctl-main,47px); }
+ .fxn-nav { gap:var(--gap-group,18px); }
+ .fxn-nav-links { gap:var(--sp-3,7px); }
+ .fxn-nav a:not(.fxn-nav-panel a, .dx-switch__panel a), .fxn-nav .fxn-nav-trigger, .fxn-nav a.fxn-nav-mark { min-height:var(--ctl-small,29px); }
+ .fxn-nav a:not(.fxn-nav-panel a, .dx-switch__panel a, .fxn-nav-mark, .fxn-nav-action, .fxn-nav-id), .fxn-nav .fxn-nav-trigger { padding:0 var(--sp-3,7px); }
+ .fxn-nav a:is(.fxn-nav-action, .fxn-nav-id) { min-height:var(--ctl-small,29px); padding:0 var(--gap-group,18px); }
+ .fxn-nav a[aria-current="page"]::after, .fxn-nav .fxn-nav-trigger[data-here]::after { left:var(--sp-3,7px); right:var(--sp-3,7px); bottom:0; }
+ /* THE BAR IS APP CHROME (AGENTS.md "Dead Ark UI System": glass panels, quiet chrome; design laws 23 and 53: navigation is infrastructure and
+    grows quieter with repetition). Audit of 2026-11-12, each line a defect seen in the real page:
+    - the bar had no ground of its own, so the hero's words and the 3D ran under its words on scroll: it is glass now, the canvas at .72 behind a blur;
+    - the two buttons asked for weights 600 and 700, and FXN Basalt Text ships one weight (400), so the browser drew a fake bold: every word of the
+      bar is the face's real 400 now;
+    - "where you are" was a 2px line under the word, inside the bar: it stands ON the bar's hairline now, so the bar's edge itself marks the place;
+    - the open menus were a flat block 4px under the bar with 4px padding (off the steps): they stand 7 under the bar, 7 inside, rows 36, on the overlay ground;
+    - the chevron stood 4px from its word: 7 */
+ .fxn-nav { background:hsl(var(--canvas) / .72); -webkit-backdrop-filter:blur(18px) saturate(1.3); backdrop-filter:blur(18px) saturate(1.3); }
+ .fxn-nav a:where(:not([class*="mx-"])), .fxn-nav .fxn-nav-trigger { font-weight:400; }
+ .fxn-nav .fxn-nav-trigger { gap:var(--sp-3,7px); }
+ .fxn-nav a:not(.fxn-nav-panel a, .dx-switch__panel a, .fxn-nav-mark, .fxn-nav-action, .fxn-nav-id)[aria-current="page"]::after, .fxn-nav .fxn-nav-trigger[data-here]::after { bottom:calc((var(--ctl-small,29px) - var(--fxn-nav-h)) / 2 - 1px); border-radius:0; }
+ .fxn-nav-panel { top:calc(100% + (var(--fxn-nav-h) - var(--ctl-small,29px)) / 2 + var(--sp-3,7px)); left:calc(-1 * var(--sp-3,7px) - 1px); padding:var(--sp-3,7px); gap:0;
+  background:hsl(var(--overlay)); border-color:hsl(var(--text-strong) / .12); }   /* a solid ground: at .86 and at .97 the page's words read through the panel (seen 2026-11-12) */
+ .fxn-nav .fxn-nav-panel a { min-height:var(--ctl-bar,36px); padding:0 var(--sp-3,7px); border-radius:var(--corner-ctl,8px); }
+ .fxn-nav .fxn-nav-mega.dx-bar .dx-switch__panel { top:calc(100% + (var(--fxn-nav-h) - var(--ctl-small,29px)) / 2 + var(--sp-3,7px)); }
+}
+/* THE BAR WEARS THE PRODUCTS PANEL'S DRESS (owner, 2026-11-12: "the navbar needs a full redesign to follow the megadropdown branding"; before
+   it: "the nav looks nothing like my mega menu"). Layer: app. The Products panel is the product kit's switcher (assets/kit/defxn-components.css).
+   The bar and the three small menus were dressed by hand, apart from it, so one bar showed two designs. Every rule below names the kit rule it
+   follows. The kit's washes are scoped to its own panel (.dx-switch__panel: --dx-wash .05, --dx-wash-2 .08), so the bar carries the same two
+   values under its own names; when the kit lifts them to :root, read the kit's and delete these two lines.
+   - the ground: the panel's own (--overlay), solid, so the bar and an open panel are one surface. This supersedes the glass ground above;
+   - the menu words and Sign In: the kit's rail item (.dx-switch__tab): muted ink, a wash on hover, and for the open menu or the current page
+     the mint tint, mint ink and the 3px mint edge. The line under the word is gone: one sign for "here", the kit's;
+   - the three small menus: the Products panel's shell (edge, corner, shadow, ground), and each link is the kit's product row
+     (.dx-product-link): a wash tile with a hairline edge, the mark on its own tile, the name, the chevron; the current page wears the tint.
+   Not built here: a row's one line and its facts line. They need script, and js/resolvers/header.js stands 81 bytes under its budget */
+.fxn-nav { --bar-wash:hsl(var(--text-strong) / .05); --bar-wash-2:hsl(var(--text-strong) / .08); --bar-tint:hsl(var(--primary) / var(--hx-tint,.12)); }
+/* THE BAR IN THE KIT'S OWN BAR DRESS (owner, 2026-11-12, on a picture of the bar: "redesign this now"). The picture showed loose words on a flat
+   strip and, on Products, a tint with a mint edge on its left side only: a rail item's sign out of its rail. The product kit has its own bar
+   (assets/kit/defxn-components.css .dx-bar, .dx-bar__nav, .dx-switch__trigger), and this bar now takes it, from 1160px wide:
+   - the ground: the kit bar's (.dx-bar): the canvas at .84 behind a 16px blur, the hairline under it;
+   - the four menu words: ONE segmented strip (.dx-bar__nav): an edge round the whole strip, 1px seams in the edge colour, each word on the
+     surface, the outer corners rounded. Hover and an open menu: the raised step and strong ink. Where you are: the raised step, strong ink and
+     the kit's 2px bar inset at the foot, in mint (the panels' one accent);
+   - Sign In: the kit's switcher trigger (.dx-switch__trigger): the surface with the edge, strong ink;
+   - the chevrons: the kit's muted chevron, turned on open;
+   - Get FXN Browser and Initiate FXN ID keep their roles (mint outline, amber fill) at the strip's height and the kit's corner.
+   Under 1160px the bar keeps its two rows (above) */
+.fxn-nav .fxn-nav-trigger, .fxn-nav a.fxn-nav-you { color:hsl(var(--text-muted)); transition:background var(--dx-t,.16s ease), color var(--dx-t,.16s ease); }
+.fxn-nav .fxn-nav-trigger:hover, .fxn-nav .fxn-nav-trigger[aria-expanded="true"], .fxn-nav a.fxn-nav-you:hover { color:hsl(var(--text-strong)); }
+.fxn-nav .fxn-nav-trigger .fxn-nav-chev { color:hsl(var(--text-faint,var(--text-muted))); }
+.fxn-nav .fxn-nav-trigger:is(:hover, [aria-expanded="true"]) .fxn-nav-chev { color:inherit; }
+@media (min-width:1160px) {
+ .fxn-nav { background:hsl(var(--canvas) / .84); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); border-bottom:1px solid hsl(var(--border-subtle)); gap:var(--gap-group,18px); }
+ .fxn-nav a.fxn-nav-mark { margin-right:var(--sp-3,7px); }
+ .fxn-nav .fxn-nav-links { display:flex; align-items:stretch; gap:1px; height:var(--ctl-small,29px); padding:0; box-sizing:border-box;
+  border:1px solid var(--dx-edge,hsl(var(--border-strong))); border-radius:var(--dx-radius,8px); background:var(--dx-edge,hsl(var(--border-strong))); }
+ .fxn-nav .fxn-nav-links > .fxn-nav-item { display:flex; align-items:stretch; }
+ .fxn-nav .fxn-nav-links .fxn-nav-trigger { min-height:0; height:100%; padding:0 var(--sp-4,11px); border-radius:0; background:hsl(var(--surface)); box-shadow:none; }
+ .fxn-nav .fxn-nav-links > :first-child .fxn-nav-trigger { border-radius:7px 0 0 7px; }
+ .fxn-nav .fxn-nav-links > :last-child .fxn-nav-trigger { border-radius:0 7px 7px 0; }
+ .fxn-nav .fxn-nav-links .fxn-nav-trigger:is(:hover, [aria-expanded="true"], [data-here]) { background:hsl(var(--raised)); color:hsl(var(--text-strong)); }
+ .fxn-nav .fxn-nav-links .fxn-nav-trigger[data-here]::after { content:""; position:absolute; left:var(--sp-4,11px); right:var(--sp-4,11px); bottom:3px; height:2px; border-radius:2px; background:hsl(var(--primary)); }
+ .fxn-nav a.fxn-nav-you { min-height:var(--ctl-small,29px); padding:0 var(--sp-4,11px); border:1px solid var(--dx-edge,hsl(var(--border-strong))); border-radius:var(--dx-radius,8px); background:hsl(var(--surface)); color:hsl(var(--text-strong)); box-shadow:none; }
+ .fxn-nav a.fxn-nav-you:hover, .fxn-nav a.fxn-nav-you[aria-current="page"] { background:hsl(var(--raised)); border-color:hsl(var(--border-strong)); }
+ .fxn-nav a.fxn-nav-you[aria-current="page"]::after { content:none; }
+}
+/* NETWORK, DEVELOPERS AND RESOURCES ARE FULL PANELS (owner, 2026-11-12, option B). js/resolvers/header-rich.js rebuilds each in the kit's
+   switcher parts and gives it .dx-switch__panel inside a .fxn-nav-mega wrapper, so every rule above for the Products panel dresses it too.
+   Only what is theirs stands here: the place, the size and the grid (no rail: a menu of two to five pages has no categories), the menu's own
+   word in the top row, and the tile's ring number */
+.fxn-nav .fxn-nav-item.fxn-nav-mega:not(.dx-bar) > .dx-switch__panel {
+ position:absolute; z-index:30; top:calc(100% + (var(--ctl-main,47px) - var(--ctl-small,29px)) / 2 + var(--sp-3,7px)); left:calc(-1 * var(--sp-2,4px) - 1px); right:auto;
+ width:min(860px, calc(100vw - var(--fxn-menu-x,560px) - max(40px,4vw) + var(--sp-2,4px) + 1px)); height:auto; max-height:min(700px, calc(100dvh - var(--fxn-nav-h) - var(--sp-6,29px)));
+ grid-template-columns:minmax(0,1fr) minmax(300px,40%); grid-template-rows:auto minmax(0,1fr) auto; grid-template-areas:"top top" "list preview" "foot foot";
+ border:1px solid hsl(var(--border-subtle)); border-radius:var(--dx-radius,8px); background:hsl(var(--overlay)); box-shadow:0 18px 47px -18px hsl(var(--canvas) / .8);
+ overflow:hidden; animation:none; text-transform:none; letter-spacing:0;
+}
+.fxn-nav .fxn-nav-item.fxn-nav-mega:not(.dx-bar) > .dx-switch__panel[hidden] { display:none; }
+.fxn-nav .fxn-nav-mega:not(.dx-bar) .dx-switch__preview { display:grid; }
+.fxn-nav .fxn-nav-mega .fxn-menu-head { margin:0; padding:0 var(--sp-3,7px); font:400 var(--fs-tertiary)/1.2 var(--font-mono); letter-spacing:.2em; text-transform:uppercase; color:hsl(var(--text-muted)); }
+.fxn-nav .fxn-nav-mega .fxn-menu-place { font:400 var(--fs-secondary)/1 var(--font-mono); color:hsl(var(--text-strong)); }
+.fxn-nav .fxn-nav-mega .dx-row__mark .dx-mark, .fxn-nav .fxn-nav-mega .dx-preview__tile .dx-mark { width:28px; height:28px; }
+/* a narrow window: the panel is a sheet under the bar, the whole width, its rows only (as the Products panel is on a phone) */
+@media (max-width:1159.98px) {
+ .fxn-nav .fxn-nav-item.fxn-nav-mega:not(.dx-bar) > .dx-switch__panel { position:fixed; top:calc(var(--fxn-nav-h) + env(safe-area-inset-top,0px) + var(--sp-2,4px)); left:max(var(--dx-gutter,18px),env(safe-area-inset-left,0px)); right:max(var(--dx-gutter,18px),env(safe-area-inset-right,0px)); width:auto;
+  grid-template-columns:minmax(0,1fr); grid-template-areas:"top" "list"; overflow:auto; }
+ .fxn-nav .fxn-nav-mega:not(.dx-bar) :is(.dx-switch__preview, .dx-switch__foot) { display:none; }
+}
+/* THE BAR AS THE OWNER'S PICTURE (owner, 2026-11-12, a picture of a bar: "it should be like this"). This supersedes the same day's floating
+   panel and joined strip. What the picture shows, from 1160px wide:
+   - one thin strip across the page on the dark ground, no edge round it, no hairline;
+   - the wordmark in lower case, heavy, untracked;
+   - the menu words as plain words, quiet ink, wide apart, with no box, no seam and no chevron (each still opens its panel);
+   - on the right two pills: an outlined one in light ink with an arrow, and a filled one in mint with dark ink.
+   Here: Get FXN Browser is the outlined pill, Initiate FXN ID the filled mint pill. Sign In stands as a plain word before them, like the menu words.
+   The words are the site's own (NAV.*); the picture's words are not copied */
+@media (min-width:1160px) {
+ /* 2026-11-12, the owner's full home picture (it supersedes the small bar picture where they differ): no band behind the bar (the old strip's
+    fade from the canvas stays, so a word never stands on the 3D), the wordmark in tracked capitals, a hairline after it, the menu words in the
+    strong ink, a chevron on Products only, and a corner arrow on Get FXN Browser */
+ :root { --fxn-nav-h:calc(var(--ctl-main,47px) + var(--gap-group,18px)); }   /* round 1 of the audit: the picture's bar centres at 32 of 900 */
+ .fxn-nav { background:none; -webkit-backdrop-filter:none; backdrop-filter:none; border-bottom:0; gap:var(--sp-6,29px); }
+ .fxn-nav a.fxn-nav-mark, .fxn-nav a.fxn-nav-mark:hover { color:hsl(var(--text-strong)); }
+ .fxn-nav a.fxn-nav-mark .dx-mark { width:29px; height:29px; }
+ .fxn-nav a.fxn-nav-mark { margin-right:var(--sp-6,29px); }
+ .fxn-nav a.fxn-nav-mark::after { content:""; position:absolute; left:auto; right:calc(-1 * var(--sp-6,29px)); top:50%; bottom:auto; width:1px; height:var(--ctl-small,29px); border-radius:0; transform:translateY(-50%); background:hsl(var(--text-strong) / .28); }
+ .fxn-nav a.fxn-nav-mark .fxn-nav-word { font:900 var(--fs-secondary)/1 var(--font-display); letter-spacing:.3em; margin-right:-.3em; text-transform:uppercase; }
+ .fxn-nav .fxn-nav-links { margin-left:var(--sp-3,7px); }
+ .fxn-nav .fxn-nav-links { gap:var(--sp-6,29px); height:auto; border:0; border-radius:0; background:none; }
+ .fxn-nav .fxn-nav-links .fxn-nav-trigger, .fxn-nav .fxn-nav-links > :is(:first-child, :last-child) .fxn-nav-trigger, .fxn-nav a.fxn-nav-you {
+  height:auto; min-height:var(--ctl-small,29px); padding:0; border:0; border-radius:0; background:none; box-shadow:none; color:hsl(var(--text-strong) / .9); }
+ .fxn-nav .fxn-nav-links .fxn-nav-trigger:is(:hover, [aria-expanded="true"]), .fxn-nav a.fxn-nav-you:hover { background:none; color:hsl(var(--text-strong)); }
+ .fxn-nav .fxn-nav-links .fxn-nav-trigger[data-here], .fxn-nav a.fxn-nav-you[aria-current="page"] { background:none; color:hsl(var(--primary)); }
+ .fxn-nav .fxn-nav-links .fxn-nav-trigger[data-here]::after { content:none; }
+ .fxn-nav .fxn-nav-chev { display:none; }
+ .fxn-nav .fxn-nav-trigger[data-header-item="products"] .fxn-nav-chev { display:inline-block; margin-left:var(--sp-2,4px); }
+ .fxn-nav a:is(.fxn-nav-action, .fxn-nav-id) { min-height:var(--ctl-small,29px); padding:0 var(--sp-4,11px); margin-left:calc(var(--gap-group,18px) - var(--sp-6,29px)); }   /* the right group stands 18 apart (the bar's gap is 29) */   /* 11 a side: the picture's pills are close round their words */
+ /* the two pills' paint (the outline, the mint fill, the washes) and their drawn corner arrows left on 2026-11-13: they are the mech kit's
+    inset key and plate key (js/ark/mech-map.js), and a key's ::after is the kit's lit strip */
+ /* with no Sign In (owner, 2026-11-14: "the two core btns need to stay at the right corner"), Get FXN Browser leads the right group and is
+    pushed to the right edge; with the account link or menu shown, that leads instead and the 18 apart rule above holds */
+ .fxn-nav a.fxn-nav-action { margin-left:auto; }
+ .fxn-nav:has(.fxn-nav-you:not([hidden]), .fxn-nav-you-item:not([hidden])) a.fxn-nav-action { margin-left:calc(var(--gap-group,18px) - var(--sp-6,29px)); }
+}

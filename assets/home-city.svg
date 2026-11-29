@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-265 0 2500 900" preserveAspectRatio="none">
+  <!-- ROUND 10 (audit): four broad slabs a side (about 3x the old width), each in three tones (top #8c9a9d, lit face #6f7a7d, dark side #3c4a4e) with a 3 px #0d0f10
+       outline like the 3D's, caps in the theme's two colours (mint = the primary token, hsl 159 93% 66% = #58F9C1; orange = the secondary token, hsl 34 100% 55% = #FF9C1A; an SVG used as a
+       background cannot read CSS variables, so the literals follow css/world-pages.css). Tallest slab A runs x 700-826 only (the headline ends at x 696); slab C starts at
+       x 500, 12 px right of the buttons. The sheet now lies over the stage in the normal blend (css/world-pages.css "HOME ROUND 10"): a dark outline cannot show under
+       "lighten". The orbit's oval joins the cut mask so no slab covers it. Every foot stands on one 3 px ground line at y 450, drawn once in the half and mirrored.
+       Round 11: the sheet is 2500 wide (x -265 to 2235, 265 of bleed a side about the axis x 985) and is drawn into a box that follows the 3D's scale, so the cut
+       holes land on the ring, orbit and platform at every viewport (css/world-pages.css "HOME ROUND 11"). Measured at 1280x720 (nyc-68): the 3D is the 1440x900 picture
+       scaled by min(H, W / 1.6) / 900 from the top edge, its axis at 68.4% of the width.
+       Older note (round 7): the home's city and ground (owner, 2026-11-12, picture ref3; five slabs a side, an exactly mirrored ground).
+       Geometry: the left half is drawn once; the right half is the same group mirrored about the portal's axis (x 985 = 68.4% of 1440), so both sides match exactly.
+       Five slabs a side stand on the horizon (y 450 = 50%): faces #6f7a7d (lit front) and #3c4a4e (shade toward the ring), a lighter top #8c9a9d, mint or orange caps. Tops are
+       square and not faded. Heights 340, 150, 110, 70 and 54 (a taller slab left of x 700 would stand in the headline's lines, which end at x 696 for y 160-280; the
+       subtitle and buttons end at x 492, so the three outer slabs stand under y 300 only). The cut mask keeps a clear gap round the ring (r 232 against its 215) and the platform.
+       The ground is one plane #34464B from the horizon (y 450) to y 576, fading out downward. Its opacity rises from x 648 (45%) to x 763 (53%) on the left and, mirrored
+       about x 985, falls from x 1207 to x 1322 on the right, so no line runs out to the right edge. It lies over the 3D frame with mix-blend-mode: lighten (css/world-pages.css
+       "THE GLASS CITY"), so wherever the portal and platform are brighter they win. -->
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="648" y1="0" x2="763" y2="0"><stop offset="0" stop-color="#4F666B" stop-opacity="0"/><stop offset="1" stop-color="#4F666B"/></linearGradient>
+    <linearGradient id="e" gradientUnits="userSpaceOnUse" x1="648" y1="0" x2="763" y2="0"><stop offset="0" stop-color="#7d969b" stop-opacity="0"/><stop offset="1" stop-color="#7d969b"/></linearGradient>
+    <!-- the platform's rim: an oval of 354 by 86 at x 971, y 497 (measured in nyc-40); the ring: a circle of 215 at x 985, y 262, kept clear to 232 -->
+    <mask id="cutg" maskUnits="userSpaceOnUse" x="-265" y="0" width="2500" height="900"><rect x="-265" width="2500" height="900" fill="#fff"/><circle cx="985" cy="290" r="220" fill="#000"/><ellipse cx="985" cy="500" rx="435" ry="52" fill="#000"/></mask>
+    <!-- Round 12 (the 3D's new portal, measured at 1440x900): the disc is a circle of 210.9 at (984.4, 286.4), cut to r 223 (a 12 px gap); the orbit is an open hoop
+         from x 685 to 1284, so only its band is cut (a 26 px stroke on an oval of 300 by 66 at y 296) and towers show through its inside; the platform is an oval of
+         about 400 by 58 at y 526, cut to 412 by 72 -->
+    <mask id="cut" maskUnits="userSpaceOnUse" x="-265" y="0" width="2500" height="900"><rect x="-265" width="2500" height="900" fill="#fff"/><circle cx="985" cy="299.5" r="210" fill="#000"/><ellipse cx="985" cy="299" rx="266" ry="116" fill="none" stroke="#000" stroke-width="8"/><ellipse cx="985" cy="500" rx="435" ry="52" fill="#000"/></mask>
+    <!-- Round 17: cuts re-measured in nyc-150 (1440x900, the generated bond ring): ring outer circle (984.5, 289.5) r 211.5, cut r 220 (+8); hoop centre line oval (985, 299)
+         270 by 116 with a 6 px mint band, cut as a 14 px stroke (+4 a side); platform outline x 556-1413 at y 500, front rim y 546, oval (985, 500) 428.5 by 46, cut 435 by 52 (+6). -->
+    <!-- Round 15 (superseded by round 17): cuts were measured in nyc-134. -->
+
+    <!-- Round 13: one flat ground #25363B from the horizon to y 600, full width (the half runs from -265 to the axis, the mirror the rest); it fades to the page's colour
+         in the mask "fade" below. No light edge line: the old one (#7d969b at y 450) crossed the portal's tiles. -->
+    <!-- Round 14 (reference ref3): the floor is a slab #586b71 with hard edges, from the horizon (y 450) to a front edge at 59% of the height (y 531) on the axis
+         and 65% (y 585) from x 530 outward (x 530 is where the mirror meets the right page edge at 1440); no fade. The horizon line is gone; the towers carry their own outline. -->
+    <!-- Round 15: the floor was a light slab that read as a wall. It is now a quiet dark ground (#25363B) that fades to nothing toward the page edge (x 0 to 330)
+         and toward the bottom (y 470 to 590), so it only gives the towers and the platform something to stand on; no hard band edge. -->
+    <linearGradient id="gh" gradientUnits="userSpaceOnUse" x1="470" y1="0" x2="700" y2="0"><stop offset="0" stop-color="#25363B" stop-opacity="0"/><stop offset="1" stop-color="#25363B"/></linearGradient>
+    <linearGradient id="gvg" gradientUnits="userSpaceOnUse" x1="0" y1="470" x2="0" y2="590"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+    <mask id="gv" maskUnits="userSpaceOnUse" x="-265" y="0" width="2500" height="900"><rect x="-265" y="440" width="2500" height="160" fill="url(#gvg)"/></mask>
+    <g id="gnd"><rect x="-265" y="450" width="1250" height="150" fill="url(#gh)"/></g>
+    <g id="half">
+      <!-- Round 16: a second, darker row behind (#22383E), bases 20-30 px above the front row's, for depth; x 706 or more beside the headline (it ends at x 694 for y 160-280) -->
+      <g stroke="#162a2f" stroke-width="1" stroke-linejoin="round" fill="#22383E">
+        <path d="M604 326h28V430h-28z"/><path d="M706 240h24V428h-24z"/>
+      </g>
+      <!-- Round 14: fronts 40% and sides 60% of each footprint (the footprint is the round-13 front plus side, left edge and right edge unchanged), outline 1.5 -->
+      <g stroke="#0d0f10" stroke-width="1.5" stroke-linejoin="round">
+      <!-- Round 12: every x is the round-10 x scaled by 0.9 about the axis (x' = 985 + 0.9 (x - 985)); stripes stand on the roof edge. -->
+      <!-- T2: the far tall tower, top y 100 (round 13: the caps stand below the nav's fade), front x 818.5 w 59.4 (shade #173339 at the foot) -->
+      <!-- Round 16: the tall pair runs up to y 0 behind the nav's solid band (its caps would stand under that band, so they are gone); its lit face is #68808A like the mid towers -->
+      <path d="M818.5 0h31V450h-31z" fill="#68808A"/><path d="M849.5 0l46.4 0V450h-46.4z" fill="#34474D"/>
+      <path d="M818.5 150h31M818.5 260h31M818.5 360h31" stroke="#5a7079" stroke-width="1" fill="none"/>
+      <!-- Round 14: T1 (the second roof over A) is deleted -->
+      <!-- A: front x 728.5 w 86.4, side 27, top y 96 (354 tall), mint cap; 33 px right of the headline's end (x 695) -->
+      <path d="M700 96h45.4V450H700z" fill="#68808A"/><path d="M745.4 96l68 0V450h-68z" fill="#34474D"/><path d="M700 96h113.4v5H700z" fill="#58F9C1" stroke="none"/>
+      <path d="M700 120h45.4M700 230h45.4M700 340h45.4M722.7 101V450" stroke="#5a7079" stroke-width="1" fill="none"/><path d="M745.4 180h68M745.4 300h68" stroke="#2c3d42" stroke-width="1" fill="none"/>
+      <!-- C: front x 548.5 w 66.6, side 25.2, top y 352 (98 tall), mint cap; 61 px right of the buttons at 1440, 44 at 1280 -->
+      <path d="M548.5 352h36.7V450h-36.7z" fill="#62767D"/><path d="M548.5 395h36.7M548.5 425h36.7M566 352V450" stroke="#56696f" stroke-width="1" fill="none"/><path d="M585.2 352l55.1 -8V450h-55.1z" fill="#34474D"/><path d="M548.5 352h36.7l55.1 -8h-36.7z" fill="#A4A4A3"/><path d="M548.5 353.5h36.7v5h-36.7z" fill="#58F9C1" stroke="none"/>
+      <!-- B: front x 629.5 w 93.6, side 32.4, top y 300 (150 tall), orange cap -->
+      <path d="M629.5 300h50.4V450h-50.4z" fill="#62767D"/><path d="M629.5 350h50.4M629.5 400h50.4M655 300V450" stroke="#56696f" stroke-width="1" fill="none"/><path d="M679.9 300l75.6 -11V450h-75.6z" fill="#34474D"/><path d="M629.5 300h50.4l75.6 -11h-50.4z" fill="#A4A4A3"/><path d="M629.5 301.5h50.4v5h-50.4z" fill="#FB9C63" stroke="none"/>
+      <!-- E: front x 742.9 w 59.4, side 21.6, top y 396 (54 tall), orange cap, the one nearest the ring -->
+      <path d="M742.9 396h32.4V450h-32.4z" fill="#62767D"/><path d="M775.3 396l48.6 -7V450h-48.6z" fill="#34474D"/><path d="M742.9 396h32.4l48.6 -7h-32.4z" fill="#A4A4A3"/><path d="M742.9 397.5h32.4v5h-32.4z" fill="#FB9C63" stroke="none"/>
+      </g>
+    </g>
+  </defs>
+  <!-- the ground: one plane from the horizon (y 450) with a 1 px lighter edge, fading out by y 576; the right half is the left mirrored about x 985 -->
+  <g mask="url(#gv)"><g mask="url(#cutg)">
+    <use href="#gnd"/>
+    <use href="#gnd" transform="translate(1970 0) scale(-1 1)"/>
+  </g></g>
+  <g mask="url(#cut)">
+    <g id="towers">
+      <use href="#half"/>
+      <use href="#half" transform="translate(1970 0) scale(-1 1)"/>
+    </g>
+  </g>
+</svg>

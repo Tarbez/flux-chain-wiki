@@ -28,7 +28,7 @@
 
 /* Base link ink. Zero specificity, so every component below wins; without it
    unstyled anchors fell back to the browser's own periwinkle link color. */
-:where(#scene) :where(a) {color:hsl(var(--reference));}
+:where(#scene) :where(a:not([class*="mx-"])) {color:hsl(var(--reference));}   /* a mech kit part (js/ark/mech-map.js) takes the kit's ink */
 
 /* solid --------------------------------------------------------------------- */
 #scene :is(

@@ -48,7 +48,10 @@ ArkUI.storyScripts = ArkUI.blockScripts.concat([ArkUI.glossaryScript, 'js/pages/
    before css/components.css (which decides interactive paint), as it did. A new sheet goes where it
    belongs in it; `--write` places an unlisted one before css/ark-blocks.css. */
 ArkUI.styleOrder = [
-  'css/themes.css', 'assets/kit/defxn-fonts.css', 'assets/kit/defxn-components.css',
+  /* the mech kit (assets/kit/defxn-mech.css) stands with the other kit sheets, BEFORE the sheets of the site: its parts draw their paint at no
+     weight, and a site rule of the same weight that places or sizes a part (display, padding, height) comes later and wins, so layout stays
+     the site layout. No apostrophe in a comment of this list: scripts/build-shell.cjs reads the names between single quotes */
+  'css/themes.css', 'assets/kit/defxn-fonts.css', 'assets/kit/defxn-components.css', 'assets/kit/defxn-mech.css',
   'css/fallback.css', 'css/studio.css', 'css/hero-motion.css',
   'css/navigation.css', 'css/focus.css', 'css/settings.css', 'css/page-layout.css', 'css/home.css',
   'css/resolver-guide.css', 'css/site-direction.css', 'css/experience.css', 'css/explorer.css',
@@ -58,7 +61,9 @@ ArkUI.styleOrder = [
   'css/story-diagrams.css', 'css/color-system.css', 'css/brand-identity.css',
   'css/how-overview.css', 'css/explorer-observatory.css', 'css/explore-story.css', 'css/authorization-dialog.css',
   'css/download.css', 'css/home-swiss.css',
-  'assets/kit/defxn-marks.data.css', 'css/world.css', 'css/world-pages.css', 'css/space-frame.css', 'css/world-chain.css', 'css/world-identity.css', 'css/world-measure.css', 'css/world-stats.css', 'css/world-works.css', 'css/world-minute.css', 'css/nft-card.css', 'css/skin-site.css', 'css/resolutions-one.css', 'css/notes-one.css', 'css/stats-one.css', 'css/cutouts.css', 'css/world-minute.css', 'css/auth.css', 'css/chain-one.css', 'css/lattice.css', 'css/space-home.css', 'css/works-one.css', 'css/motion.css', 'css/ark-blocks.css', 'css/block-page.css', 'css/components.css',
+  'assets/kit/defxn-marks.data.css', 'css/world.css', 'css/world-pages.css', 'css/space-frame.css', 'css/world-chain.css', 'css/world-identity.css', 'css/world-measure.css', 'css/world-stats.css', 'css/world-works.css', 'css/world-minute.css', 'css/nft-card.css', 'css/skin-site.css', 'css/resolutions-one.css', 'css/notes-one.css', 'css/stats-one.css', 'css/cutouts.css', 'css/world-minute.css', 'css/auth.css', 'css/chain-one.css', 'css/lattice.css', 'css/space-home.css', 'css/works-one.css', 'css/motion.css', 'css/loader-pick.css', 'css/loader-plaza.css', 'css/ark-blocks.css', 'css/block-page.css', 'css/components.css',
+  /* the site numbers for the mech kit parts (js/ark/mech-map.js says which class wears which part): last, over every sheet */
+  'css/mech-map.css',
   /* the editor's Kit (cms-preview only): last, over the blocks it shows */
   'css/ark-blocks-groups.css', 'css/kit.css', 'css/kit-boards-a.css', 'css/kit-boards-b.css'
 ];
@@ -67,18 +72,17 @@ ArkUI.styleOrder = [
    change a page's scripts or a stylesheet's selectors and regenerate. shared = linked in index.html (every route
    needs it); modules = what a page module adds, in cascade order (ArkUI.styleOrder). The header of that script says how. */
 ArkUI.pageStyles = {
-  shared: ['css/themes.css', 'assets/kit/defxn-fonts.css', 'assets/kit/defxn-components.css', 'css/fallback.css', 'css/studio.css', 'css/hero-motion.css', 'css/navigation.css', 'css/focus.css', 'css/settings.css', 'css/page-layout.css', 'css/home.css', 'css/site-direction.css', 'css/experience.css', 'css/home-drafting.css', 'css/lifecycle.css', 'css/reference.css', 'css/resolutions.css', 'css/icons.css', 'css/story-diagrams.css', 'css/color-system.css', 'css/brand-identity.css', 'css/how-overview.css', 'css/authorization-dialog.css', 'css/home-swiss.css', 'assets/kit/defxn-marks.data.css', 'css/world.css', 'css/world-pages.css', 'css/space-frame.css', 'css/lattice.css', 'css/motion.css', 'css/ark-blocks.css', 'css/components.css'],
+  shared: ['css/themes.css', 'assets/kit/defxn-fonts.css', 'assets/kit/defxn-components.css', 'assets/kit/defxn-mech.css', 'css/fallback.css', 'css/studio.css', 'css/hero-motion.css', 'css/navigation.css', 'css/focus.css', 'css/settings.css', 'css/page-layout.css', 'css/home.css', 'css/site-direction.css', 'css/experience.css', 'css/home-drafting.css', 'css/lifecycle.css', 'css/reference.css', 'css/resolutions.css', 'css/icons.css', 'css/story-diagrams.css', 'css/color-system.css', 'css/brand-identity.css', 'css/how-overview.css', 'css/authorization-dialog.css', 'css/home-swiss.css', 'assets/kit/defxn-marks.data.css', 'css/world.css', 'css/world-pages.css', 'css/space-frame.css', 'css/auth.css', 'css/lattice.css', 'css/motion.css', 'css/loader-plaza.css', 'css/ark-blocks.css', 'css/components.css', 'css/mech-map.css'],
   modules: {
     zero: ['css/space-home.css'],
     intro: [],
     learn: [],
-    auth: ['css/cutouts.css', 'css/auth.css'],
-    account: ['css/account.css', 'css/auth.css', 'css/block-page.css'],
+    auth: ['css/cutouts.css'],
+    account: ['css/account.css', 'css/block-page.css'],
     download: ['css/download.css'],
     topic: [],
     notFound: ['css/block-page.css'],
-    kit: ['css/kit.css', 'css/kit-boards-a.css', 'css/kit-boards-b.css'],
-    article: ['css/block-page.css']
+    kit: ['css/kit.css', 'css/kit-boards-a.css', 'css/kit-boards-b.css']
   }
 };
 /* END derived page styles */
@@ -97,7 +101,7 @@ var arkPageModules = {
   /* home and the intro stand on the 3D world (js/world2/world2-host.mjs), not on Ark blocks: they load the data files
      their numbers come from (the world loads the same files for its own use, once) and the rail */
   zero: { module: 'zero', scripts: ['js/pages/home.js'] },   /* the home stands on the space (docs/design/space/SPACE.md); the Measured rail left it 2026-11-05 */
-  intro: { module: 'intro', scripts: ['js/content/network-data.js', 'js/content/capabilities-data.js', 'js/content/resolvers-data.js', 'js/content/topics.js', 'js/pages/intro.js'] },
+  intro: { module: 'intro', aliases: ['/intro'], scripts: ['js/content/network-data.js', 'js/content/capabilities-data.js', 'js/content/resolvers-data.js', 'js/content/topics.js', 'js/pages/intro.js'] },
   /* the redesign's views, each on its own 3D view (js/world2/world2-host.mjs VIEW_OF). /chain and /resolvers move to theirs
      when their page files land (Pages A and B swap those two entries); every other old page stays. */
   identity: { module: 'worldIdentity', scripts: ['js/pages/world-chain.js', 'js/pages/world-identity.js'] },

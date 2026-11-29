@@ -29,27 +29,37 @@
 @media(max-width:760px){ .site-credit,.site-copyright { display:none; } }
 .site-settings,.settings-root { width:44px; background:none; border:0; box-shadow:none; }
 .settings-root { display:block; }
-.settings-trigger { display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:transparent; color:hsl(var(--text-muted)); font-size:var(--fs-secondary); cursor:pointer; transition:color 180ms,background 180ms; }
-.settings-trigger:hover,.settings-trigger[aria-expanded="true"] { background:hsl(var(--text-strong)/.08); color:hsl(var(--text-strong)); }
-.settings-panel { box-sizing:border-box; width:310px; max-width:calc(100vw - 32px); max-height:min(680px,78dvh); overflow-y:auto; overscroll-behavior:contain; padding:var(--sp-6); border:1px solid hsl(var(--border-default)); border-radius:8px; background:hsl(var(--overlay)); color:hsl(var(--text)); font:400 var(--fs-tertiary)/1.5 var(--ark-font); z-index:100; scrollbar-width:thin; scrollbar-color:hsl(var(--text-muted)/.3) transparent; }
+/* the opener is the mech kit's small framed key (js/ark/mech-map.js): its old round ground, ink and hover left on 2026-11-13 */
+.settings-trigger { display:grid; place-items:center; width:44px; height:44px; padding:0; font-size:var(--fs-secondary); cursor:pointer; }
+/* THE GEAR IS DRAWN (2026-11-11). The control's text is the character U+2699 (the settings panel's own build, js/settings/panel.js), which no
+   site font holds, so the system drew it in another face (seen: Menlo). The character stays in the markup and is moved out of the control's
+   box, where it is not painted (the source is scripts/settings-entry.js `state: { text }`: emptying it there needs the full vendor build);
+   the gear is one drawing in the control's own ink, a mask as the filled button's arrow is (css/world-pages.css .intro-portal-enter::after),
+   on the icon set's 24 grid with its 1.5 round stroke (js/ark/icons.js). The control's name for a screen reader is its label, unchanged */
+.settings-trigger { position:relative; overflow:hidden; white-space:nowrap; text-indent:-999px; font-size:var(--fs-tertiary); }
+.settings-trigger::before { content:""; position:absolute; inset:0; margin:auto; width:18px; height:18px; background:currentColor;
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='2.5'/%3E%3Ccircle cx='12' cy='12' r='6.5'/%3E%3Cpath d='M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1'/%3E%3C/svg%3E") center / contain no-repeat;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='2.5'/%3E%3Ccircle cx='12' cy='12' r='6.5'/%3E%3Cpath d='M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* the panel is the mech kit's popover shell (js/ark/mech-map.js): its frame, well, ink and chamfer are the kit's; its old edge, corner and
+   ground left on 2026-11-13. Its place, size and scroll stay here */
+.settings-panel { box-sizing:border-box; width:310px; max-width:calc(100vw - 32px); max-height:min(680px,78dvh); overflow-y:auto; overscroll-behavior:contain; padding:var(--sp-6); font:400 var(--fs-tertiary)/1.5 var(--ark-font); z-index:100; scrollbar-width:thin; scrollbar-color:hsl(var(--text-muted)/.3) transparent; }
 .settings-panel[hidden] { display:none !important; }
 .settings-title { display:block; font:300 var(--fs-primary)/1.2 var(--ark-font); letter-spacing:-.04em; margin:0; color:hsl(var(--text-strong)); }
 .settings-description { display:block; margin-top:var(--sp-3); font-size:var(--fs-tertiary); color:hsl(var(--text-muted)); }
 .settings-label { display:block; margin:var(--sp-6) 0 var(--sp-4); color:hsl(var(--text-muted)); font-size:var(--fs-tertiary); letter-spacing:.14em; text-transform:uppercase; }
 .settings-choices { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--sp-2); }
-.settings-panel button { font:inherit; cursor:pointer; border:0; color:hsl(var(--text)); }
-.settings-panel .settings-choice { margin:0; min-height:37px; padding:var(--sp-3) var(--sp-2); border-radius:7px; background:hsl(var(--text-strong)/.035); font-size:var(--fs-tertiary); text-align:center; transition:background 180ms,color 180ms; }
-.settings-panel .settings-choice:hover { background:hsl(var(--text-strong)/.08); }
-.settings-panel .settings-choice[aria-pressed="true"] { background:hsl(var(--reference-200)); color:hsl(var(--text-strong)); }
+.settings-panel button:where(:not([class*="mx-"])) { font:inherit; cursor:pointer; border:0; color:hsl(var(--text)); }
+/* a theme choice is a segment of the mech kit's flat selector, lit when pressed (js/ark/mech-map.js); its old ground left on 2026-11-13 */
+.settings-panel .settings-choice { margin:0; min-height:37px; padding:var(--sp-3) var(--sp-2); font-size:var(--fs-tertiary); text-align:center; cursor:pointer; }
 .settings-control-label { display:block; margin-top:var(--sp-4); color:hsl(var(--text)); font:400 var(--fs-tertiary)/1.4 var(--ark-font); font-variant-numeric:tabular-nums; }
 .settings-range { appearance:none; display:block; box-sizing:border-box; width:100%; height:28px; margin:var(--sp-2) 0 0; padding:0; background:transparent; cursor:pointer; }
 .settings-range::-webkit-slider-runnable-track { height:3px; border-radius:3px; background:hsl(var(--text-strong)/.15); }
 .settings-range::-webkit-slider-thumb { appearance:none; width:12px; height:12px; margin-top:calc(var(--sp-2) * -1); border:0; border-radius:50%; background:hsl(var(--primary)); }
 .settings-range::-moz-range-track { height:3px; border-radius:3px; background:hsl(var(--text-strong)/.15); }
 .settings-range::-moz-range-thumb { width:12px; height:12px; border:0; border-radius:50%; background:hsl(var(--primary)); }
-.settings-panel .settings-action { display:block; width:100%; min-height:38px; margin:var(--sp-2) 0 0; padding:var(--sp-4) var(--sp-4); border-radius:7px; background:transparent; text-align:left; font-size:var(--fs-tertiary); color:hsl(var(--text-muted)); }
-.settings-panel .settings-action:hover,.settings-panel .settings-action[aria-pressed="true"] { background:hsl(var(--text-strong)/.06); color:hsl(var(--text-strong)); }
-#scene .settings-panel :is(button,input):focus-visible,#scene .settings-trigger:focus-visible { background-color:hsl(var(--reference-200)); color:hsl(var(--text-strong)); }
+/* an action is a row of the mech kit's menu, lit when pressed (js/ark/mech-map.js); its old ground and ink left on 2026-11-13 */
+.settings-panel .settings-action { display:block; width:100%; min-height:38px; margin:var(--sp-2) 0 0; padding:var(--sp-4) var(--sp-4); text-align:left; font-size:var(--fs-tertiary); }
+#scene .settings-panel :is(button,input):where(:not([class*="mx-"])):focus-visible { background-color:hsl(var(--reference-200)); color:hsl(var(--text-strong)); }
 @media(max-width:760px) { .site-settings { left:10px; } .settings-panel { padding:var(--sp-5); } }
 @media(prefers-reduced-motion:reduce) { .settings-trigger,.settings-choice { transition:none; } }
 
@@ -76,7 +86,7 @@
 .settings-choices[aria-label="themesDark"],.settings-choices[aria-label="themesLight"]{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:var(--sp-3);}
 
 .settings-choice[data-theme-choice]::before{content:"";display:inline-block;width:6px;height:6px;margin-right:var(--sp-2);border-radius:1px;background:linear-gradient(135deg,hsl(var(--choice-ink)) 50%,hsl(var(--choice-ink-2,var(--choice-ink))) 50%);}
-.settings-choice[data-theme-choice][aria-pressed="true"]{box-shadow:inset 0 -2px hsl(var(--choice-ink));}
+/* (the pressed choice's ink underline left on 2026-11-13: the kit's selector lights the pressed segment, and the swatch above names the theme) */
 
 /* The local skin test (js/settings/skin-test.js): None and the three review samples on one row, set apart from the
    visitor's own settings by a hairline. It exists on this computer's own addresses only. */

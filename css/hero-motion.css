@@ -70,17 +70,14 @@
   z-index: 5;
   min-height: 44px;
   padding: var(--sp-4) var(--sp-2);
-  border: 0;
-  background: transparent;
-  color: hsl(var(--text-muted));
   font: 500 var(--fs-tertiary) var(--ark-font);
   letter-spacing: .12em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: color 220ms var(--ease-ui), letter-spacing 420ms var(--ease-ui);
 }
-.hero-motion-toggle span { margin-right: var(--sp-3); color: hsl(var(--text-faint)); font-size: var(--fs-tertiary); }
-.hero-motion-toggle:hover { color: var(--field-accent); letter-spacing: .16em; }
+/* its face, edge and ink are the mech kit's return chip (js/ark/mech-map.js, 2026-11-13); the hover that widened the letters left with them
+   (law 84: a hover changes light only) */
+.hero-motion-toggle span { margin-right: var(--sp-3); font-size: var(--fs-tertiary); }
 .hero-motion-toggle[hidden] { display: none; }
 
 /* ARK presence owns page transforms/opacity. The persistent scene is a sibling. */

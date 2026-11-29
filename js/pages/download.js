@@ -102,7 +102,9 @@
         var ul = node('ul', 'download-apps');
         apps.forEach(function (app) {
           var li = node('li', 'hud-card');
-          li.appendChild(node('b', null, app.platforms)); li.appendChild(node('span', null, ' · ' + app.name));
+          /* the platforms, then the app's name on its own line (polish pass, 2026-11-11): on one line the second item's name broke after
+             "FXN Browser for", so its status stood a line lower than the first item's. The words are the manifest's, unchanged */
+          li.appendChild(node('b', null, app.platforms)); li.appendChild(node('span', 'download-app-name', app.name));
           if (app.url) { var a = node('a', null, 'Download'); a.href = app.url; li.appendChild(node('br')); li.appendChild(a); }
           else li.appendChild(node('p', 'download-status', 'Not published yet'));
           ul.appendChild(li);

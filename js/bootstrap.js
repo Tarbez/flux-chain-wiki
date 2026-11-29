@@ -1,5 +1,10 @@
 /* External so script policy does not need inline execution. */
 document.documentElement.classList.add('js');
+// THE FIRST ROUTE IS SAID BEFORE THE FIRST PAINT (2026-11-15). Layer: app. The load buffer (index.html #world-loader.buffer) is drawn before any
+// page exists, on the root theme's dark canvas, and the home then came in on its own lilac ground: one dark screen before a light page. With this
+// mark the buffer takes the home's colour roles (css/world-pages.css "THE LILAC HOME") from its first frame, so the first load stands on one ground.
+// The test is the load script's own (js/loader-plaza.js `home`); a document opened on another route carries no mark and keeps the theme's canvas.
+if (/^\/(?:intro\/?)?$/.test(location.pathname)) document.documentElement.setAttribute('data-first-route', 'home');
 // Apply the saved theme before the first paint. js/settings/panel.js (deferred)
 // validates it later; without this every page first rendered, and on heavier
 // routes stayed for seconds, in the default palette.

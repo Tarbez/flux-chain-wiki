@@ -31,9 +31,9 @@
    7 Removable: the rail on a phone. 8 Leaving keeps state: the session outlives the page. 9 Returning: the state is
    read again on mount. 10 If WebGL is missing: the words, the card's facts and the rail still say everything.
 
-   The card in the stage is the FXN ID card (fxn-3d, js/ark/fxn-id-card/, the card FXN Browser shows; it replaced the world's
-   own card). It is blank until you press "Create a new identity", then it builds and does each step's part:
-   docs/design/auth/FXN-ID-CARD.md.
+   The card is the 3D world's own: Connect plays CARDIN on the stage frame, and Initiate FXN ID plays the forge (FORGE below). The
+   earlier illustrations (the FXN ID card stage of js/ark/fxn-id-card/, the parked world2 host's card calls, the authscene7 object
+   path) are parked, owner 2026-11-13: archive/auth-illustrations-2026-11-13/README.md.
 
    On the game layout since 2026-11-05 (docs/design/space/SPACE.md "The page layout"): the words are .hud-left, the
    right column holds three real facts (the step, the network, whether the file is open), and the dock holds the four
@@ -63,6 +63,8 @@
   };
   /* the DEFXN mark (the site's own, js/ark/mark-data.js) for the identity's avatar; drawn as a mask in the theme colour */
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  /* a step's number in two digits: "01". The one step count (the sign-in card's line and the create flow's head) reads its numbers here */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
   /* an FXN ID icon: ark-ui's drawn path (24 grid, stroke in the text colour), never an emoji */
   function iconSvg(d) {
     var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
@@ -96,7 +98,7 @@
     create: ['Initiate', 'FXN ID.'], words: ['Save your', 'Emergency Kit.'], saved: ['FXN ID file', 'saved.']
   };
   var LEDES = {
-    none: 'No FXN ID file is open on this device. Choose your FXN ID file to sign in to the DEFXN network.',
+    none: 'Choose your FXN ID file to sign in to the DEFXN network.',
     file: 'This device reads your FXN ID file. The file stays here and is never uploaded. Each step asks for one thing that opens it.',
     verify: 'This device checks your FXN ID file. Your identity shows when every check passes.',
     connected: 'Your FXN ID is open on this tab. You can now sign in to DEFXN sites and the network.',
@@ -152,11 +154,6 @@
          first in the page, because the sign-in panel's own root also carries a data-stage attribute. */
       var stage = el('div', 'auth-stage'); stage.setAttribute('data-stage', ''); stage.setAttribute('aria-hidden', 'true');
       page.appendChild(stage);
-      /* the FXN ID card (owner, 2026-10-31: the card FXN Browser shows, js/ark/fxn-id-card/, drawn by fxn-3d). It replaced the
-         world's own card (js/world2/world2-host.mjs NO_MESH_CARD) and stands where that card stood: blank until you press "Create a
-         new identity", then it builds and does each step's part (see emitCard below) */
-      var idStage = el('div', 'auth-idcard'); idStage.hidden = true;
-      stage.appendChild(idStage);
       /* the DEFXN mark for the identity's avatar (js/ark/mark-data.js, which the world loads) */
       function markVar() { if (window.DEFXN_MARK) page.style.setProperty('--auth-mark', 'url("' + window.DEFXN_MARK + '")'); }
       markVar(); if (!window.DEFXN_MARK && window.ArkWorldHost && window.ArkWorldHost.whenReady) window.ArkWorldHost.whenReady(markVar);
@@ -164,10 +161,21 @@
       /* ---- the words ---- */
       var words = el('div', 'auth-words hud-left rise'); words.setAttribute('data-ui', '');
       var eyebrow = el('p', 'auth-eyebrow hud-kicker mono'); eyebrow.appendChild(el('i')); eyebrow.appendChild(el('b', 'dash')); eyebrow.appendChild(document.createTextNode('FXN ID · Sign in'));
-      var title = el('h1', 'hud-title'); title.id = 'auth-title'; var t1 = el('b'), t2 = el('span'); title.appendChild(t1); title.appendChild(t2);
+      var title = el('h1', 'hud-title'); title.id = 'auth-title'; var t1 = el('b'), t2 = el('span'); title.appendChild(t1);
+      /* a real space between the headline's two parts (polish pass, 2026-11-11): the text read "No FXN IDloaded." to a screen reader, a search and a
+         copy, because the gap was drawn by the sheet alone (css/auth.css, a generated space). Markup only; where the parts are two lines the space folds away */
+      title.appendChild(document.createTextNode(' ')); title.appendChild(t2);
       var lede = el('p', 'auth-lede hud-answer');
       var body = el('div', 'auth-body hud-body');
       words.appendChild(eyebrow); words.appendChild(title); words.appendChild(lede); words.appendChild(body);
+      /* the forge panel's head (Initiate FXN ID, owner storyboard fxn-3d docs/design/direction/refs/auth-initiate-flow-9.png): the wordmark over a
+         rule, then the panel's number. Shown only while the create flow stands (css/auth.css "THE FORGE PANEL"); the number is set by paint from
+         FORGE_PANELS, never written by hand */
+      /* (AUDIT-14 fix 7) the rule under the wordmark is the kit's divider, its own node with its plate, and the number the kit's numeral
+         (js/ark/mech-map.js); the 1 px hairline that was the wordmark's bottom border left in the same change */
+      var forgeMark = el('p', 'auth-forge-mark', 'DEFXN'), forgeRule = el('div', 'auth-forge-rule'), forgeNo = el('p', 'auth-forge-no');
+      forgeMark.setAttribute('aria-hidden', 'true'); forgeRule.setAttribute('aria-hidden', 'true'); forgeRule.appendChild(el('span', 'auth-forge-rule-plate'));
+      words.insertBefore(forgeMark, title); words.insertBefore(forgeRule, title); words.insertBefore(forgeNo, title);
       page.appendChild(words);
 
       /* ---- the right column: three facts of the real state (the step, the network, the session) ---- */
@@ -175,6 +183,15 @@
       function stat(value, label) { var d = el('div', 'hud-stat'); d.appendChild(el('b', null, value)); d.appendChild(el('span', null, label)); stats.appendChild(d); }
       function statsPaint(s, r) {
         stats.textContent = '';
+        /* the first state says its step once, by the four chips in its card (audit mac12, law 1). It says the network once too: the foot's price
+           line answers whether a node answered (js/hero-motion.js), and a "Network FXN devnet" row over "No node answered" read as two answers
+           (audit mac15). There the only fact is the file */
+        /* audit mac17 (law 1): in the first state the headline "No FXN ID loaded." already says the file is closed, so the "FXN ID file Closed"
+           row said it a second time. The first state shows no facts row; every other state keeps its three facts */
+        /* the forge panel (Initiate FXN ID) counts its own steps ("01 / 08"), so the facts row's "Step 1 of 4" said the step a second time, and a
+           different count (NYC pictures nyc-275..277, 2026-11-13): no facts row while the flow stands */
+        right.hidden = s === 'none' || creating;
+        if (s === 'none' || creating) return;
         stat((Math.min(r.at, STEPS.length - 1) + 1) + ' of ' + STEPS.length, 'Step');
         stat(network.label || '\u2014', 'Network');
         stat(s === 'connected' || s === 'offline' ? 'Open' : 'Closed', 'FXN ID file');
@@ -187,7 +204,12 @@
       var rail = el('ol', 'auth-rail hud-chips'); rail.setAttribute('aria-label', 'Sign-in steps');
       var railItems = STEPS.map(function (s, i) {
         var li = el('li', 'auth-step hud-chip'); var dot = el('span', 'auth-step-dot'); dot.innerHTML = ICON.check;
-        var txt = el('div', 'auth-step-words'); txt.appendChild(el('small', 'mono', '0' + (i + 1))); txt.appendChild(el('b', null, s[0])); var line = el('span', 'auth-step-line', s[1]); txt.appendChild(line);
+        /* the step's number, its count and its name. The sign-in card shows the live step alone as one line (audit mac17: four labels carried
+           little, and "03 Connect" repeated the plate just pressed), in the one step count the create flow's head uses too (AUDIT-15 fix 6: the
+           card said "Step 1 of 4 · Identity" and create "01 / 08"): the kit's numeral "01" with its count " / 04" as a label, then the step's
+           name as a label (js/ark/mech-map.js). .auth-step-of, the count, shows on the card only (css/auth.css); the other states keep "01 Identity" */
+        var no = el('small', 'mono auth-step-no', pad2(i + 1)); no.appendChild(el('span', 'auth-step-of', ' / ' + pad2(STEPS.length)));
+        var txt = el('div', 'auth-step-words'); txt.appendChild(no); txt.appendChild(el('b', null, s[0])); var line = el('span', 'auth-step-line', s[1]); txt.appendChild(line);
         li.appendChild(dot); li.appendChild(txt); rail.appendChild(li);
         return { li: li, line: line, base: s[1] };
       });
@@ -211,7 +233,7 @@
          makes the file, adds the first Public ID, and gives each gate node its piece of the Master ID Secret Key. Then
          the page shows the Emergency Kit once (the Master ID recovery phrase and the Master ID Secret Key) and saves the
          file. The icon list is ark-ui's FXN_ID_ICONS, never a copy. The PIN rule said here is the writer's own rule,
-         told a step earlier; the writer still checks it. Each step builds the FXN ID card further (emitCard); the world's stage still hears the step for its panels. */
+         told a step earlier; the writer still checks it. Each step plays its forge range (FORGE below). */
       var ICONS = (window.ArkAdminAuth && ArkAdminAuth.FXN_ID_ICONS) || [];
       /* the gate committee a new FXN ID is enrolled with: the devnet committee (2 of 3 at gate.defxn.com), a byte copy of
          flux/devnet-deploy-2026-10-23/gate/gate.committee in fxn-auth's own grammar. In assets/, so every host serves it. */
@@ -227,8 +249,186 @@
       var creating = false, cphase = 'ask', made = null, cstep = 0, cdir = 1, cerr = '', cvals = null, kitConfirmed = false;
       function resetCreate() { cphase = 'ask'; made = null; cstep = 0; cdir = 1; cerr = ''; kitConfirmed = false; cvals = { displayName: '', pin: '', password: '', word: '', icon: '', wordCount: '24' }; }
       resetCreate();
-      function sendCreate3d() { var h = window.ArkWorldHost; if (h && h.ready && h.select) h.select({ s: 'create', b: cstep, ic: cvals.icon }); }
-      function startCreate() {
+      /* ---- THE FORGE (owner storyboard, fxn-3d docs/design/direction/refs/auth-initiate-flow-9.png). Layer: app (site UI). The 3D forge on the
+         right is built by the fxn world Game session as ranges of the stage frame; this page asks for one range per step with sc.play(range).
+         THIS TABLE IS THE ONLY PLACE THE RANGE NAMES LIVE: when the Game session renames a stage, change it here and nowhere else.
+           arrive  the visitor pressed Initiate FXN ID: a blank ID is laid in the forge
+           name pin password word icon words   the six questions (pin, password and key word share one lock stage)
+           review  no review screen exists in the create flow today, so nothing asks for IDREVIEW yet
+           press   the file is being made and enrolled with the gate (cphase 'making')
+           made    the file is made and the Emergency Kit shows; save: the visitor confirmed the kit, so Save is live; saved: the file is saved
+           out     the visitor leaves the create flow (back to sign in, a chosen file, another page): the forge goes back to AUTH
+         A frame that does not export a range answers held + missing (fxn-3d world/portalgen/site.html) and draws nothing new: the page then
+         changes nothing and logs nothing. Only a range really held sets data-forge="held", which
+         lifts the veil off the forge's side (css/auth.css "THE FORGE PANEL"). ---- */
+      var FORGE = { arrive: 'IDBLANK', name: 'IDNAME', pin: 'IDLOCK', password: 'IDLOCK', word: 'IDLOCK', icon: 'IDICON', words: 'IDWORDS', review: 'IDREVIEW',
+        press: 'IDPRESS', made: 'IDMADE', kit: 'IDKIT', save: 'IDSAVE', saved: 'IDSAVED', out: 'IDOUT' };
+      /* the panels the visitor reads, in order: the six questions, the Emergency Kit, the saved file. Each panel's number is its place here */
+      var FORGE_PANELS = CSTEPS.map(function (c) { return c.key; }).concat(['kit', 'saved']);
+      /* each panel's name, the label beside its number in the one step count (AUDIT-15 fix 6): a question's own label, then the two panels after it */
+      var FORGE_NAMES = CSTEPS.map(function (c) { return c.label; }).concat(['Emergency Kit', 'Saved']);
+      /* the Emergency Kit has its own stage now (IDKIT, fxn-3d 2026-11-13); IDMADE plays once on the way into it (THE FORGE'S COUNTS below) */
+      function forgeStep() { return cphase === 'making' ? 'press' : cphase === 'kit' ? (kitConfirmed ? 'save' : 'kit') : cphase === 'saved' ? 'saved' : CSTEPS[cstep].key; }
+      /* THE FORGE'S COUNTS (fxn-3d { forge } message, agreed 2026-11-13; FORGE-STORYBOARD-BRIEF.md): the page tells the 3D only states and counts,
+         never a secret: which locks are set or skipped, how many recovery words, how many gate nodes took the Secret Key, whether the kit was kept.
+         Only the fields that changed are sent; a frame that does not know { forge } simply does not answer */
+      var forgeSent = {}, lockSeen = { pin: 'open', password: 'open', word: 'open' };
+      function forgeCounts() {
+        var st = sc || ArkUI.stage || window.ArkStage; if (!st || !st.post || !cvals) return;
+        if (cphase === 'ask') {
+          /* a secret is "set" once typed; an optional one the visitor has stepped past empty is "skip"; anything else is "open" */
+          var past = function (k) { return CSTEPS.findIndex(function (c) { return c.key === k; }) < cstep; };
+          ['pin', 'password', 'word'].forEach(function (k) { lockSeen[k] = cvals[k] ? 'set' : (k !== 'pin' && past(k) ? 'skip' : 'open'); });
+        }
+        var want = { locks: { pin: lockSeen.pin, password: lockSeen.password, word: lockSeen.word } };
+        var wc = Number(cvals.wordCount); if (wc >= 12 && wc <= 24) want.words = wc;
+        if (cphase === 'making') want.gate = { took: 0, of: 3, need: 2, state: 'sending' };
+        else if (made && made.gate && Array.isArray(made.gate.enrolled)) {
+          var g = made.gate; want.gate = { took: g.enrolled.length, of: g.nodes || 3, need: g.threshold || 2, state: g.enrolled.length >= (g.threshold || 2) ? 'held' : 'failed' };
+        }
+        if (cphase === 'kit' || cphase === 'saved') want.kit = kitConfirmed || cphase === 'saved' ? 'kept' : 'shown';
+        var send = {};
+        Object.keys(want).forEach(function (k) { var v = JSON.stringify(want[k]); if (forgeSent[k] !== v) { forgeSent[k] = v; send[k] = want[k]; } });
+        if (Object.keys(send).length) st.post({ forge: send });
+      }
+      /* THE SIGN-IN RANGES (fxn world Game, live 2026-11-13; FORGE-STORYBOARD-BRIEF.md): Connect's card (CARDIN) goes on through SIGNFILE (the file
+         is read, the card slides into the dock), SIGNFACTORS (the four factor lights), SIGNRELEASE (the gate returns the key), SIGNPROVEN, or ends
+         on SIGNFAIL / SIGNLOCKED. CARDIN's end is SIGNFILE's start. The page sends { forge: { factors, release, fail } }: states only, never a
+         secret. A v10 file is the one with gate factors (fileInfo().needsSecretKey); an older file opens with PIN and password and has no gate */
+      var SIGN_FAIL = ['type', 'unreadable', 'corrupt', 'key', 'factors', 'locked', 'signature', 'gate', 'refused'];
+      function signScene(s) {
+        var fi = session.fileInfo ? session.fileInfo() : null, gated = !!(fi && fi.needsSecretKey), want = {}, range = '';
+        var lights = function (v) { return { pin: v, password: v, word: v, icon: v }; };
+        if (s === 'file') { range = 'SIGNFILE'; if (gated) want.factors = lights('wait'); }
+        else if (s === 'verify' && checks && checks.open === 'run') { range = 'SIGNFACTORS'; if (gated) { want.factors = lights('wait'); want.release = 'wait'; } }
+        else if (s === 'verify' || s === 'connected') { range = 'SIGNPROVEN'; if (gated) { want.factors = lights('ok'); want.release = 'gate'; } }
+        else if (s === 'fail') {
+          range = failKind === 'locked' ? 'SIGNLOCKED' : 'SIGNFAIL';
+          if (SIGN_FAIL.indexOf(failKind) >= 0) want.fail = failKind;
+          if (failKind === 'gate' || failKind === 'refused') want.release = 'failed';
+        }
+        if (!range) return '';
+        /* the gate returns the key before the file is proven: SIGNRELEASE plays first and SIGNPROVEN waits for it (forgeTo keeps the latest) */
+        if (range === 'SIGNPROVEN' && gated && forgeAt !== 'SIGNPROVEN' && forgeAt !== 'SIGNRELEASE') forgeTo('SIGNRELEASE');
+        forgeTo(range);
+        var st = sc || ArkUI.stage || window.ArkStage, send = {};
+        Object.keys(want).forEach(function (k) { var v = JSON.stringify(want[k]); if (forgeSent[k] !== v) { forgeSent[k] = v; send[k] = want[k]; } });
+        if (st && st.post && Object.keys(send).length) st.post({ forge: send });
+        return range;
+      }
+      /* leaving the sign-in states: SIGNOUT (fxn world Game, asked 2026-11-13) takes the sign-in pieces away from any SIGN pose and ends on the
+         seated card (CARDIN's end). CARDIN starts at the AUTH pose, so playing it from a SIGN pose makes the pieces vanish in one frame: it is only the
+         fallback while the frame answers SIGNOUT missing */
+      /* one way out per pose (each range starts from one pose, so no other state's pieces pop in): SIGNLOCKED leaves by SIGNOUT, every other
+         SIGN<X> by SIGNOUT<X>. All end on the seated card. The frame keeps the last factors and release after it, so they are set back to 'wait'
+         at once: the lamps start dark on the next sign-in */
+      function signLeave() {
+        var st = sc || ArkUI.stage || window.ArkStage, from = /^SIGN(?!OUT)/.test(forgeAt) ? forgeAt : 'SIGNFILE';
+        var out = from === 'SIGNLOCKED' ? 'SIGNOUT' : 'SIGNOUT' + from.slice(4);
+        forgeWant = forgeAt = out;
+        if (!st || !st.play) return;
+        forgeAfter(Promise.resolve(st.play(out)).then(function (r) {
+          if (r === 'missing' && forgeWant === out && page.isConnected) { forgeAt = FLOW.cardIn; return st.play(FLOW.cardIn); }
+          return r;
+        }).then(function (r) {
+          var reset = { factors: { pin: 'wait', password: 'wait', word: 'wait', icon: 'wait' }, release: 'wait' };
+          forgeSent.factors = JSON.stringify(reset.factors); forgeSent.release = JSON.stringify(reset.release); delete forgeSent.fail;
+          if (st.post && page.isConnected) st.post({ forge: reset });
+          return r;
+        }));
+      }
+      function forgePanel() { return cphase === 'kit' ? 'kit' : cphase === 'saved' ? 'saved' : CSTEPS[cstep].key; }
+      /* one range at a time: a step asked while a range still plays waits until that range holds, then the latest one asked plays (so Initiate
+         plays CARDIN, then IDBLANK, then IDNAME, and fast typing never stacks plays) */
+      var forgeAt = '', forgeWant = '', forgeBusy = null;
+      function forgeAfter(p) {
+        var mine = Promise.resolve(p).catch(function () { return false; }).then(function () {
+          if (forgeBusy !== mine) return;   /* a newer chain took over (forgeArrive waits for this one itself) */
+          forgeBusy = null; if (forgeWant && forgeWant !== forgeAt && page.isConnected) forgeTo(forgeWant);
+        });
+        forgeBusy = mine;
+      }
+      function forgeTo(range) {
+        forgeWant = range;
+        if (forgeBusy || range === forgeAt) return;
+        var st = sc || ArkUI.stage || window.ArkStage;
+        forgeAt = range;
+        if (range === FORGE.out) page.removeAttribute('data-forge');
+        if (st && st.play) {
+          var played = st.play(range); forgeAfter(played);
+          /* a name typed before (Back, then Next) is engraved again when the stage holds */
+          if (range === FORGE.name) Promise.resolve(played).then(function () { if (cvals) forgeText('name', cvals.displayName); });   /* the name step's field is displayName */
+        }
+      }
+      /* THE NAME ON THE CARD: the page draws the typed name on the card's name quad (forgeNamePlace). Nothing is sent to the 3D: the portal frame
+         has no { text } handler, and before its 2026-11-13 safety fix that post fell to its catch-all and froze a looping stage while the person
+         typed (fxn world Game). So the typed name never leaves the page (dropped 2026-11-13) */
+      function forgeText(key) {
+        if (key === 'name') forgeNamePlace();
+      }
+      /* THE FORGE'S ANCHORS (Game session, 2026-11-13): each held stage will say in its { fit } where the card stands and where its label and
+         input areas are. They are kept here and not yet used: the panel stands on the left as the storyboard draws it. When the owner confirms
+         placing the controls on the forge, this is the one place that reads them */
+      /* the way in: after the range already playing (Initiate's CARDIN, when given), IDBLANK, then the first question's stage */
+      function forgeArrive(after) {
+        var st = sc || ArkUI.stage || window.ArkStage;
+        var before = forgeBusy;
+        forgeWant = forgeAt = FORGE.arrive;
+        forgeAfter(Promise.all([before, after]).then(function () { return st && st.play && page.isConnected ? st.play(FORGE.arrive) : false; }));
+      }
+      var forgeFit = null, forgeStages = {}, forgeCanvas = null;
+      function forgeAnchors(fit) {
+        forgeFit = fit;
+        if (fit && fit.idforge && typeof fit.idforge === 'object') { Object.keys(fit.idforge).forEach(function (k) { forgeStages[k] = fit.idforge[k]; }); if (fit.canvas) forgeCanvas = fit.canvas; }
+        forgeNamePlace();
+      }
+      /* THE NAME ON THE CARD (Game session, forge round 5, 2026-11-13: the forge's letters are geometry, so the typed name is drawn by the page over
+         the card's name-strip quad that each held stage posts, { fit }.idforge[STAGE].name or { idforge: { STAGE: { name } } }). One element, laid on
+         the quad (canvas px to viewport px through the frame's box, turned with the strip), carrying the name as typed; nothing secret is ever shown.
+         A stage with no name quad hides it */
+      var forgeName = el('div', 'auth-forge-card-name'); forgeName.setAttribute('aria-hidden', 'true'); forgeName.hidden = true; page.appendChild(forgeName);
+      function forgeQuad(q) {
+        if (Array.isArray(q) && q.length === 4 && q.every(function (c) { return Array.isArray(c) && isFinite(c[0]) && isFinite(c[1]); })) return q;
+        if (q && isFinite(q.x) && isFinite(q.y) && q.w > 0 && q.h > 0) return [[q.x, q.y], [q.x + q.w, q.y], [q.x + q.w, q.y + q.h], [q.x, q.y + q.h]];
+        return null;
+      }
+      function forgeNamePlace() {
+        var a = forgeStages[forgeAt], q = a && forgeQuad(a.name), f = stageFrame(), text = cvals && String(cvals.displayName || '').trim().slice(0, 32);
+        if (!q || !f || !text || page.getAttribute('data-forge') !== 'held' || page.getAttribute('data-flow') !== 'forge') { forgeName.hidden = true; return; }
+        var r = f.getBoundingClientRect(), cv = forgeCanvas || [f.offsetWidth || r.width, f.offsetHeight || r.height], sx = r.width / cv[0], sy = r.height / cv[1];
+        var p = q.map(function (c) { return [r.left + c[0] * sx, r.top + c[1] * sy]; });
+        var w = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]), h = Math.hypot(p[3][0] - p[0][0], p[3][1] - p[0][1]);
+        var cx = (p[0][0] + p[1][0] + p[2][0] + p[3][0]) / 4, cy = (p[0][1] + p[1][1] + p[2][1] + p[3][1]) / 4, turn = Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]) * 180 / Math.PI;
+        /* the size is the largest step of the type scale that fits the strip's height (law 82: no size off the scale) */
+        /* the letters take at most 60% of the strip's height (audit 11: at 80% the name sat on the strip's bottom rim, wholly at 1280) */
+        var size = h >= 47 / .6 ? 'var(--fs-display)' : h >= 29 / .6 ? 'var(--fs-primary)' : h >= 18 / .6 ? 'var(--fs-secondary)' : 'var(--fs-tertiary)';
+        forgeName.textContent = text;
+        /* THE FORGE'S 3/4 VIEW (owner ruling 2026-11-13, "yes fix the camera"): the strip is a perspective quad, so the name is laid on all four
+           corners with one projective transform (matrix3d from a w x h box onto the quad), not a turned box. A quad that cannot be solved (three
+           corners in a line) falls back to the turned box */
+        var m = quadMatrix(w, h, p);
+        forgeName.style.cssText = m
+          ? 'left:0;top:0;width:' + w.toFixed(1) + 'px;height:' + h.toFixed(1) + 'px;line-height:' + h.toFixed(1) + 'px;font-size:' + size + ';transform-origin:0 0;transform:matrix3d(' + m + ')'
+          : 'left:' + cx.toFixed(1) + 'px;top:' + cy.toFixed(1) + 'px;width:' + w.toFixed(1) + 'px;font-size:' + size + ';transform:translate(-50%,-50%) rotate(' + turn.toFixed(2) + 'deg)';
+        /* the strip's tone, posted by the forge with its quad (ink 'light' or 'dark'): the name takes the other tone; no ink keeps the light name */
+        forgeName.setAttribute('data-ink', a.ink === 'dark' ? 'dark' : 'light');
+        forgeName.hidden = false;
+      }
+      /* the CSS matrix3d that maps the box (0,0)-(w,h) onto the quad p (top-left, top-right, bottom-right, bottom-left, in viewport px): the
+         standard square-to-quad homography, scaled from the unit square to the box */
+      function quadMatrix(w, h, p) {
+        var x0 = p[0][0], y0 = p[0][1], x1 = p[1][0], y1 = p[1][1], x2 = p[2][0], y2 = p[2][1], x3 = p[3][0], y3 = p[3][1];
+        var dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+        var den = dx1 * dy2 - dx2 * dy1; if (Math.abs(den) < 1e-6 || !(w > 0) || !(h > 0)) return null;
+        var g = (sx * dy2 - dx2 * sy) / den, k = (dx1 * sy - sx * dy1) / den;
+        var a = x1 - x0 + g * x1, b = x3 - x0 + k * x3, d = y1 - y0 + g * y1, e = y3 - y0 + k * y3;
+        /* unit square -> quad: [a b x0; d e y0; g k 1]; divide the columns by w and h for the box */
+        var n = [a / w, d / w, 0, g / w, b / h, e / h, 0, k / h, 0, 0, 1, 0, x0, y0, 0, 1];
+        return n.every(isFinite) ? n.map(function (v) { return +v.toFixed(6); }).join(',') : null;
+      }
+      addEventListener('resize', forgeNamePlace);
+      function startCreate(after) {
+        forgeArrive(after);
         resetCreate(); creating = !!(window.ArkAdminAuth && ArkAdminAuth.createFxnId); happened = ''; keptSeen = true; paint(true);
         /* the gate file is needed at the end: ask for it now, so no one answers six questions for a file this site
            cannot make (createFxnId reads the same file and says the same thing) */
@@ -267,37 +467,8 @@
       /* the 3D's build step: each answered question, then making */
       function cresult() { return cphase === 'making' ? { error: false, text: 'making' } : null; }
       function createStage() { return cphase === 'kit' ? 'words' : cphase === 'saved' ? 'saved' : 'create'; }
-      /* ---- THE FXN ID CARD beside the wizard. The wizard tells it what the create panel tells it (js/ark/auth-kit-create-panel.js,
-         opts.onCard): { screen, name, pinGrade, passwordGrade, icon, total, picked }, through the same onCard
-         (js/ark/fxn-id-card/fxn-id-card-stage.js). Grades and counts only: the PIN, password, key word and recovery words never
-         reach it. The grades are the panel's own rule (ArkAuthKitCreatePanel.grades), kept after the PIN and password leave
-         memory. Each step does its part on the card: the name types onto it, the PIN seats the security plate, the password
-         seals it, the key word and icon strike the stamp, the word count turns it over to its recovery vault, the Emergency Kit
-         lights the vault's cells once you confirm you wrote the words down, and the saved file turns it back finished. */
-      var WIZARD_SCREEN = ['name', 'pin', 'password', 'word', 'word', 'words'];
-      var cgrades = { pin: 0, password: 0 }, cardStage = null, cardLoading = null;
-      function cardInfo() {
-        var g = window.ArkAuthKitCreatePanel && ArkAuthKitCreatePanel.grades;
-        if (g && cphase === 'ask') cgrades = { pin: g.pin(cvals.pin), password: g.password(cvals.password) };
-        var total = Number(cvals.wordCount) === 12 ? 12 : 24;
-        var screen = cphase === 'saved' ? 'done' : cphase === 'kit' ? (kitConfirmed ? 'confirm' : 'words') : cphase === 'making' ? 'words' : WIZARD_SCREEN[cstep];
-        return { screen: screen, name: cvals.displayName.trim(), pinGrade: cgrades.pin, passwordGrade: cgrades.password, icon: cvals.icon, total: total, picked: kitConfirmed ? total : 0 };
-      }
-      /* Outside the wizard the card is blank (owner, 2026-10-31: blank until you start, then it builds piece by piece), except
-         with an FXN ID open on this tab, where it stands finished at its welcome pose with your name. */
-      function emitCard() {
-        idStage.hidden = false;
-        if (cardStage) {
-          if (creating && (state === 'create' || state === 'words' || state === 'saved')) cardStage.onCard(null, cardInfo());
-          else if (state === 'connected' || state === 'offline') { var who = ArkUI.localIdentity.current() || {}; cardStage.show('welcome', { name: who.displayName || '', pinGrade: 4, passwordGrade: 4 }); }
-          else cardStage.show('blank');
-          return;
-        }
-        if (!cardLoading) cardLoading = import('/js/ark/fxn-id-card/fxn-id-card-stage.js').then(function (m) { cardStage = m.createCardStage(idStage); return cardStage; }, function (error) {
-          console.info('[auth] The FXN ID card did not load (' + error.message + '). The steps work without it.'); return null;
-        });
-        cardLoading.then(function (loaded) { if (loaded && page.isConnected) emitCard(); });
-      }
+      /* the FXN ID card stage that stood beside the wizard (js/ark/fxn-id-card/fxn-id-card-stage.js, about 1.4 MB with its pack) is parked
+         (owner, 2026-11-13): the forge draws the card. archive/auth-illustrations-2026-11-13/1-idcard-stage.auth.js */
       function choose() { creating = false; happened = ''; if (state === 'restore') keptSeen = true; var p = panel(); if (p && p.getAttribute('data-stage') === 'unlock') act('clear'); act('import'); }
 
       /* the network this browser is set to (js/ark/dense-wire-wallet.mjs, the header's control) */
@@ -308,34 +479,8 @@
         if (page.isConnected) paint(true);
       }, function () {});
 
-      /* ---- the PVA card (owner, 2026-10-25: "that card could be the NFT PVA card itself"). The 3D card wears the
-         visitor's real PVA: their PVA on the chain once an identity is saved (DefxnSkinSite.chainCard, verified), or a
-         review sample named in the address (?skin-sample=). The NFT session draws it (js/ark/profile-card.js over
-         js/nft/card.js) into a box off screen; DefxnCard.toCanvas makes its front one picture; the box is then closed.
-         No PVA, or one that does not load: the plain FXN ID card, and the reason goes to the console. ---- */
-      var pvaFor = null, pvaFace = null;
-      function face(canvas) {
-        pvaFace = canvas;
-        var h = window.ArkWorldHost;
-        if (h && h.whenReady) h.whenReady(function () { if (h.scene && h.scene.authFace) h.scene.authFace(page.isConnected ? pvaFace : null); });
-      }
-      function findPva() {
-        if (!window.DefxnSkinSite || !window.DefxnProfileCard || !window.ArkWorldHost || !window.ArkWorldHost.owns()) return;
-        var who = ArkUI.localIdentity.current(), sample = DefxnProfileCard.fromAddress(), want = sample ? 's' + sample : who ? 'id' + who.identityId : '';
-        if (want === pvaFor) return;
-        pvaFor = want;
-        if (!want) { face(null); return; }
-        (sample ? Promise.resolve(sample) : DefxnSkinSite.chainCard()).then(function (rec) {
-          if (!rec || pvaFor !== want) return null;
-          var box = el('div', 'auth-pva-box'); box.setAttribute('aria-hidden', 'true'); document.body.appendChild(box);
-          var opened = DefxnProfileCard.open(box, rec);
-          return opened.ready.then(function (cardEl) { return cardEl && window.DefxnCard ? DefxnCard.toCanvas(cardEl, 1) : null; })
-            .then(function (c) { opened.close(); box.remove(); return c; }, function (error) { opened.close(); box.remove(); throw error; });
-        }).then(function (c) { if (pvaFor === want) face(c); }, function (error) {
-          if (pvaFor === want) face(null);
-          console.info('[auth] Your PVA card did not load (' + error.message + '). The 3D shows the plain FXN ID card.');
-        });
-      }
+      /* the PVA card face and the step calls to the old world (ArkWorldHost select/state) are parked (owner, 2026-11-13): that host is parked
+         (js/ark/world-parked.js), so they drew nothing. archive/auth-illustrations-2026-11-13/2-world2-host-card.auth.js */
 
       /* ---- the state ---- */
       var state = '', verifyHold = 0, checks = null, opening = false;
@@ -391,7 +536,9 @@
         deploy: { icon: 'box', name: 'Deploy a bundle', line: 'Run a network bundle', route: 'bundledeployer' },
         domains: { icon: 'globe', name: 'Your domains', line: 'Your names on the network', route: 'account/domains' },
         another: { icon: 'back', name: 'Choose another file', line: 'Pick a different FXN ID file', run: function () { fileName = ''; choose(); } },
-        forget: { icon: 'trash', name: 'Forget saved identity details', arrow: false, run: function () { session.signOut(); ArkUI.localIdentity.clear(); happened = 'cleared'; paint(true); } }
+        forget: { icon: 'trash', name: 'Forget saved identity details', arrow: false, run: function () { session.signOut(); ArkUI.localIdentity.clear(); happened = 'cleared'; paint(true); } },
+        /* the way home inside the sign-in card: the same words and route as the link under the two plates (audit mac17: this state had only the foot's chip) */
+        home: { icon: 'back', name: ArkCopy.text('NAV.BAR.GATE.HOME'), arrow: false, route: 'zero' }
       };
       function explain() { var p = el('p', 'auth-explain tp-panel', EXPLAIN); p.id = 'auth-explain'; p.hidden = !explainOpen; return p; }
       function wireExplain(node) { node.querySelectorAll('.auth-card[data-card="what"]').forEach(function (c) { c.setAttribute('aria-expanded', String(explainOpen)); c.setAttribute('aria-controls', 'auth-explain'); }); }
@@ -427,13 +574,15 @@
         var f = document.createDocumentFragment();
         var wrap = el('div', 'auth-big-wrap'); wrap.appendChild(main('Choose your FXN ID file', choose, 'is-big')); f.appendChild(wrap);
         f.appendChild(note('lock', 'Your FXN ID file stays on this device. It is never uploaded.'));
-        f.appendChild(grid(['create', 'what', 'deploy', 'domains'], 'is-four'));
+        /* two quiet text links under the action (audit mac12): Deploy a bundle and Your domains are not part of signing in, so they left this
+           screen (the bar's menus and the signed-in state still reach them) */
+        f.appendChild(grid(routeHref('zero') ? ['create', 'what', 'home'] : ['create', 'what'], 'is-links'));
         f.appendChild(explain());
         return f;
       }
       function bodyFile() {
         var f = document.createDocumentFragment(), p = panel(), busy = p && p.getAttribute('data-busy') === 'true';
-        var row = el('div', 'auth-file tp-panel'); row.appendChild(icon('file')); row.appendChild(el('b', 'auth-file-name', fileName || 'Your FXN ID file'));
+        var row = el('div', 'auth-file');   /* the mech kit's field shell (js/ark/mech-map.js); the glass panel left on 2026-11-13 */ row.appendChild(icon('file')); row.appendChild(el('b', 'auth-file-name', fileName || 'Your FXN ID file'));
         var st = el('span', 'auth-file-state' + (busy ? ' is-busy' : ''), busy ? 'Reading on this device…' : 'Read · locked'); if (busy) st.insertBefore(el('i', 'auth-spin'), st.firstChild); else st.insertBefore(icon('lock'), st.firstChild);
         row.appendChild(st); f.appendChild(row);
         if (!busy) f.appendChild(panelSlot);   /* the lede above already says the file stays here (law 1: said once) */   /* the panel's PIN, password (and v10 factors) and its Open button */
@@ -543,7 +692,7 @@
         dots.style.gridTemplateColumns = 'repeat(' + CSTEPS.length + ', minmax(0, 1fr))';
         CSTEPS.forEach(function (c, i) {
           var li = el('li', i < cstep ? 'is-done' : i === cstep ? 'is-here' : '');
-          var b = el('button'); b.type = 'button'; b.disabled = making || i > cstep; b.appendChild(el('i')); b.appendChild(el('span', null, c.label));
+          var b = el('button'); b.type = 'button'; b.disabled = making || i > cstep; b.title = c.label; b.appendChild(el('i')); b.appendChild(el('span', null, c.label));
           b.addEventListener('click', function () { cgo(i); }); li.appendChild(b); dots.appendChild(li);
         });
         f.appendChild(dots);
@@ -555,7 +704,7 @@
           var lab = el('label', 'auth-wfield'); lab.appendChild(el('span', null, st.label + (st.optional ? ' (optional)' : '')));
           var inp = el('input'); inp.type = st.input.type; inp.name = st.input.name; inp.value = cvals[st.input.name]; inp.autocomplete = st.input.auto || 'off'; inp.spellcheck = false;
           if (st.input.max) inp.maxLength = st.input.max; if (st.input.mode) inp.inputMode = st.input.mode; if (st.input.hint) inp.placeholder = st.input.hint;
-          inp.addEventListener('input', function () { cvals[st.input.name] = inp.value; emitCard(); });
+          inp.addEventListener('input', function () { cvals[st.input.name] = inp.value; forgeText(st.key, inp.value); forgeCounts(); });   /* a lock ring closes as its secret is typed (only "set" is sent) */
           lab.appendChild(inp); pane.appendChild(lab);
         } else {
           var opts = st.key === 'icon' ? ICONS.map(function (c) { return [c.id, c.path, c.label]; }) : [['24', '24 words', 'The stronger choice'], ['12', '12 words', 'Quicker to write down']];
@@ -567,8 +716,6 @@
             else { b.appendChild(el('b', null, o[1])); b.appendChild(el('small', null, o[2])); }
             b.addEventListener('click', function () {
               cvals[field] = o[0]; pick.querySelectorAll('.auth-wopt').forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
-              if (field === 'icon') sendCreate3d();   /* the world's stage hears the icon you pick */
-              emitCard();   /* the FXN ID card stamps the icon, or counts the recovery cells */
             });
             pick.appendChild(b);
           });
@@ -615,7 +762,7 @@
         f.appendChild(box);
         var ok = el('label', 'auth-kit-confirm'); var cb = el('input'); cb.type = 'checkbox'; ok.appendChild(cb); ok.appendChild(el('span', null, 'I wrote down the phrase and the Secret Key, on paper'));
         var acts = el('div', 'auth-actions auth-kit-acts'); var save = main('Save FXN ID file', saveFile); cb.checked = kitConfirmed; save.disabled = !kitConfirmed; acts.appendChild(ok); acts.appendChild(save); f.appendChild(acts);
-        cb.addEventListener('change', function () { save.disabled = !cb.checked; kitConfirmed = cb.checked; emitCard(); });
+        cb.addEventListener('change', function () { save.disabled = !cb.checked; kitConfirmed = cb.checked; forgeTo(FORGE[forgeStep()]); });
         f.appendChild(note('lock', 'Anyone with these can open your Master ID. This page shows them once. Never photograph or paste them.'));
         return f;
       }
@@ -661,7 +808,7 @@
       var BODY = { fail: bodyFail, offline: bodyFail, restore: bodyFail, cleared: bodyFail, ended: bodyFail, create: bodyCreate, words: bodyCreate, saved: bodyCreate, none: bodyNone, file: bodyFile, verify: bodyVerify, connected: bodyConnected, missing: bodyMissing };
 
       /* ---- paint: the words, the body, the rail and the 3D follow the state ---- */
-      var holdTimer = 0, painted = '';
+      var holdTimer = 0, painted = '', gate = null, phaseName = '', phaseTimer = 0;
       function paint(force) {
         if (!page.isConnected && painted) return;
         var s = read();
@@ -680,7 +827,6 @@
           if (verifyHold > performance.now()) s = 'verify'; else verifyHold = 0;
         }
         if (s !== 'verify' && s !== 'file') checks = s === 'connected' ? checks : null;
-        findPva();
         var cres = s === 'create' ? cresult() : null;
         var key = s + '|' + (s === 'create' ? cstep + '|' + cerr + '|' + (cres ? cres.error + cres.text : '') : '') + '|' + failKind + '|' + (failErr ? failErr.message : '') + '|' + JSON.stringify(checks) + '|' + fileName + '|' + network.label;
         if (!force && key === painted) return;
@@ -713,13 +859,32 @@
         if (s === 'create') { var fi = body.querySelector('.auth-wpane input, .auth-wopt[aria-checked="true"]'); if (fi) fi.focus({ preventScroll: true }); }
         if (keepFocus) { var again = body.querySelector('.auth-panel-slot input'); if (again) again.focus(); }
         railPaint(s, words.step);
+        /* (audit mac17: the first state shows no facts row, so the facts node is no longer moved into its card; it stays the bar at the foot of
+           the view, hidden in that state by statsPaint) */
         if (s === 'create') railItems[0].line.textContent = CSTEPS[cstep].label + ' \u00b7 ' + (cstep + 1) + ' of ' + CSTEPS.length;
-        var host2 = window.ArkWorldHost;
-        /* the 3D has three looks for these screens: a refused file, an open identity with no network, a closed one */
-        var s3 = s === 'fail' ? 'fail' : s === 'restore' || s === 'cleared' || s === 'ended' ? 'ended' : s;
-        var sel = { s: s3, net: network.label, b: s === 'create' ? (cres && !cres.error ? CSTEPS.length : cstep) : 0, ic: creating ? cvals.icon : '' };
-        if (host2 && host2.select) { if (host2.ready) host2.select(sel); else host2.state(sel); }
-        emitCard();
+        /* the forge: the panel's number and the 3D stage follow the step (FORGE above); leaving the flow plays the way out once */
+        var fk = creating && (s === 'create' || s === 'words' || s === 'saved') ? forgeStep() : '';
+        if (fk) {
+          var pi = FORGE_PANELS.indexOf(forgePanel()) + 1;
+          page.setAttribute('data-flow', 'forge');
+          /* the one step count (AUDIT-15 fix 6), the same form as the sign-in card's line: the numeral "01" with " / 08" as its label, then the
+             panel's name as a label */
+          var fnum = el('span', 'auth-forge-num', pad2(pi)); fnum.appendChild(el('small', null, ' / ' + pad2(FORGE_PANELS.length)));
+          forgeNo.textContent = ''; forgeNo.appendChild(fnum); forgeNo.appendChild(el('b', 'auth-forge-name', FORGE_NAMES[pi - 1]));
+          /* out of the press, the card is shown made (IDMADE) before the kit plate (IDKIT): forgeTo plays the first and queues the second */
+          if (fk === 'kit' && forgeAt === FORGE.press) forgeTo(FORGE.made);
+          forgeTo(FORGE[fk]);
+          forgeCounts();
+        } else {
+          page.removeAttribute('data-flow'); page.removeAttribute('data-forge');
+          /* a sign-in state plays its range (signScene); leaving the sign-in ranges goes back to the seated card (CARDIN's end = SIGNFILE's start);
+             leaving the forge plays its way out once */
+          var signing = !creating && sceneHeld === 'connect' ? signScene(s) : '';
+          if (!signing && /^SIGN/.test(forgeWant) && !/^SIGNOUT/.test(forgeWant)) signLeave();
+          else if (!signing && forgeWant && forgeWant !== FORGE.out && forgeWant !== FLOW.cardIn && !/^SIGN/.test(forgeWant)) forgeTo(FORGE.out);
+        }
+        /* a state that is not "none" arrived after the first screen was drawn (the saved identity was read late, a file was chosen): show it */
+        if (gate && phaseName && phaseName !== 'card' && s !== 'none') { clearTimeout(phaseTimer); phase('card'); }
         if (changed) {
           if (false && body.animate && !(ArkUI.prefersReducedMotion && ArkUI.prefersReducedMotion())) body.animate([{ transform: 'translateY(12px)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.22,.7,.18,1)' });   /* motion only: a body that has not started moving is still readable */
         }
@@ -728,11 +893,264 @@
       var watch = new MutationObserver(function () { paint(false); });
       watch.observe(session.container, { attributes: true, attributeFilter: ['data-stage', 'data-busy'], subtree: true, childList: true });
       var stopId = ArkUI.localIdentity.subscribe(function () { if (page.isConnected || !painted) paint(false); });
-      if (window.ArkWorldHost && window.ArkWorldHost.state) window.ArkWorldHost.state({ s: read(), net: network.label });
       function onNet() { paint(false); }
       window.addEventListener('online', onNet); window.addEventListener('offline', onNet);
       paint(true);
-      page.arkDispose = function () { if (cardStage) cardStage.release(); window.removeEventListener('online', onNet); window.removeEventListener('offline', onNet); var h = window.ArkWorldHost; if (h && h.scene && h.scene.authFace) h.scene.authFace(null); watch.disconnect(); if (typeof stopId === 'function') stopId(); clearTimeout(holdTimer); session.container.removeEventListener('change', onPick, true); };
+
+      /* ---- THE FIRST SCREEN (owner, 2026-11-12: "it gets there and it mutes and then when you click connect it brings the card we do have") ----
+         Layer: app (site UI). Three phases, in page.dataset.phase:
+           arrive  the 3D scene comes in (the stage draws it; nothing else shows)
+           muted   the scene goes quiet (css/auth.css darkens and stills it) and two real buttons stand over it: Connect, Initiate FXN ID
+           card    the card this page always had (words, four-step rail), with the scene still muted behind it
+         A visitor whose state is anything but "none" (an open identity, a chosen file, a failure, a wizard in progress) lands on the card:
+         those states are real facts this page must keep showing, so the first screen never stands in front of them. */
+      /* ONE WORLD (owner, 2026-11-12: "the camera move and the gate opens up then animate the auth page design. I do not want it all disconnected").
+         The home's own document (stage object portal101, fxn-3d portal101r113h4) carries the way here: TOAUTH (the camera moves in, the home ring's
+         blocks split into the two arcs, the home's parts break away while the dock and plates build in), AUTH (the still pose the chips are laid on)
+         and TOHOME (the way back). The page asks the frame that already stands, so nothing is swapped and nothing cuts. The scene's own object
+         (SCENE, authscene7), its plate layout and FLOW's 'gate' mode are parked (owner, 2026-11-13): archive/auth-illustrations-2026-11-13/3-authscene7.auth.js */
+      var FLOW = { object: 'portal101', open: 'TOAUTH', auth: 'AUTH', back: 'TOHOME', rest: 'HEROIN.PORTALREST', ms: 2033, cardIn: 'CARDIN' }, flowing = false;
+      var sc = ArkUI.stage || window.ArkStage, sceneHeld = '';
+      /* data-scene="world" on the page says the home's frame really stands behind it (css/auth.css mutes it and lays the plates on it) */
+      function sceneSeen() {
+        var f = document.querySelector('.site-stage-frame.is-shown');
+        if (f && f.dataset.stageObject === FLOW.object) page.setAttribute('data-scene', 'world'); else page.removeAttribute('data-scene');
+      }
+      /* the way in: the home's frame, if it stands, plays TOAUTH from where it is; a visitor who opens /auth directly gets the home's rest first, and the
+         same way in. The frame keeps the home's ground (no bg), so showPortal keeps the standing frame and never makes a new one */
+      function flowArrive() {
+        var p = sc.portal ? sc.portal() : { alive: false };
+        var shown = p.alive ? sc.showPortal({}) : sc.showPortal({ hold: FLOW.rest });
+        sceneHeld = 'arrive'; flowing = true;
+        /* FXN CORE SITE WORLD, the auth concept (owner, 2026-11-12, later the same day: "the concept of going to the auth is to mute it and only show
+           two options, and maybe not mute it fully 100% but like 80%"; "rendering of different object" was the defect). The home world stays
+           as it stands, the page mutes it to about 80% (css/auth.css [data-scene="world"]) and the two options are the only bright things */
+        document.documentElement.setAttribute('data-flow-at', 'mute');
+        /* IN AND OUT BETWEEN THE TWO PAGES (owner, 2026-11-13: "the in and out has to be there to be tested between the two pages the home and the
+           auth page"): coming from the home, the generated portal plays OUT (its breakaway exit, fxn-3d world/portalgen site.html) while the world
+           mutes; the home plays IN on the way back (js/pages/intro.js). A frame without OUT answers held + missing and stays as it is */
+        return Promise.resolve(shown).then(function (r) {
+          flowing = false; if (r === false) return false; sceneHeld = 'muted'; sceneSeen();
+          /* OUT, then IN: the home's portal breaks away and the same portal builds again inside the muted world, so the city never shows the
+             empty ring-shaped gap its cut leaves (seen in mac11/p1440-auth.png after OUT alone) */
+          /* superseded 2026-11-13: the portal generator's site page now exports the auth pose (fxn-3d round 12): TOAUTH opens the same ring
+             into two arcs round the dock gate and holds AUTH, inside the muted world. The home plays TOHOME on the way back (js/pages/intro.js) */
+          /* THE PLATES ARRIVE AS THE ARCS SETTLE (motion lane, 2026-11-13). This answer is what toMuted waits for. It came when the frame was shown,
+             so the plates stood at 65% while the arcs still opened (measured from the press: plates from 1000 ms, TOAUTH held at 1449 ms). It now
+             comes PLATES_AT ms into TOAUTH's 1250 ms, or when the frame says it held TOAUTH if that is sooner. Not at the hold itself: the plates'
+             first drawn frame comes about 200 ms after the phase is set (measured), so waiting for the hold left the open arcs empty for 250 ms.
+             The veil does not wait for this: it comes in while the camera moves (css/world-pages.css "FLOW OUT") */
+          var PLATES_AT = 1000;
+          if (sc.play) {
+            var opened = Promise.resolve(sc.play(FLOW.open, { then: FLOW.auth })).then(function () { sceneHeld = 'muted'; return true; });
+            return Promise.race([opened, new Promise(function (resolve) { setTimeout(function () { resolve(true); }, PLATES_AT); })]);
+          }
+          return true;
+        });
+      }
+      function sceneHold(name) {
+        if (!sc || !sc.showPortal) return Promise.resolve(false);
+        /* one world: the home's frame is asked again for the auth pose; never another object (a swap is a cut) */
+        /* a route event asks only for the standing frame, never for AUTH: asking for AUTH while TOAUTH played jumped the frame to the end */
+        sceneHeld = name; return Promise.resolve(sc.showPortal({})).then(function (r) { sceneSeen(); return r; });
+      }
+      /* the scene's film (js/ark/stage.js play, 2026-11-12 site editor 1: true once the frame says it held the range). A stage with no play holds
+         the frame instead */
+      function scenePlay(name, opts) {
+        if (!sc || !sc.play) return sceneHold(name);
+        /* one world: Connect plays the dock's first card step (CARDIN: the dock plate slides out, the blank FXN ID card takes its seat, its edge
+           lights; FXN-ID-CARD.md "The card on the auth scene's dock") on the home's own frame. Wired 2026-11-13: the portal generator's site page
+           exports CARDIN (from AUTH, the two key plates slide down and fade so the card rises from the gate line) and CARDOUT (the way back) */
+        if (name !== 'connect' || !FLOW.cardIn) return Promise.resolve(false);
+        sceneHeld = 'connect';
+        return Promise.resolve(sc.play(FLOW.cardIn, opts || {})).then(function (r) { sceneSeen(); return r; });
+      }
+      function sceneArrive() {
+        if (sc && sc.showPortal && sc.play) return flowArrive();
+        return sceneHold('arrive');
+      }
+      /* js/ark/stage.js steps aside on every route but the home and topics (off() on ark:route-ready), so the scene is asked again after it */
+      function onRoute() { if (page.isConnected && sceneHeld) sceneHold(sceneHeld); }
+      window.addEventListener('ark:route-ready', onRoute);
+      gate = el('div', 'auth-gate');
+      /* each word stands in its own span (.auth-chip-word): on a 3D key plate the button is the plate's whole box (the press), and the word is
+         placed on the plate's label area and turned with the plate, apart from that box (audit mac19, auth gap 4) */
+      var gConnect = el('button', 'auth-chip is-connect'), gInitiate = el('button', 'auth-chip is-initiate');
+      gConnect.appendChild(el('span', 'auth-chip-word', ArkCopy.text('NAV.BAR.CONNECT'))); gInitiate.appendChild(el('span', 'auth-chip-word', ArkCopy.text('NAV.BAR.INITIATE')));
+      /* one line over the two options names the screen and the choice (audit mac12, laws 6 and 68: the screen had no words) */
+      var gLine = el('p', 'auth-gate-line', ArkCopy.text('NAV.BAR.GATE.LINE'));
+      gConnect.type = 'button'; gInitiate.type = 'button'; gate.appendChild(gLine); gate.appendChild(gConnect); gate.appendChild(gInitiate);
+      /* one quiet way home under the two plates (audit mac15, auth gap 8). The foot's "Back home" chip steps out while this link or the card's own
+         shows (audit mac17, law 1: it was said twice; css/auth.css "BACK HOME IS SAID ONCE"); the bar's mark still goes home */
+      /* the link is the mech kit's return chip (js/ark/mech-map.js); its return hook is the kit's glyph, written here (AUDIT-12 fix 5) */
+      var gHome = link('zero', 'auth-gate-home'); gHome.textContent = ArkCopy.text('NAV.BAR.GATE.HOME');
+      var gHook = el('span', 'mx-glyph mx-glyph--undo'); gHook.setAttribute('aria-hidden', 'true'); gHome.insertBefore(gHook, gHome.firstChild);
+      if (gHome.href) gate.appendChild(gHome);
+      page.appendChild(gate);
+      /* NO HOP (measured on NYC 2026-11-13, home-shot-drive --track: after the frame stopped, each word moved once by up to 19 px). The words stood
+         on the CSS plates first and moved onto the 3D key plates when the frame said where they are. When the 3D draws the plates (the portal
+         generator page), the pair waits unseen (data-plates="wait") until that saying, and shows once, in place; with no saying in 3 s the CSS
+         plates show as before */
+      if (sc && /^(local|studio-gen)$/.test(sc.source || '')) {
+        page.setAttribute('data-plates', 'wait');
+        setTimeout(function () { if (page.getAttribute('data-plates') === 'wait') page.removeAttribute('data-plates'); }, 3000);
+      }
+      /* the plate under the pointer or the keyboard focus lights its strip in the 3D (fxn-3d site.html { hover: 'left'|'right'|null }: light only,
+         nothing moves, design laws 84-87). Only while the 3D plates stand (data-plates="3d") */
+      function plateHover(side) { if (page.getAttribute('data-plates') === '3d' && sc && sc.post) sc.post({ hover: side }); }
+      [[gConnect, 'left'], [gInitiate, 'right']].forEach(function (p) {
+        p[0].addEventListener('pointerenter', function () { plateHover(p[1]); }); p[0].addEventListener('pointerleave', function () { plateHover(null); });
+        p[0].addEventListener('focus', function () { plateHover(p[1]); }); p[0].addEventListener('blur', function () { plateHover(null); });
+      });
+      /* THE 3D KEY PLATES (coordinator, 2026-11-13). Layer: app (site UI). fxn-3d places two "keyplate" library components at AUTH and says each
+         plate's screen rectangle in its fit message: fit.plates = [{ x, y, w, h, label: { x, y, w, h } }, { ... }], top-left corner and size in the 3D canvas's px
+         (fit.canvas = [w, h]). When a valid pair is heard, the two real buttons are laid exactly on those rectangles as the hit targets with their
+         words, and their CSS faces step out (css/auth.css [data-plates="3d"]): the 3D draws the plate, the button carries the press, the keyboard
+         and the words. With no pair, or a pair that is not two rectangles with a size, the CSS plates stand as before.
+         Heard three ways, because the fit message is said once when the frame mounts, which is before this page exists on a visit from the home:
+           1 a { fit: { plates, canvas } } or { plates, canvas } message from the shown stage frame (the frame already says { gate } again with
+             every held AUTH; { plates } beside it is what this page needs from fxn-3d)
+           2 the frame's own record of its fit (html[data-site-fit], world/portalgen/site.html), readable only where the frame is this site's
+             own origin (the built bundle); a studio frame on another origin refuses the read and way 1 carries it
+         js/ark/stage.js drops message kinds it does not know (it emits no 'fit', 'gate' or 'plates'), so the page listens to the frame itself and
+         checks the same two things the stage checks: the stage's origin and the shown frame's window. When stage.js emits 'plates' with a replay
+         for late listeners, this listener is replaced by sc.on('plates', platesApply) in the same change. */
+      var platesLast = null;
+      function stageFrame() { return document.querySelector('.site-stage-frame.is-shown'); }
+      function platesClear() { platesLast = null; platesKey = ''; page.removeAttribute('data-plates'); if (gate) gate.removeAttribute('data-plate-word'); page.style.removeProperty('--auth-gate-y'); document.documentElement.style.removeProperty('--auth-plates-mask'); }
+      /* THE VEIL IS CUT OUT OVER THE TWO PLATES (coordinator, 2026-11-13, pictures mac18: the 3D plates are drawn in the frame, under the veil
+         that mutes the world, so they were muted with it; the dark Connect word stood on a dimmed mint plate and the right plate was nearly
+         gone). The veil is .site-stage::after (css/auth.css), a box this page cannot reach from its own element, so the cut is one picture set
+         on the document as --auth-plates-mask: the veil's whole box kept, less the two plates' own outlines (plateShape below), with a soft edge
+         about 3.5 px wide (a blur of 1.4) and no margin. Audit mac19: the first cut was each plate's upright box plus 6 px with a 10 px edge, so
+         the bricks round a tilted plate, the strip under the pair and the gap between the two plates lit up at about 200 where the veiled scene
+         tops out at 69. The outlines are the measured ones, so a mirrored pair gives a mirrored cut. css/auth.css uses it only while the two
+         options show; behind the card the plates step back with the world. The picture's black and white are the mask's "cut" and "keep",
+         never a colour on the screen */
+      function platesMask(two) {
+        var st = document.querySelector('.site-stage'), sb = st && st.getBoundingClientRect(), root = document.documentElement;
+        if (!sb || !(sb.width > 0) || !(sb.height > 0)) { root.style.removeProperty('--auth-plates-mask'); return; }
+        var n = function (v) { return Math.round(v * 10) / 10; }, W = n(sb.width), H = n(sb.height);
+        var holes = two.map(function (p) { return '<polygon points="' + p.quad.map(function (c) { return n(c[0] - sb.left) + ',' + n(c[1] - sb.top); }).join(' ') + '" fill="black"/>'; }).join('');
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '"><defs><filter id="b" filterUnits="userSpaceOnUse" x="0" y="0" width="' + W + '" height="' + H + '"><feGaussianBlur stdDeviation="1.4"/></filter>'
+          + '<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="' + W + '" height="' + H + '"><rect width="' + W + '" height="' + H + '" fill="white"/><g filter="url(#b)">' + holes + '</g></mask></defs><rect width="' + W + '" height="' + H + '" mask="url(#m)"/></svg>';
+        root.style.setProperty('--auth-plates-mask', 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
+      }
+      /* A PLATE'S OWN OUTLINE AND TILT (audit mac19, auth gaps 1 and 4). The frame says each plate as an upright box (fit.plates[i] { x, y, w, h },
+         the box round its four projected corners) and carries no angle. A key plate is turned about the upright axis (fxn-3d
+         engine/authoring/portal-auth.mjs plates.yaw), so on screen its two ends stay upright and its long edges rise toward the gate: the
+         inner end stands higher than the outer end by `rise`. Two ways to the outline, the measured one first:
+           1 plate.quad, four [x, y] corners in canvas px in order round the plate, when the frame says them (asked of fxn-3d: it already
+             projects these corners and keeps only their box). The tilt is then the slope of the outline's longest edge
+           2 else derived from the box: the face is KEYPLATE_FACE wide for 1 high, so its own height is w / KEYPLATE_FACE and what is left of
+             the box's height is the rise. Measured on mac19: 15.5 px of 88 at 1440x900 and 12.5 px of 71 at 1280x720, 3.0 degrees at both,
+             the audit's "about 3 degrees". A rise under 0 or over 40% of the box means the plate changed shape: the outline is then the box
+         KEYPLATE_FACE repeats one fxn-3d setting (plates.width 1.22 over plates.height .3). It goes when the frame says the quad */
+      var KEYPLATE_FACE = 1.22 / .3;
+      function plateShape(o, quad, left) {
+        if (quad) {
+          var best = 0, turn = 0;
+          quad.forEach(function (a, k) { var b = quad[(k + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], len = dx * dx + dy * dy; if (len > best && dx) { best = len; turn = Math.atan(dy / dx) * 180 / Math.PI; } });
+          o.quad = quad; o.turn = turn; return o;
+        }
+        var rise = o.h - o.w / KEYPLATE_FACE; if (!(rise > 0) || rise > o.h * .4) rise = 0;
+        o.quad = left ? [[o.x, o.y + rise], [o.x + o.w, o.y], [o.x + o.w, o.y + o.h - rise], [o.x, o.y + o.h]] : [[o.x, o.y], [o.x + o.w, o.y + rise], [o.x + o.w, o.y + o.h], [o.x, o.y + o.h - rise]];
+        /* CSS turns clockwise for a positive angle: the left plate's right end is the higher one, so it turns the other way */
+        o.turn = (left ? -1 : 1) * Math.atan2(rise, o.w) * 180 / Math.PI; return o;
+      }
+      /* NO SHAKE (owner 2026-11-13, "the auth page is STILL wobbling and shaking"): the 3D says the plates with the fit and again with every held
+         AUTH, and the numbers move by fractions of a pixel between sayings. Each saying re-placed the buttons, the words and the veil's cut-outs,
+         so they shook. Now a saying within half a pixel of the last placed one is ignored, and nothing is placed while the frame itself still
+         slides (its rectangle is half-way then): the place is taken once, from the frame's settled box, when its move has ended */
+      var platesKey = '', platesWait = null;
+      function platesSame(list, canvas) {
+        var k = JSON.stringify([canvas, list.map(function (p) { return [p.x, p.y, p.w, p.h, p.quad, p.label && [p.label.x, p.label.y, p.label.w, p.label.h]]; })], function (key, v) { return typeof v === 'number' ? Math.round(v * 2) / 2 : v; });
+        if (k === platesKey) return true; platesKey = k; return false;
+      }
+      function platesApply(list, canvas, force) {
+        var f = stageFrame(), num = function (v) { return typeof v === 'number' && isFinite(v); };
+        var ok = f && Array.isArray(list) && list.length === 2 && list.every(function (p) { return p && num(p.x) && num(p.y) && num(p.w) && num(p.h) && p.w > 0 && p.h > 0; });
+        if (!ok) { platesKey = ''; platesClear(); return; }
+        var moving = f.getAnimations ? f.getAnimations().filter(function (a) { return a.playState === 'running'; }) : [];
+        if (moving.length) {
+          if (!platesWait) platesWait = Promise.all(moving.map(function (a) { return a.finished.catch(function () {}); })).then(function () { platesWait = null; if (platesLast && page.isConnected) platesApply(platesLast.list, platesLast.canvas, true); });
+          platesLast = { list: list, canvas: canvas }; return;
+        }
+        if (!force && platesSame(list, canvas) && page.getAttribute('data-plates') === '3d') return;
+        if (force) platesSame(list, canvas);
+        platesLast = { list: list, canvas: canvas };
+        /* canvas px to viewport px through the frame's own box (the stage may scale or move its view) */
+        var r = f.getBoundingClientRect(), cw = (canvas && num(canvas[0]) && canvas[0]) || f.offsetWidth || r.width, ch = (canvas && num(canvas[1]) && canvas[1]) || f.offsetHeight || r.height, sx = r.width / cw, sy = r.height / ch;
+        /* left plate first: Connect stands left of the axis, Initiate FXN ID right of it, whatever order the frame lists them in */
+        var at = function (c) { return [r.left + c[0] * sx, r.top + c[1] * sy]; }, isQuad = function (q) { return Array.isArray(q) && q.length === 4 && q.every(function (c) { return Array.isArray(c) && num(c[0]) && num(c[1]); }); };
+        var two = list.slice().sort(function (a, b) { return a.x - b.x; }).map(function (p, i) {
+          var o = plateShape({ x: r.left + p.x * sx, y: r.top + p.y * sy, w: p.w * sx, h: p.h * sy }, isQuad(p.quad) ? p.quad.map(at) : null, i === 0);
+          /* the word's place: the centre of the plate's label area (fit.plates[i].label, an upright box round the label's corners, so its centre
+             is the label's own centre); a plate that says no label area carries its word at its own centre */
+          var L = p.label, okL = L && num(L.x) && num(L.y) && num(L.w) && num(L.h) && L.w > 0 && L.h > 0;
+          o.lx = okL ? r.left + (L.x + L.w / 2) * sx : o.x + o.w / 2; o.ly = okL ? r.top + (L.y + L.h / 2) * sy : o.y + o.h / 2;
+          o.lw = okL ? L.w * sx : o.w;
+          return o;
+        });
+        var x0 = Math.min(two[0].x, two[1].x), y0 = Math.min(two[0].y, two[1].y), x1 = Math.max(two[0].x + two[0].w, two[1].x + two[1].w), y1 = Math.max(two[0].y + two[0].h, two[1].y + two[1].h);
+        var px = function (v) { return (Math.round(v * 10) / 10) + 'px'; };
+        gate.style.setProperty('--px', px(x0)); gate.style.setProperty('--py', px(y0)); gate.style.setProperty('--pw', px(x1 - x0)); gate.style.setProperty('--ph', px(y1 - y0));
+        [gConnect, gInitiate].forEach(function (b, i) { var p = two[i]; b.style.setProperty('--x', px(p.x - x0)); b.style.setProperty('--y', px(p.y - y0)); b.style.setProperty('--w', px(p.w)); b.style.setProperty('--h', px(p.h));
+          /* the word (.auth-chip-word) stands on the label area's centre, turned with its plate (css/auth.css [data-plates="3d"]) */
+          b.style.setProperty('--lx', px(p.lx - p.x)); b.style.setProperty('--ly', px(p.ly - p.y)); b.style.setProperty('--turn', (Math.round(p.turn * 100) / 100) + 'deg'); });
+        /* --auth-gate-y stays the one value for the pair's height: with 3D plates it is their measured centre */
+        page.style.setProperty('--auth-gate-y', px((y0 + y1) / 2));
+        platesMask(two);
+        page.setAttribute('data-plates', '3d');
+        /* THE WORD FITS ITS LABEL FRAME (AUDIT-15, auth at 1280x720: "Initiate FXN ID" at 29 took 201 px of its 229 px frame, 11 and 16 px from
+           its ends). Both words are read at their 29 px size; when either takes more than 80% of its plate's label width, both step down to 18
+           together (one word size for the pair, and no size off the scale: css/auth.css [data-plate-word="sm"]) */
+        gate.removeAttribute('data-plate-word');
+        var tight = [gConnect, gInitiate].some(function (b, i) { var w = b.querySelector('.auth-chip-word'); return w && w.offsetWidth > two[i].lw * .8; });
+        if (tight) gate.setAttribute('data-plate-word', 'sm');
+      }
+      function platesRead() {
+        if (platesLast) return;
+        try { var f = stageFrame(), fit = JSON.parse(f.contentDocument.documentElement.dataset.siteFit || 'null'); if (fit && fit.plates) platesApply(fit.plates, fit.canvas); } catch (e) { /* another origin, or no frame: way 1 carries it */ }
+      }
+      function onStageSay(e) {
+        var f = stageFrame(), d = e.data;
+        if (!d || !d.siteView || !f || e.source !== f.contentWindow || !sc || e.origin !== sc.origin) return;
+        /* the forge (FORGE above): a stage the frame really holds lights the forge's side; held + missing changes nothing */
+        if (d.held && d.held === forgeAt && forgeAt !== FORGE.out && !d.missing && page.getAttribute('data-flow') === 'forge') page.setAttribute('data-forge', 'held');
+        if (d.fit && d.fit.idforge) forgeAnchors(d.fit);
+        else if (d.fit && page.getAttribute('data-forge') === 'held') forgeAnchors(d.fit);
+        if (d.idforge && typeof d.idforge === 'object') { Object.keys(d.idforge).forEach(function (k) { forgeStages[k] = d.idforge[k]; }); if (d.canvas) forgeCanvas = d.canvas; }
+        if (d.held || d.idforge) forgeNamePlace();
+        if (d.fit && 'plates' in d.fit) platesApply(d.fit.plates, d.fit.canvas);
+        else if ('plates' in d) platesApply(d.plates, d.canvas || (d.gate && d.gate.canvas));
+      }
+      function onPlatesResize() { if (platesLast) platesApply(platesLast.list, platesLast.canvas, true); }   /* a resize moves the frame's box: place again */
+      window.addEventListener('message', onStageSay); window.addEventListener('resize', onPlatesResize);
+      /* what is out of reach in a phase stays out of the tab order and the reading order (inert), never only hidden by paint */
+      function phase(name) {
+        phaseName = name; page.dataset.phase = name;
+        var first = name !== 'card';
+        gate.inert = name !== 'muted';
+        [words, right, stage].forEach(function (n) { n.inert = first; });
+        if (name === 'muted') { platesRead(); gConnect.focus({ preventScroll: true }); }
+      }
+      /* Connect: the card this page has today. Initiate FXN ID: the same card, on its create wizard. The bar's Initiate pill opens this
+         page (js/resolvers/header.js NAV.BAR.INITIATE -> auth), so the chip goes to the wizard on this page rather than to itself */
+      gConnect.addEventListener('click', function () { clearTimeout(phaseTimer); phase('card'); scenePlay('connect'); });
+      /* Initiate plays its own way out (CARDINI: the Initiate plate stays lit and the Connect plate sinks), so the 3D never shows Connect as pressed
+         when Initiate was pressed (fxn-3d, 2026-11-13); a frame without CARDINI answers missing, and the forge's IDBLANK still plays after it */
+      gInitiate.addEventListener('click', function () { clearTimeout(phaseTimer); phase('card'); startCreate(sc && sc.play ? Promise.resolve(sc.play('CARDINI', {})) : scenePlay('connect')); });
+      if (state !== 'none') phase('card');
+      else {
+        phase('arrive');
+        var settled = false;
+        function toMuted() { if (settled || phaseName !== 'arrive') return; settled = true; phaseTimer = setTimeout(function () { if (phaseName === 'arrive') phase('muted'); }, 0); }   /* one world: the arrival already waited for TOAUTH's hold (flowArrive), so nothing is added to it */
+        /* the scene is "arrived" when the stage says it drew; a host with no 3D, or a frame that never answers, mutes after 6 s so the buttons always come */
+        sceneArrive().then(toMuted, toMuted);
+        setTimeout(toMuted, 6000);
+      }
+      page.arkDispose = function () { clearTimeout(phaseTimer); if (forgeWant && forgeWant !== FORGE.out && sc && sc.play) sc.play(FORGE.out);   /* leaving the page from inside the create flow: the forge goes back first */ window.removeEventListener('ark:route-ready', onRoute); window.removeEventListener('message', onStageSay); window.removeEventListener('resize', onPlatesResize); document.documentElement.style.removeProperty('--auth-plates-mask'); window.removeEventListener('online', onNet); window.removeEventListener('offline', onNet); watch.disconnect(); if (typeof stopId === 'function') stopId(); clearTimeout(holdTimer); session.container.removeEventListener('change', onPick, true); };
 
       /* the CMS's insertion point for reusable blocks (js/content/components.js): empty, and out of the layout */
       var anchor = el('div', 'world-insert'); anchor.setAttribute('data-ark-insert', 'main'); page.appendChild(anchor);

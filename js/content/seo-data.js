@@ -17,11 +17,11 @@ ArkSEO.define({
     "home": {
       "title": "",
       "description": "Build apps, start chains, run the machines that keep them. Devnet genesis is next.",
-      "ogImage": "",
-      "canonical": "",
+      "ogImage": "/assets/share/home.png",
+      "canonical": "https://defxn.com/",
       "schemaType": "",
       "noindex": false,
-      "aiSummary": "",
+      "aiSummary": "DEFXN is a new internet, built in the open. On it you build apps, start chains and run the machines that keep them. Devnet genesis is next.",
       "aiBlocked": false
     },
     "worldchain": {
@@ -496,12 +496,12 @@ ArkSEO.define({
     },
     "auth": {
       "title": "",
-      "description": "",
-      "ogImage": "",
-      "canonical": "",
-      "schemaType": "",
+      "description": "Choose your FXN ID file to sign in to the DEFXN network, or initiate a new FXN ID. The file stays on this device and is never uploaded.",
+      "ogImage": "/assets/share/auth.png",
+      "canonical": "https://defxn.com/auth",
+      "schemaType": "WebPage",
       "noindex": false,
-      "aiSummary": "",
+      "aiSummary": "Sign in to the DEFXN network with your FXN ID file, or initiate a new FXN ID. An FXN ID file holds the keys that sign for you. It stays on this device and is never uploaded.",
       "aiBlocked": false
     },
     "account": {

@@ -62,7 +62,7 @@ export function kindOf(url, type) {
   if (/\.(woff2?|ttf|otf)$/.test(p) || type === 'Font') return 'fonts';
   if (p.startsWith('/fxn-3d/')) {
     if (/\/edit\/[^/]+\.fxn\.gz$/.test(p)) return 'document';
-    if (/\/blob\/[^/]+\.(pack|mesh)$/.test(p)) return 'meshes';
+    if (/\/blob\/[^/]+\.(pack|mesh)(\.gz)?$/.test(p)) return 'meshes';   /* .pack.gz: the export's gzip packs (2026-11-12) */
     if (/\.(png|jpe?g|webp|img|hdr)$/.test(p)) return 'pictures';
     if (/\.(mjs|cjs|js|html|css)$/.test(p)) return 'viewModules';
     return 'viewData';
@@ -91,8 +91,7 @@ const INIT = `(() => {
   const mark = (k) => { if (!(k in m.marks)) m.marks[k] = T(); };
   m.reset = () => { m.marks = {}; m.held = []; m.long = []; m.gaps = []; m.raf = 0; return T(); };
   addEventListener('message', (e) => { const d = e.data; if (!d || !d.siteView) return; if (d.drawn) mark('view3d'); if (d.lost) m.lost++; if (d.held) m.held.push([T(), String(d.held).slice(0, 40)]); });
-  for (const ev of ['plaza-drawn', 'plaza-open', 'plaza-assembled', 'ark-hero-settled', 'load']) addEventListener(ev, () => mark('ev:' + ev));
-  addEventListener('securitypolicyviolation', (e) => { if (m.csp.length < 20) m.csp.push(e.violatedDirective + ' ' + e.blockedURI); });
+  for (const ev of ['plaza-drawn', 'plaza-open', 'plaza-assembled', 'ark-hero-settled', 'load']) addEventListener(ev, () => mark('ev:' + ev));  addEventListener('securitypolicyviolation', (e) => { if (m.csp.length < 20) m.csp.push(e.violatedDirective + ' ' + e.blockedURI); });
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) m.long.push([performance.timeOrigin + e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { m.longError = String(e); }
   const seen = (el) => { const r = el.getBoundingClientRect(); if (r.width < 10 || r.height < 6) return false; let o = 1;
     for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const cs = getComputedStyle(n); if (cs.visibility === 'hidden' || cs.display === 'none') return false; o *= Number(cs.opacity); if (o < 0.9) return false; }

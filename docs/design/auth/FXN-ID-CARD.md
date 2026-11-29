@@ -236,9 +236,93 @@ load the pack the same way.
 9. Returning: the guide does not replay (this device keeps one mark, `defxn-fxn-id-view-explained`, in localStorage).
 10. Without WebGL2 or with reduced motion: the view draws the same tree in 2D.
 
+## The card on the auth scene's dock (owner vision, 2026-11-12)
+
+Status: vision, not built. Nothing below is confirmed or tested yet.
+
+The owner's order: "Animation for the connect and if we can recreate our card to fit there in a minimal way. the one we do have
+right now inside of the connect. Add that to the vision of the auth > connect." He sent nine storyboard frames, numbered 01 to 09.
+The card this section means is the FXN ID card above (`fxnbrowseridcardassembly`). It is rebuilt as a minimal card that fits the
+scene's dock. It is not a second card design.
+
+The auth page is one 3D world with the home (see the memory law "pages are one 3D world"). The home's gate opens into the auth
+scene: two ring arcs, the dock between them, and the Connect and Initiate FXN ID plates. A press on a plate does not cut to a flat
+form. The dock becomes a small machine, and it makes the card in place. The page's own steps still carry the words and the inputs,
+in a narrow column on the left (the frames show "DEFXN", a step number, a title, one line, and one input). The machine shows what
+each step does.
+
+| Frame | Step (frame's words) | What the machine does | Today's step and `screen` |
+| --- | --- | --- | --- |
+| 02 | Blank ID | A blank card slides onto the dock plate. Mint light runs along its edges. | start of the wizard, `blank` |
+| 03 | Choose a name | A gantry arm moves over the card, and a laser writes the name onto it. | Name, `name` |
+| 04 | Choose an avatar | A curved holo carousel of avatars stands over the dock and turns with the page's arrows. | Icon, `word` (the stamp) |
+| 05 | Review ID | A holo panel shows the avatar and the name over the card. A gantry frames the dock. | before the file is made |
+| 06 | Create ID | A press comes down onto the card and stamps it. A mint line lights on the press. | while the file is made, `words` |
+| 07 | ID created | The press lifts, and the finished card stands upright on the dock. | `confirm` |
+| 08 | Save ID file | A file plate with a download mark rises over the card. | Save file |
+| 09 | ID saved | The card settles in its holder. The Connect plate stays lit beside it. | `done` |
+
+Rules the frames show:
+- The Connect plate stays in place at the dock's left through every step. It is the same piece as on the first screen.
+- Each step adds or removes pieces on the dock. Pieces the next step does not use break apart and leave. New pieces build in.
+  Shared pieces move. Nothing cuts.
+- The look is the auth scene's: near-black stone, mint light as the only colour, and no orange.
+- The PIN, password and recovery-word steps are not in the frames. They keep the card's existing states (the security plate,
+  the seal, the vault) on the same minimal card.
+
+Place: app (site UI) for the page and the step wiring, and fxn-3d documents for the machine (library parts only: gantry, press,
+dock plate, holo panel, file plate). Any part the library lacks is added to the library first.
+
+## The forge storyboard against the real flow (owner, 2026-11-13)
+
+Reader: the site session and the fxn world Game session, building the create (Initiate FXN ID) animation.
+The owner's 9-frame storyboard: `flux/fxn-3d/docs/design/direction/refs/auth-initiate-flow-9.png` ("achieve this auth
+animation ... tell me what is missing from the images that tech has"). Our words and our flow win over the picture.
+
+What each frame is, and the 3D range that plays it:
+
+| Frame | Picture | Real step (js/pages/auth.js) | 3D range |
+|---|---|---|---|
+| 01 | Create ID beside Connect | the two options; pressing Initiate FXN ID | CARDINI |
+| 02 | Blank ID on the dock | arrive | IDBLANK |
+| 03 | Choose a name | `name` (the typed name is drawn on the card's strip) | IDNAME |
+| 04 | Choose an avatar | `icon`: one of our nine icons, never a portrait | IDICON |
+| 05 | Review ID | none today (the flow has no review screen) | IDREVIEW |
+| 06 | Create ID (the press) | `making`: the file is made, the gate takes the Secret Key | IDPRESS |
+| 07 | ID created | the Emergency Kit screen opens | IDMADE |
+| 08 | Save ID file | the kit is confirmed; the file is saved | IDSAVE |
+| 09 | ID saved | saved; then Connect | IDSAVED |
+
+What the real flow has that the pictures leave out (each needs a stage, or a part of one):
+1. **The three secrets: PIN, password, key word** (`pin`, `password`, `word`). They come after the name. They play
+   IDLOCK: one lock ring closes round the card per secret. A secret never reaches the 3D, only "set" or "skipped".
+2. **The recovery words** (`words`, 12 to 24 words). They play IDWORDS: words etched on the card's back. The 3D never
+   receives the words, only their count.
+3. **The gate takes the Secret Key.** The pictures show a press; the real event is the Secret Key going to the gate
+   committee, in pieces, and any 2 of 3 nodes can release it. IDPRESS shows the pieces leaving to three nodes, and how
+   many took it. If the gate fails, the file opens only with the Secret Key.
+4. **The Emergency Kit**, shown once: the Master ID recovery phrase and the Secret Key, with "I have kept these".
+   No picture. It stands between 07 and 08.
+5. **Review**: our flow has no review screen. Frame 05 is a new screen: the name, the icon, and the facts (secrets set, word
+   count, gate). Or IDREVIEW is dropped. Owner decides.
+6. **The name address in frame 05 ("subzero.id.fxn")** is not made by this flow. .fxn names are allocated only by dense-wire,
+   after genesis (docs/DEFXN-NAMES-ONE-SYSTEM.md). The card shows the name and the Public ID, never an invented address.
+7. **Sign in (Connect) has no storyboard at all.** The real path is: choose the file, then the four gate factors (PIN,
+   password, key word, icon), then the Secret Key is released by the gate (or the Emergency Kit), then the Master ID is
+   proven, then signed in. Its fail states are: wrong type, unreadable, corrupted, wrong key, did not match, locked after
+   3 wrong tries for a day, invalid signature, network unavailable, refused. Each needs a 3D pose (for example the card
+   rejected from the dock, or the lock rings red) and its words.
+8. **Offline and a missing file**: the page has states for "open but offline" and "saved details found, choose the file
+   again". There is no picture.
+9. **"Create ID" and the hooded avatars** in the pictures become "Initiate FXN ID" and our nine icons.
+
 ## Not done
 
+- The dock machine and the minimal card (the section above) are vision only.
 - /account's "Create identity" tab still mounts the create panel in its older form (no gate committee, no `onCard`), so
   no card shows there. Its v10 form needs the v10 screens' styles on the site, which today live only in FXN Browser's
   `styles.css`.
 - The view's words are FXN Browser's words. The copy check was run on them (see the work report).
+- Parked 2026-11-13 (owner: the illustration work that does not fit the new auth is parked): /auth no longer loads this card's
+  stage, the old world's card calls or the authscene7 plates. The 3D world's CARDIN and the forge draw the card there. The blocks
+  and how to bring them back are in `archive/auth-illustrations-2026-11-13/README.md`. /account still shows this card.

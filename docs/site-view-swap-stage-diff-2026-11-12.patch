@@ -1,0 +1,77 @@
+--- a/js/ark/stage.js
++++ b/js/ark/stage.js
+@@ -151,6 +151,8 @@
+     if (d.nobox) { if (f._nobox !== d.nobox && window.console) console.warn('[stage] ' + from + ' (' + (f._object || PORTAL) + ') could not be measured: ' + d.nobox); f._nobox = d.nobox; }
+     if (d.lost) { f._drawn = false; f.classList.remove('is-drawn'); if (from === 'portal') state.portalDead = true; hold(); emit('lost', d, from); }
+     if (d.drawn) { f._drawn = true; f.classList.add('is-drawn'); if (from === 'portal') state.portalDead = false; hold(); var w = f._waiters; f._waiters = []; w.forEach(function (r) { r(true); }); emit('drawn', d, from); }
++    /* THE SWAP's answer (fxn-3d world/site-view "THE SWAP"): the frame drew the next object in place ({ swapped }) or changed nothing ({ noswap, why }) */
++    if ((d.swapped || d.noswap) && f._swapWait) { var sw = f._swapWait; f._swapWait = null; sw(d); }
+     if (d.built) emit('built', d, from);
+     if (d.held) emit('held', d.held, from);
+     /* THE LOAD COUNT (2026-11-11; fxn-3d world/site-view "THE LOAD COUNT"): { kind, done, total } for each thing a frame has really finished loading.
+@@ -228,7 +230,10 @@
+   function showPortal(opts) {
+     mount(); opts = opts || {};
+     /* a topic object still loading for a page the visitor has left is dropped, and a shown one goes: open() sees frames.next change and stops */
+-    drop('next'); drop('topic'); state.object = null; state.placed = null; state.opening = null; view.style.transform = 'none';
++    /* the topic frame is KEPT, out of sight and paused (THE SWAP below): the next topic page draws its object in it without a new boot. Only a frame still
++       loading (next) is dropped. The view goes back to the whole viewport for the portal; open() places it again from the kept frame's own box */
++    drop('next'); state.object = null; state.placed = null; state.opening = null; view.style.transform = 'none';
++    if (frames.topic && frames.topic._drawn) { frames.topic.classList.remove('is-shown'); post({ pause: true }, 'topic'); } else drop('topic');
+     var f = frames.portal, said = kept, taken = state.warm && !!f && !state.portalDead && !opts.reload && f.dataset.stageHold === (opts.hold || '');
+     /* a warm frame that was asked to hold something else than this page wants is not the page's frame: a new one is made */
+     if (state.warm && !taken) { drop('portal'); f = null; }
+@@ -260,10 +265,42 @@
+      that already stands is only placed again */
+   function open(object, opts) {
+     mount(); opts = opts || {}; setBg('canvas');
+-    /* the home's portal does not linger behind a topic page while its object loads: the page shows on its own ground until the object is cut in */
+-    if (frames.portal) frames.portal.classList.remove('is-shown');
+     var rect = opts.rect || opts.slot || slot();
+     if (state.current === 'topic' && frames.topic && frames.topic._object === object) return place(rect).then(function () { return true; });
++    /* ONE FRAME FOR EVERY TOPIC (2026-11-12, fxn-3d world/site-view "THE SWAP"): a drawn topic frame, the one shown or the one kept behind the home,
++       draws the next object in place, without a new boot. Only an object whose page cannot swap (noSwap) loads the old way below */
++    if (frames.topic && frames.topic._drawn && !noSwap[object]) return swapOpen(frames.topic, object, rect);
++    return openFresh(object, rect);
++  }
++  /* noSwap: the objects whose own page draws a layer over the studio (site-view answers { noswap, side: 'next', why }), so only their own frame shows
++     them whole. Each one is asked once per visit */
++  var noSwap = {};
++  /* THE SWAP from the stage's side. The frame is asked { swap, rect, bg }: rect is the page's slot in the FRAME's px, through the view's transform as it will
++     stand (fitted on the box the frame showed last), so the frame fits the next object into the slot itself and the view never moves while the two pictures
++     cross-fade inside it. From a topic page the frame is the shown one and holds the last object's picture until the next is whole; from the home the
++     portal stays shown until the frame answers, and the two then change places, so the slot is never empty. A frame that answers { noswap } changed
++     nothing: the object loads the old way (openFresh), and its frame cross-fades over this one. Twenty seconds with no answer is a noswap */
++  function swapOpen(f, object, rect) {
++    drop('next'); state.opening = object; root.setAttribute('data-stage-on', '');
++    var box = f._box || defaultBox(), s = Math.min(rect.w / box.w, rect.h / box.h), tx = rect.x + rect.w / 2 - s * (box.x + box.w / 2), ty = rect.y + rect.h / 2 - s * (box.y + box.h / 2);
++    var inFrame = { x: Math.round((rect.x - tx) / s), y: Math.round((rect.y - ty) / s), w: Math.round(rect.w / s), h: Math.round(rect.h / s) }, T = transformFor(rect, box);
++    return new Promise(function (resolve) {
++      /* hold: the last object's picture is held only when it is the one on screen (from the home the frame is out of sight, and its last object must not show) */
++      f._swapWait = resolve; post({ swap: object, rect: inFrame, bg: canvasRGB(), hold: state.current === 'topic' }, 'topic');
++      setTimeout(function () { if (f._swapWait === resolve) { f._swapWait = null; resolve({ noswap: object, why: 'the frame gave no answer in 20 s' }); } }, 20000);
++    }).then(function (d) {
++      if (frames.topic !== f || state.opening !== object) return false;   /* the visitor left this page meanwhile */
++      state.opening = null;
++      if (d.noswap) { if (d.side === 'next') noSwap[object] = d.why || true; if (window.console) console.warn('[stage] ' + object + ' did not swap in: ' + d.why); return openFresh(object, rect); }
++      f._object = object; f.dataset.stageObject = object; state.object = object;
++      view.style.transform = T; state.placed = rect; reveal('topic');
++      return true;
++    });
++  }
++  /* the object in a frame of its own (the first topic of a visit, or an object that cannot swap) */
++  function openFresh(object, rect) {
++    /* the home's portal does not linger behind a topic page while its object loads: the page shows on its own ground until the object is cut in */
++    if (frames.portal) frames.portal.classList.remove('is-shown');
+     /* the object of the page just left stays until the new one has drawn, and the two then cross-fade (cutToNext). It faded out at once on the
+        first try of 2026-11-12, and the owner saw the empty slot for the whole load: "a big gap between the fade out and the reveal of the new one" */
+     if (!frames.next || frames.next._object !== object) { drop('next'); load('next', object, canvasRGB(), 'object'); }
+@@ -292,6 +329,8 @@
+   function prefetch(object) {
+     if (!object || !VIEW || state.opening) return false;
+     if ((frames.topic && frames.topic._object === object) || (frames.next && frames.next._object === object)) return false;
++    /* a drawn topic frame will swap the object in: it only reads the object's page now ({ warm }), and no frame is made */
++    if (frames.topic && frames.topic._drawn && !noSwap[object]) { post({ warm: object }, 'topic'); return true; }
+     mount(); drop('next'); load('next', object, canvasRGB(), 'object');
+     return true;
+   }

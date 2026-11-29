@@ -207,7 +207,8 @@
      one card says so and offers the one way in, Connect, to /auth, where the FXN ID file is opened. No view of the
      account is built and the sign-in panel stays with /auth. When the identity opens (in another tab too), the page
      mounts again as the account itself. (Owner, 2026-10-25.) */
-  var LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  /* the lock: the mech kit's lock glyph in the kit's hub (js/ark/mech-map.js dresses the mark; 2026-11-13, the outline lock left) */
+  var LOCK_SVG = '<span class="mx-glyph mx-glyph--lock" aria-hidden="true"></span>';
   function lockedPage(host) {
     var auth = ArkUI.pageCatalog && ArkUI.pageCatalog.auth, authHref = auth ? ArkUI.route.href(auth.path) : '/auth';
     var page = ArkUI.page([

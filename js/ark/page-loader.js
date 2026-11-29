@@ -125,7 +125,9 @@
       }
       link.rel = 'stylesheet';
       link.setAttribute('data-ark-style', file);
-      link.href = (location.protocol === 'file:' ? file : '/' + file) + '?v=' + pageAssetVersion;
+      /* the sheet's own byte hash (js/min/manifest.js ArkUI.styleHashes, scripts/lib/page-scripts.cjs), so the URL changes exactly when the bytes do */
+      var styleHash = ArkUI.styleHashes && Object.prototype.hasOwnProperty.call(ArkUI.styleHashes, file) ? ArkUI.styleHashes[file] : pageAssetVersion;
+      link.href = (location.protocol === 'file:' ? file : '/' + file) + '?v=' + styleHash;
       link.onload = function () { settle(null); };
       link.onerror = function () { settle('network error'); };
       timer = setTimeout(function () { if (!settled) { settled = true; if (window.console) console.warn('[ark] stylesheet is slow: ' + file + '; mounting the page without waiting.'); resolve(); } }, STYLE_WAIT_MS);

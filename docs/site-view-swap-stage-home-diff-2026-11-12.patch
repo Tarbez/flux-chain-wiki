@@ -1,0 +1,11 @@
+--- a/js/ark/stage.js
++++ b/js/ark/stage.js
+@@ -238,7 +238,7 @@
+     /* the topic frame is KEPT, out of sight and paused (THE SWAP below): the next topic page draws its object in it without a new boot. Only a frame still
+        loading (next) is dropped. The view goes back to the whole viewport for the portal; open() places it again from the kept frame's own box */
+     drop('next'); state.object = null; state.placed = null; state.opening = null; view.style.transform = 'none';
+-    if (frames.topic && frames.topic._drawn) { frames.topic.classList.remove('is-shown'); post({ pause: true }, 'topic'); } else drop('topic');
++    if (frames.topic && frames.topic._drawn && frames.portal && !state.portalDead) { frames.topic.classList.remove('is-shown'); post({ pause: true }, 'topic'); } else drop('topic');
+     var f = frames.portal, said = kept, taken = state.warm && !!f && !state.portalDead && !opts.reload && f.dataset.stageHold === (opts.hold || '');
+     /* a warm frame that was asked to hold something else than this page wants is not the page's frame: a new one is made */
+     if (state.warm && !taken) { drop('portal'); f = null; }

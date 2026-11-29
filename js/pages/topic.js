@@ -187,15 +187,91 @@
        the home's two thin mint ellipses, so the object stands on something (floorRings). Both follow the viewport (placeSlot) */
     var slot = node('div', 'topic-object'); slot.setAttribute('aria-hidden', 'true');
     var floor = floorRings();
+    /* THE GROUND OVER THE FRAME (2026-11-14, the lilac ground). Layer: app. The object is drawn by the studio's older view (fxn-3d
+       world/site-view), whose object page lays a dark vignette over its whole picture (world/<object>/index.html #vignette, ending at 35% of a
+       near black). On the old near black ground it did not show. On lilac the picture's whole rectangle stood on the page as a grey box with
+       dark corners, under the words on four pages. The view has no switch for it, so the page lays its own ground over the frame: one layer
+       in the page's ground colour with a clear hole on the object's box (css/world-pages.css .topic-ground reads --hole-x0, --hole-y0,
+       --hole-x1, --hole-y1, viewport px). The object's box sits in the middle of its picture, where the vignette is clear, so what shows in
+       the hole is the object on the flat ground. The layer is in the page, not a mask on the stage: a mask on a frame that holds a frame
+       has blanked the 3D before (css/world-pages.css "HOME ROUND 10"). It goes when the objects join the one scene, which draws on a clear
+       ground.
+       held: the object's box as shares of the rectangle it was placed in, kept from the stage's last measure, so the hole follows the slot
+       (a resize, a scroll on a narrow view, the page shown again) before a new measure comes. Until the first measure the hole is the slot */
+    var ground = node('div', 'topic-ground'); ground.setAttribute('aria-hidden', 'true');
+    var held = null;
+    function holeOn(b) {
+      ground.style.setProperty('--hole-x0', Math.round(b.x) + 'px'); ground.style.setProperty('--hole-y0', Math.round(b.y) + 'px');
+      ground.style.setProperty('--hole-x1', Math.round(b.x + b.w) + 'px'); ground.style.setProperty('--hole-y1', Math.round(b.y + b.h) + 'px');
+    }
+    function holeIn(r) { holeOn(held ? { x: r.x + held.x * r.w, y: r.y + held.y * r.h, w: held.w * r.w, h: held.h * r.h } : r); }
+    /* THE SLOT ON A NARROW VIEW (polish, 2026-11-11). Under 900 wide the page is one column that scrolls (css/world-pages.css "a narrow view") and
+       the slot is a block in that column, so the contract's fractions of the viewport do not say where it is: the stage kept the object 70% across a
+       390 wide screen, over the words and cut by the screen's edge. There the object's rectangle is the largest square in the slot's own box, read
+       from the page, and it follows the column as it scrolls (follow, below). NARROW is the stylesheet's own breakpoint */
+    var NARROW = window.matchMedia ? matchMedia('(max-width: 899px)') : { matches: false };
+    /* THE GATE'S PLACE (owner, 2026-11-11: the gate "in center and the main one"). Layer: app. On the Game page the slot is a part of the page
+       (css/world-pages.css "the gate is the page": the first row, as tall as the page leaves), so its rectangle is read from the page, never from
+       the contract's fractions. It stands on the slot's foot, as tall as the slot, its doorway on the page's centre line.
+       THE GATE'S BOX IS NOT THE STAGE'S MEASURE. Measured 2026-11-11 in the FXN browser: the object's height and top are the same on every
+       load (464 frame px from 162 at 1440x900, 367 from 130 at 1280x720), but its width is not (953 on one load, 687 on the next, same view:
+       the rock is sometimes not in the measure), and the stage centres the measured box, so the doorway stood 37px off the centre line on the
+       narrow measure. The 3D view's camera looks at the doorway: it is the frame's centre line. So the box given to the stage (gateBox) takes
+       its height and top from the measure and its sides from the frame: GATE.aspect heights wide around the frame's centre line, the width
+       that holds the rock's far end (it reaches .73 of the frame's height right of the doorway, .58 left). Until the object is measured the
+       height and top are GATE.h and GATE.y of the frame's height. On a narrow view GATE.narrow is the width kept in the screen: the gate and
+       the rock beside it; the rock's far ends run past the screen's edges there.
+       The rings stand under the base: GATE.ring is their width in gate heights, their height as a share of their width, and how far over the
+       base their centre stands, as a share of the gate's height. */
+    var GATE = { aspect: 2.86, narrow: 1.6, h: .5126, y: .18, ring: { w: 2, flat: .09, lift: .1 } }, gateBox = null;
+    function placeGate() {
+      var b = slot.getBoundingClientRect();
+      /* a page not laid out yet (built hidden) has no box: the contract's rectangle stands in until the page shows and is placed again */
+      if (b.width < 1 || b.height < 1) { gateBox = null; holeOn(slotRect()); return slotRect(); }
+      var st = ArkUI.stage, m = st && st.object === T.object && typeof st.box === 'function' ? st.box() : null, measured = !!(m && m.h > 0);
+      var fh = measured ? m.h : innerHeight * GATE.h, fy = measured ? m.y : innerHeight * GATE.y, fw = fh * GATE.aspect;
+      gateBox = { x: innerWidth / 2 - fw / 2, y: fy, w: fw, h: fh };
+      /* as tall as the slot; never wider than the view (a narrow view: than GATE.narrow heights in the slot's width) */
+      var h = Math.min(b.height, NARROW.matches ? b.width / GATE.narrow : innerWidth / GATE.aspect), w = h * GATE.aspect, cx = b.left + b.width / 2;
+      var r = { x: Math.round(cx - w / 2), y: Math.round(b.bottom - h), w: Math.round(w), h: Math.round(h) };
+      var rw = Math.round(h * GATE.ring.w), rh = Math.round(rw * GATE.ring.flat);
+      Object.assign(floor.style, { left: Math.round(cx - rw / 2) + 'px', top: Math.round(r.y + r.h * (1 - GATE.ring.lift) - rh / 2) + 'px', width: rw + 'px', height: rh + 'px' });
+      /* the ground's hole is the gate's own rectangle: it holds the gate and the rock beside it (the measure's width is not the gate's, above) */
+      holeOn(r);
+      return r;
+    }
+    /* the gate is put on its rectangle by its own box (above); every other object by the stage's measure */
+    function putGate(quiet) { var st = ArkUI.stage, r = placeGate(); if (st && typeof st.place === 'function' && gateBox) st.place(r, { box: gateBox, quiet: !!quiet }); return r; }
+    function rectNow() {
+      if (T.gate) return placeGate();
+      if (!NARROW.matches) return slotRect();
+      var b = slot.getBoundingClientRect(), side = Math.round(Math.min(b.width, b.height));
+      /* a page not laid out yet (built hidden) has no box: the contract's rectangle stands in until the page shows and is placed again */
+      if (side < 1) return slotRect();
+      return { x: Math.round(b.left + b.width / 2 - side / 2), y: Math.round(b.top + b.height / 2 - side / 2), w: side, h: side };
+    }
     function placeSlot() {
+      if (T.gate) return placeGate();
       var r = slotRect();
       Object.assign(slot.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+      if (NARROW.matches) { var n = rectNow(); holeIn(n); return n; }
+      holeIn(r);
       /* the rings' box: 1.4 slot heights wide around the slot's centre line; its centre stands 11% of the slot's height above the slot's foot */
       var fw = Math.round(r.h * FLOOR.w), fh = Math.round(fw * FLOOR.flat);
       Object.assign(floor.style, { left: Math.round(r.x + r.w / 2 - fw / 2) + 'px', top: Math.round(r.y + r.h * (1 - FLOOR.lift) - fh / 2) + 'px', width: fw + 'px', height: fh + 'px' });
       return r;
     }
     placeSlot();
+    /* THE FLOOR UNDER THE BASE (site editor 3, 2026-11-12). The stage fits the object's measured box into the slot by its longer side and centres it, so a
+       wide object (the bridge, the record line, the key gate) is shorter than the slot and its base stood above the rings, which were placed from the
+       slot's foot (measured on the render pool: Deposits 93 to 118 px, Records 59 to 75, FXN ID 28 to 38). Once the object's box is known, the rings take
+       the same place against the object's foot that they had against the slot's foot: their centre line FLOOR.lift slot heights above it, their size
+       unchanged. Until a box comes, and on a narrow view, the slot's place stands. Proof: fxn-3d docs/design/direction/site-topic/ (before, after) */
+    function floorOnBox(box) {
+      if (T.gate || NARROW.matches || !box || !(box.h > 0)) return;
+      var r = slotRect(), fw = Math.round(r.h * FLOOR.w), fh = Math.round(fw * FLOOR.flat), foot = box.y + box.h;
+      Object.assign(floor.style, { left: Math.round(box.x + box.w / 2 - fw / 2) + 'px', top: Math.round(foot - r.h * FLOOR.lift - fh / 2) + 'px', width: fw + 'px', height: fh + 'px' });
+    }
 
     /* THE GATE (owner, 2026-11-10: "When you click play > the release gate comes in and the gate opens up > Want to start Playing?"). A topic
        whose row carries `gate` (only the game) is one question, not the topic template: the object arrives as on every topic page, then
@@ -242,6 +318,8 @@
     howBtn.addEventListener('click', function () {
       var open = howBtn.getAttribute('aria-expanded') !== 'true';
       howBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); how.hidden = !open; feats.hidden = open;
+      /* a narrow view keeps no room for the part not shown (css "a narrow view"), so the slot below moves by the difference: the object goes with it */
+      if (NARROW.matches) requestAnimationFrame(follow);
     });
     var actions = node('div', 'topic-actions intro-portal-actions');
     actions.append.apply(actions, own ? [own, howBtn] : [howBtn].concat(T.read ? [link(T.read.to, 'intro-portal-second topic-read', T.read.label, T.read.query)] : []));
@@ -253,7 +331,8 @@
     dock.append(ArkTopics.statusBar(word('BAR.LABEL'), { text: ArkTopics.chipWords(W.status), lit: lit }, ArkTopics.networkFigures(), ArkCopy.text('HOME.LANDING.STATUS.TBA')),
       ArkTopics.jumpBar(function (k, c, t) { return link(k, c, t); }, T.key));
     /* the document order is the tab order: the two buttons, then the chips (the skip link and the top bar come before the page) */
-    page.append(left, slot, floor, dock);
+    /* the ground layer comes first, so it paints over the stage and under every part of the page (the words, the rings, the dock) */
+    page.append(ground, left, slot, floor, dock);
     host.appendChild(page);
 
     /* THE OBJECT, through the stage: it appears in the slot (a direct load, a menu click or a jump from another topic). The page is told
@@ -265,6 +344,21 @@
       var st = ArkUI.stage;
       if (!T.object) { ready(); return refuse(slot, 'No 3D object for ' + W.name + ' yet.'); }
       if (!st || typeof st.open !== 'function') { ready(); return refuse(slot, 'No 3D object: the stage (js/ark/stage.js) is not loaded on this page. Load it and reload.'); }
+      /* THE ONE SCENE (js/ark/stage.js inScene; off until the owner approves the object's look): the portal frame plays the way here and the
+         object's loop; the page lays the floor rings on the box the frame reports ({ topic }, canvas px = page px, the frame unshifted) */
+      if (typeof st.inScene === 'function' && st.inScene(T.object)) {
+        /* the one scene draws on a clear ground and fills the view: there is no picture rectangle to cover, so the ground layer steps out */
+        ground.hidden = true;
+        placeSlot(); slot.classList.remove('is-empty'); slot.textContent = '';
+        if (!placeObject.sceneListening) {
+          placeObject.sceneListening = true;
+          st.on('topic', function (t) { if (!page.hidden && t && t.box) { floorOnBox(t.box); landed = true; clearTimeout(waitTimer); } });
+        }
+        clearTimeout(waitTimer);
+        waitTimer = setTimeout(function () { if (landed) return; ready(); refuse(slot, word('OBJECT.SILENT')); }, 20000);
+        Promise.resolve(st.openScene(T.object)).then(function (r) { ready(); if (r && r !== 'missing') landed = true; else if (r === 'missing') refuse(slot, 'No 3D object: the scene has no ' + T.object + ' yet.'); });
+        return;
+      }
       var rect = placeSlot();
       slot.classList.remove('is-empty'); slot.textContent = '';
       clearTimeout(waitTimer);
@@ -276,6 +370,9 @@
         ready();
         /* the object is in the slot once the stage has cut to a drawn, measured frame; the box listener below confirms where it landed */
         if (shown && st.box()) { landed = true; clearTimeout(waitTimer); }
+        /* a narrow view: the column may have moved while the object loaded (a scroll, a font arriving), so the object is put on the slot as it stands now */
+        if (shown && T.gate && !page.hidden) putGate(true);
+        else if (shown && NARROW.matches && !page.hidden && typeof st.place === 'function') st.place(rectNow());
         /* shown is false when the visitor left for another page while this object loaded: nothing of this page is on the stage */
         if (shown && gate && !page.hidden) gate.play();
       }).catch(function (err) { ready(); refuse(slot, 'No 3D object: ' + (err && err.message || 'the stage refused') + '. Reload this page.'); });
@@ -285,8 +382,19 @@
           /* only the SHOWN frame's box is checked. The frame that loads hidden for the cut ('next') posts its box before the stage has placed it, mapped
              through the view's old transform, so checking it warned "landed N px off the slot" about an object nobody could see yet (2026-11-11) */
           if (page.hidden || !box || from !== 'topic') return;
+          /* A LATE BOX CLEARS THE REFUSAL (site editor 3, 2026-11-12). The 20 s wait above puts the refusal in the slot and marks it is-empty, which also
+             hides the floor (css .topic-object.is-empty + .topic-floor). An object that lands after that is on screen, so the refusal and the mark go:
+             before, it drew under "No 3D object yet" with no rings for good (seen on the render pool: Keepers drawn at 192 s, the refusal kept) */
+          if (slot.classList.contains('is-empty')) { slot.classList.remove('is-empty'); slot.textContent = ''; }
+          /* the gate: the stage has just put the object on its own measure (its answer to a placement); the gate goes back on its own box, in
+             the same turn, so no frame shows the other place. Nothing is compared: the measure's width is not the gate's (placeGate) */
+          if (T.gate) { landed = true; clearTimeout(waitTimer); putGate(true); return; }
           /* an object keeps its own proportions, so the check is its centre on the slot's centre and its longer side filling the slot (stage.miss) */
-          var r = slotRect(), off = st.miss(box, r);
+          var r = rectNow(), off = st.miss(box, r);
+          floorOnBox(box);
+          /* the ground's hole takes the measured box, and its shares of the slot are kept for the next placement (holeIn) */
+          if (r.w > 0 && r.h > 0 && box.w > 0 && box.h > 0) held = { x: (box.x - r.x) / r.w, y: (box.y - r.y) / r.h, w: box.w / r.w, h: box.h / r.h };
+          holeOn(box);
           landed = true; clearTimeout(waitTimer);
           if (off > 8) console.warn('topic ' + slug + ': the object landed ' + off + ' px off the slot', { slot: r, box: box });
         });
@@ -295,9 +403,25 @@
     placeObject();
     /* the slot follows the viewport; the object follows the slot */
     var resizeTimer = 0;
-    addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { if (page.hidden) return; var r = placeSlot(); if (ArkUI.stage && ArkUI.stage.place && !slot.classList.contains('is-empty')) ArkUI.stage.place(r); }, 120); });
+    addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { if (page.hidden) return; if (T.gate && !slot.classList.contains('is-empty')) { putGate(false); return; } var r = placeSlot(); if (ArkUI.stage && ArkUI.stage.place && !slot.classList.contains('is-empty')) ArkUI.stage.place(r); }, 120); });
+    /* a narrow view: the column scrolls inside the page, and the object goes with its place. One placement a frame at most, and a quiet one (the
+       stage sets its view's transform and asks the 3D view for no new measure), so a scroll costs no layout in the 3D frame */
+    var followFrame = 0;
+    function follow() {
+      followFrame = 0;
+      if (page.hidden || !landed || !NARROW.matches || slot.classList.contains('is-empty')) return;
+      if (T.gate) { putGate(true); return; }
+      /* the ground's hole goes with the object (a quiet placement brings no new measure, so the kept shares place it) */
+      var r = rectNow(); holeIn(r);
+      if (ArkUI.stage && ArkUI.stage.place) ArkUI.stage.place(r, { quiet: true });
+    }
+    page.addEventListener('scroll', function () { if (!followFrame) followFrame = requestAnimationFrame(follow); }, { passive: true });
     /* shown again (the browser's Back from Learn): the object comes back to the slot */
-    new MutationObserver(function () { if (!page.hidden) { landed = false; placeObject(); } }).observe(page, { attributes: true, attributeFilter: ['hidden'] });
+    /* hidden (left for another page): a topic of the one scene plays its way home once */
+    function sceneLeave() { var st = ArkUI.stage; if (st && typeof st.inScene === 'function' && st.inScene(T.object)) st.leaveScene(); }
+    new MutationObserver(function () { if (!page.hidden) { landed = false; placeObject(); } else sceneLeave(); }).observe(page, { attributes: true, attributeFilter: ['hidden'] });
+    var priorDispose = page.arkDispose;
+    page.arkDispose = function () { sceneLeave(); if (typeof priorDispose === 'function') priorDispose(); };
     return page;
   }
   ArkUI.pageModules.topic = { mount: mount };

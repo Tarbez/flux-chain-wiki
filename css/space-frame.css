@@ -19,8 +19,9 @@
   color: hsl(var(--text));
 }
 
-/* Glass, the same recipe as the mission panel and focus card. */
-.hud-card, .hud-left, .hud-right, .hud-dock {
+/* Glass, the same recipe as the mission panel and focus card. A panel that wears any mech kit part (a card, a stat row:
+   js/ark/mech-map.js) takes the kit's paint instead: the same class weight, so the glass never draws under the kit's frame. */
+:where(.hud-card, .hud-left, .hud-right, .hud-dock):not([class*="mx-"]) {
   background: hsl(var(--surface) / .62);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   border: 1px solid hsl(var(--border-default, var(--border)));
@@ -76,21 +77,23 @@ body:has(.quest-panel:not([hidden])) .hud { --hud-top: 330px; }
 .hud-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* Buttons: chips are the page's steps; .hud-go is the one dominant action. */
-.hud-chip, .hud-go {
-  padding: 8px 12px; border: 0; border-radius: 5px; cursor: pointer;
+.hud-chip, .hud-go { padding: 8px 12px; cursor: pointer; }
+/* .hud-go is a mech kit key (js/ark/mech-map.js, 2026-11-13): the kit draws its face, corner, ink and type, so its paint below left */
+/* a chip that wears a mech kit part (a tab, a pressed segment: js/ark/mech-map.js) takes the kit's paint; the rules below paint only the
+   chips the map does not dress (the :where() guard keeps their weight) */
+.hud-chip:where(:not([class*="mx-"])) {
+  border: 0; border-radius: 5px;
   font: 500 var(--fs-tertiary, 11px)/1 var(--font-mono, monospace); letter-spacing: .12em; text-transform: uppercase;
   transition: background .15s, color .15s, box-shadow .15s, transform .08s;
 }
-.hud-chip { background: transparent; color: hsl(var(--text-muted));
+.hud-chip:where(:not([class*="mx-"])) { background: transparent; color: hsl(var(--text-muted));
   box-shadow: inset 0 0 0 1px hsl(var(--border-default, var(--border))); }
-.hud-chip:hover { color: hsl(var(--text-strong)); box-shadow: inset 0 0 0 1px hsl(var(--border-strong, var(--border))); }
-.hud-chip[aria-current]:not([aria-current="false"]), .hud-chip[aria-selected="true"] {
+.hud-chip:where(:not([class*="mx-"])):hover { color: hsl(var(--text-strong)); box-shadow: inset 0 0 0 1px hsl(var(--border-strong, var(--border))); }
+.hud-chip:where(:not([class*="mx-"]))[aria-current]:not([aria-current="false"]), .hud-chip:where(:not([class*="mx-"]))[aria-selected="true"] {
   color: hsl(var(--text-strong)); background: hsl(var(--primary) / .14);
   box-shadow: inset 0 0 0 1px hsl(var(--primary) / .5), inset 0 -2px 0 hsl(var(--primary)); }
-.hud-go { margin-left: 4px; font-weight: 700; color: hsl(var(--text-inverse));
-  background: hsl(var(--complement, var(--secondary))); }
-.hud-go:hover { background: hsl(var(--complement, var(--secondary)) / .88); }
-.hud-chip:active, .hud-go:active { transform: translateY(1px); }
+.hud-go { margin-left: 4px; }
+.hud-chip:where(:not([class*="mx-"])):active { transform: translateY(1px); }
 .hud-chip:focus-visible, .hud-go:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
 
 /* A focused object owns the bottom centre: the dock leaves, the columns dim and let clicks pass to the world. */

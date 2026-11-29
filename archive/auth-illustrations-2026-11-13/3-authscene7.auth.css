@@ -1,0 +1,106 @@
+/* PARKED 2026-11-13: the [data-scene="authscene7"] plate rules. Verbatim blocks from css/auth.css. In the live file every .auth-world:not([data-scene="authscene7"]) became .auth-world.hud-auth (same element, same specificity). See README.md. */
+/* ---- css/auth.css lines 363-364 (as of 2026-11-13, before parking) ---- */
+  /* 2026-11-12: the auth scene (fxn-3d authscene2) stands behind this page again; while it is drawn the page lets it show (the MUTED veil dims it) */
+  .auth-world.hud-auth[data-scene="authscene7"] { background: transparent; }
+
+/* ---- css/auth.css lines 622-624 (as of 2026-11-13, before parking) ---- */
+/* the old authscene7 plates leave at once. The two plates of every other view leave over .3 s while the card comes in over them (the [inert]
+   rule above; "THE CARD COMES OUT OF THE GATE" below), so no frame between the two states is empty */
+.auth-world[data-scene="authscene7"][data-phase="card"] .auth-gate { display: none; }
+
+/* ---- css/auth.css lines 632-650 (as of 2026-11-13, before parking) ---- */
+/* ON THE SCENE'S PLATES (authscene7 drawn, data-scene set by js/pages/auth.js): each chip is the real button laid exactly on its 3D plate,
+   measured by editor 8 on the muted pose at 1440x900 (its own camera): Connect centre 33.6% / 64.9%, plate 11.6% wide, -9.5 deg; Initiate FXN ID
+   66.4% / 64.9%, 11.6% wide, +9.5 deg (mirrored about 50%). On the real page the words read about 30 px under the drawn face centre (seen on
+   authscene4 to 6), so both sit 3% higher. The plate gives the face; the button gives the words */
+/* --su: 1% of the scene's own height. The scene keeps its picture at aspect 1.6 (MIN_ASPECT) and fits the height on a wider screen, the width on
+   a narrower one, centred; so a plate's place is the centre plus an offset in --su, never a share of the page width (at 1280x720 a width share
+   put the words 30 px off their plates). At 1440x900 one --su is 9 px */
+.auth-world[data-scene="authscene7"] { --su: min(1vh, .625vw); }
+/* ONE WORLD (2026-11-12): the auth pose is now the home document's AUTH hold (portal101, js/pages/auth.js FLOW), at the home's scale: the plates'
+   faces measured in nyc-106 at 1440x900 are 225 x 100 px, centred (497, 595) and (942, 600) = 24.8 su beside and 16.3 su below the centre */
+.auth-world[data-scene="authscene7"] .auth-chip { width: calc(25 * var(--su)); height: calc(9 * var(--su)); min-width: 0; padding: 0 7px; border: 0; background: transparent; box-shadow: none; font-size: var(--fs-primary); white-space: nowrap; }
+/* round 10 (editor 8, MUTED frame 75, camera 135 mm, 46 m, pitch 9): Connect 34.5% / 58.5%, Initiate 65.5% / 58.5%, plates 155 x 55 px,
+   -9.9 / +9.9 deg; 3% higher as above. One shared word size for both plates: 18 px keeps "Initiate FXN ID" inside its 155 px face */
+/* the scene fills the viewport, so the plates are placed against the viewport (fixed), not against the page box: against the page box the words
+   read 6 px low at 1440x900 and 12 px low at 1280x720 (audit of nyc-88/89). The audit measured the face centres at (496.4, 526.5) at 1440x900 and
+   (459.5, 421.4) at 1280x720: both are 24.8 su beside and 8.5 su below the viewport centre, so the words sit exactly there (no "3% higher" fudge) */
+.auth-world[data-scene="authscene7"] .auth-chip { position: fixed; line-height: 1; }
+.auth-world[data-scene="authscene7"] .auth-chip.is-connect { left: calc(50vw - 24.8 * var(--su)); top: calc(50vh + 16.3 * var(--su)); --tilt: -9.9deg; color: hsl(var(--primary-ink)); }
+.auth-world[data-scene="authscene7"] .auth-chip.is-initiate { left: calc(50vw + 24.8 * var(--su)); top: calc(50vh + 16.3 * var(--su)); --tilt: 9.9deg; color: hsl(var(--text-strong)); }
+
+/* ---- css/auth.css lines 666-667 (as of 2026-11-13, before parking) ---- */
+html:has(.auth-world[data-scene="authscene7"]) .site-stage::after { background: hsl(var(--canvas) / .25); }
+html:has(.auth-world[data-scene="authscene7"][data-phase="card"]) .site-stage::after { background: hsl(var(--canvas) / .55); }
+
+/* ---- css/auth.css lines 677-701 (as of 2026-11-13, before parking) ---- */
+/* THE TWO OPTIONS ARE PLATES IN THE RING (audit mac12, from docs/design/auth/ref-auth.png; it supersedes the pills under the platform of nyc-136).
+   The pair stands where the ring's centre is, on the 3D axis (50% of the view on this page), about 1.7 times the pills' size, as two plates: a
+   raised face, a thick lower edge and a small grip, Connect left in --primary, Initiate FXN ID right as a dark plate. Both are the same width, so
+   their outer edges mirror about the axis. They stay real <button>s (keyboard, screen reader, search). Light only on hover (laws 84-87).
+   --auth-gate-y is the pair's centre: ONE value, so it can be set to the 3D gate's centre when the camera-in pose lands (fxn-3d owns that pose).
+   The line over the pair names the screen and the choice, at 18. Every view but the old authscene7 plates (its rules above stay as they were) */
+/* the gate centre the 3D posts at AUTH (fxn-3d round 16, measured 2026-11-13): y 526 of 900 (58.4%) and 423 of 720 (58.75%), so 58.5vh */
+/* THE PLATES SCALE WITH THE SCENE (audit mac17, auth gap 4: at 1280x720 the pair was 626 px, as wide as the arcs' 634). The 3D fits its auth
+   pose to the canvas (fxn-3d world/portalgen/site.html "the auth marks": the arcs from x 318 to 1122 at 1440x900 and 317 to 963 at 1280x720, so
+   89.5 of the scene's units, --su, 1% of the scene's own height at aspect 1.6). The pair keeps the 78% of that span it has at 1440x900: a plate
+   is 34.78 su less half the gap, 304 px at 1440x900 and 241 px at 1280x720. Never over 304 (larger views keep today's plate) and never under 240,
+   the room "Initiate FXN ID" needs at 29 px. --plate-lean and --plate-tip are the pair's lean (below) */
+.auth-world:not([data-scene="authscene7"]) { --auth-gate-y: 58.5vh; --su: min(1vh, .625vw); --plate-w: clamp(240px, calc(34.78 * var(--su) - 9px), 304px); --plate-h: calc(var(--plate-w) * 5 / 19); --plate-edge: 7px; --plate-lean: 10deg; --plate-tip: 6deg; }
+/* THE LEAN (audit mac17, auth gap 1, the small page part; the 3D key plates replace these faces, see [data-plates="3d"] below). The pair shares
+   one perspective whose origin is the gate's centre, so the two leans mirror exactly about the axis: each plate's inner end turns away toward
+   the gate (rotateY, +lean left and -lean right) and its top tips back (rotateX), which lets the lower edge read as the plate's front side.
+   --part moves a plate along the row only while the pair leaves for the card; a hover changes light and never the transform (laws 84-87) */
+.auth-world:not([data-scene="authscene7"]) .auth-gate { position: fixed; inset: auto; left: 50vw; top: var(--auth-gate-y); display: flex; align-items: center; gap: var(--gap-group, 18px); transform: translate(-50%, -50%); perspective: 1200px; }
+.auth-world:not([data-scene="authscene7"]) .auth-gate .auth-chip { --tilt: 0deg; position: relative; left: auto; top: auto; transform: translateX(var(--part, 0px)) rotateX(var(--plate-tip)) rotateY(var(--lean, 0deg)); flex: 0 0 auto; width: var(--plate-w); min-width: 0; height: var(--plate-h); padding: 0 var(--gap-in, 11px);
+  border-radius: var(--gap-in, 11px); font: 900 var(--fs-primary)/1 var(--font-display); letter-spacing: -.01em; transition: filter .2s ease-out, box-shadow .2s ease-out, border-color .2s ease-out, transform .3s ease-out; }
+.auth-world:not([data-scene="authscene7"]) .auth-gate .auth-chip.is-connect { --lean: var(--plate-lean); }
+.auth-world:not([data-scene="authscene7"]) .auth-gate .auth-chip.is-initiate { --lean: calc(-1 * var(--plate-lean)); }
+/* on the way to the card the two plates part along the row, 18 px each, while the pair fades (.auth-gate[inert]); nothing is under a pointer then */
+.auth-world:not([data-scene="authscene7"])[data-phase="card"] .auth-gate .auth-chip.is-connect { --part: calc(-1 * var(--gap-group, 18px)); }
+.auth-world:not([data-scene="authscene7"])[data-phase="card"] .auth-gate .auth-chip.is-initiate { --part: var(--gap-group, 18px); }
+
+/* ---- css/auth.css lines 704-704 (as of 2026-11-13, before parking) ---- */
+.auth-world:not([data-scene="authscene7"]) .auth-gate .auth-chip.is-connect { border: 2px solid hsl(var(--primary-400)); color: hsl(var(--primary-ink));
+
+/* ---- css/auth.css lines 713-713 (as of 2026-11-13, before parking) ---- */
+.auth-world:not([data-scene="authscene7"]) .auth-gate .auth-chip.is-initiate { border: 2px solid hsl(var(--text-strong) / .3); color: hsl(var(--text-strong));
+
+/* ---- css/auth.css lines 719-724 (as of 2026-11-13, before parking) ---- */
+.auth-world:not([data-scene="authscene7"]) .auth-gate .auth-chip::before { content: ""; position: absolute; pointer-events: none; border-radius: 2px; }
+.auth-world:not([data-scene="authscene7"]) .auth-gate .auth-chip.is-connect::before { left: -13px; top: 50%; width: 11px; height: calc(var(--plate-h) * .45); transform: translateY(-50%);
+  background: repeating-linear-gradient(180deg, hsl(var(--primary)) 0 4px, transparent 4px 8px); }
+.auth-world:not([data-scene="authscene7"]) .auth-gate .auth-chip.is-initiate::before { left: 50%; bottom: calc(-1 * (var(--plate-edge) + 11px)); width: 47px; height: 9px; transform: translateX(-50%);
+  background: repeating-linear-gradient(90deg, hsl(var(--text-strong) / .55) 0 3px, transparent 3px 7px); }
+.auth-world:not([data-scene="authscene7"]) .auth-gate .auth-chip.is-initiate:hover { border-color: hsl(var(--text-strong) / .6); }
+
+/* ---- css/auth.css lines 727-727 (as of 2026-11-13, before parking) ---- */
+.auth-world[data-scene="authscene7"] .auth-gate-line { display: none; }
+
+/* ---- css/auth.css lines 737-737 (as of 2026-11-13, before parking) ---- */
+.auth-world[data-scene="authscene7"] .auth-gate-home { display: none; }
+
+/* ---- css/auth.css lines 759-760 (as of 2026-11-13, before parking) ---- */
+  .auth-world:not([data-scene="authscene7"]) { --plate-w: min(304px, calc(100vw - 2 * var(--dx-gutter, 18px) - 18px)); --plate-lean: 0deg; --plate-tip: 0deg; }   /* one over the other: no pair to lean */
+  .auth-world:not([data-scene="authscene7"]) .auth-gate { flex-direction: column; gap: var(--gap-section, 29px); }
+
+/* ---- css/auth.css lines 821-835 (as of 2026-11-13, before parking) ---- */
+.auth-world[data-plates="3d"]:not([data-scene="authscene7"]) { --plate-edge: 0px; }
+/* the pair waits unseen until the 3D says where its plates stand (js/pages/auth.js "NO HOP"), so the words never hop from the CSS plates to the 3D ones */
+.auth-world[data-plates="wait"] .auth-gate .auth-chip { opacity: 0; }
+.auth-world[data-plates="3d"]:not([data-scene="authscene7"]) .auth-gate { left: var(--px); top: var(--py); width: var(--pw); height: var(--ph); display: block; transform: none; perspective: none; }
+.auth-world[data-plates="3d"]:not([data-scene="authscene7"]) .auth-gate .auth-chip:is(.is-connect, .is-initiate) { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); padding: 0;
+  transform: none; transition: none; border: 0; background: none; box-shadow: none; }   /* the 3D moves the plate (CARDIN): the button never slides on its own, so the word cannot drift off its plate (owner 2026-11-13: "still wobbling") */
+.auth-world[data-plates="3d"]:not([data-scene="authscene7"]) .auth-gate .auth-chip:is(.is-connect, .is-initiate)::before { content: none; }
+/* THE WORD FOLLOWS ITS PLATE (audit mac19, auth gap 4: each word lay level and centred on the plate's whole box, so "Connect" stood 28 px off
+   the plate's label frame, "Initiate FXN ID" began 13 px outside its frame, and neither followed the plate's 3 degree tilt). The button is
+   still the plate's whole box, the press. Its word stands on the centre of the plate's label area (--lx, --ly, from fit.plates[i].label) and
+   is turned by the plate's own tilt (--turn; js/pages/auth.js plateShape). Placement only: no hover changes it (laws 84-87) */
+.auth-world[data-plates="3d"]:not([data-scene="authscene7"]) .auth-gate .auth-chip .auth-chip-word { position: absolute; left: var(--lx, 50%); top: var(--ly, 50%); transform: translate(-50%, -50%) rotate(var(--turn, 0deg)); white-space: nowrap; }
+/* a word that would take more than 80% of its label frame at 29 steps down to 18, both words together (js/pages/auth.js platesApply; AUDIT-15:
+   at 1280x720 "Initiate FXN ID" took 201 of its 229 px frame) */
+.auth-world[data-plates="3d"]:not([data-scene="authscene7"]) .auth-gate[data-plate-word="sm"] .auth-chip .auth-chip-word { font-size: var(--fs-secondary); }
+
+/* ---- css/auth.css lines 850-850 (as of 2026-11-13, before parking) ---- */
+@media (prefers-reduced-motion: reduce) { .auth-gate, .auth-gate[inert], #scene .site-stage::after, .auth-chip, .auth-world:not([data-scene="authscene7"]) .auth-gate .auth-chip { transition: none; } }
+

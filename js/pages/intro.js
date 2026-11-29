@@ -108,10 +108,28 @@
      The explore row's chips are never typed: one product for each lane of the product kit (DefxnKit.LANES), the lane's first product that has
      a public page (its `site`), drawn with its own mark (DefxnKit.productMark) and linked to that page (DefxnKit.productHref). A lane with no
      public page shows no chip: on 2026-11-11 that is DeFi, whose one product has no page yet. Words: HOME.LANDING.STATUS.* and HOME.LANDING.EXPLORE.*. Layout: css/world-pages.css "home dock". */
+  /* the card's arrow: a line arrow on the 24 grid, drawn in its parent's ink, as the hero's buttons draw theirs */
+  function lineArrow() {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '18'); s.setAttribute('height', '18'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '1.8'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+    p.setAttribute('d', 'M5 12h14M13 6l6 6-6 6'); s.appendChild(p); return s;
+  }
   function homeDock() {
     var dock = node('div', 'intro-dock');
-    var bar = ArkTopics.statusBar(copy('STATUS.LABEL'), { text: copy('STATUS.STATE'), lit: false },
-      [{ id: 'price', name: copy('STATUS.PRICE'), value: ArkUI.homeStatus.read('price') }].concat(ArkTopics.networkFigures()), copy('STATUS.TBA'));
+    /* every figure carries a line icon, the lead too (the owner's home picture, 2026-11-12: an icon left of each name) */
+    var figures = [{ id: 'price', icon: 'bolt', name: copy('STATUS.PRICE'), value: ArkUI.homeStatus.read('price') }].concat(ArkTopics.networkFigures());
+    /* NO FIGURE HAS A SOURCE (audit mac12, law 46): six tiles that all read TBA said one thing six times. While every figure is absent the row is one
+       quiet line of the manifest's (STATUS.NONE) at the row's own height, so the cards below stay where they are; the day one figure has a value,
+       the row comes back whole. Absent stays absent: nothing here reads as zero */
+    var noFigure = figures.every(function (f) { return f.value == null || f.value === ''; });
+    var bar = noFigure ? node('div', 'intro-status is-quiet') : ArkTopics.statusBar(copy('STATUS.LABEL'), { text: copy('STATUS.STATE'), lit: false }, figures, copy('STATUS.TBA'));
+    /* the quiet line itself left (owner, 2026-11-14: "also remove this"): the row stands empty at its own height, so the cards keep their place */
+    if (noFigure) bar.setAttribute('aria-hidden', 'true');
+    var lead = bar.querySelector('.intro-status-lead'); if (lead) lead.insertBefore(ArkTopics.lineIcon('cube'), lead.firstChild);
+    /* the lead takes the figures' two-line shape (the picture: its state over a second line): the state's words, then the same TBA the
+       figures carry while no chain is live */
+    if (lead) { var said = lead.querySelector('span'); if (said) { said.className = 'intro-status-name'; lead.appendChild(node('b', 'intro-status-value', copy('STATUS.TBA'))); lead.classList.add('intro-status-item'); } }
     var row = node('div', 'intro-explore'), say = node('div', 'intro-explore-words');
     say.append(node('p', 'intro-explore-caption mono', copy('EXPLORE.CAPTION')), node('p', 'intro-explore-line', copy('EXPLORE.LINE')));
     var chips = node('ul', 'intro-chips'); chips.setAttribute('aria-label', copy('EXPLORE.LABEL'));
@@ -119,11 +137,62 @@
     if (K && K.LANES && K.PRODUCTS && K.productMark) K.LANES.forEach(function (lane) {
       var p = K.PRODUCTS.filter(function (x) { return x.lane === lane.id && !!x.site; })[0];
       if (!p) return;
+      /* A CARD, NOT A CHIP (owner's home picture, 2026-11-12): the product's mark, its name, the first part of its own line (split as the kit
+         splits it: at ": " or at the first ". "), and a round arrow. Nothing typed: every part is the kit's catalog row */
       var chip = node('a', 'intro-chip'); chip.href = (K.productHref && K.productHref(p)) || p.site;
-      chip.append(K.productMark(p.id, { size: 18, className: 'intro-chip-mark' }), node('span', '', p.name));
+      var said = String(p.line || ''), cut = said.indexOf(': ') > 0 ? said.indexOf(': ') : said.indexOf('. ');
+      var go = node('span', 'intro-chip-go'); go.setAttribute('aria-hidden', 'true'); go.appendChild(lineArrow());
+      /* the card's picture: the product's own mark again, large, on the card's right (the picture's cards carry art; no product has art of its
+         own, so the one picture each product has is used, never one drawn for this page) */
+      var art = K.productMark(p.id, { size: 76, className: 'intro-chip-art' });
+      /* the owner's picture puts a lit 3D object in each card. No product has a model of its own, so a card shows the site topic's object that
+         does that product's job: a render of the topic's document (fxn-3d, drawn on the NYC studio, 2026-11-12) in assets/home-cards/<topic>.png.
+         A product with no such topic keeps its large mark */
+      var TOPIC_OF = { domains: 'names', deploy: 'apps', dao: 'rules', radio: 'network', pva: 'records' };
+      /* 2026-11-14 (owner's home picture and object sheet: "the images are ready for you to just plug in"): each card shows its product's object
+         from that sheet (assets/home-v2/card-<product>.webp, cut out of the sheet's ground); the topic renders of assets/home-cards/ are no longer loaded */
+      if (TOPIC_OF[p.id]) { art = node('img', 'intro-chip-art intro-chip-render'); art.dataset.src = 'assets/home-v2/card-' + p.id + '.webp';   /* v2 (2026-11-13, fxn-3d): 488x332 on a clear ground, framed to about 55% x 85% of the card; Domains is a ".fxn" name sign. The v1 files moved to the scratch archive (home101/home-cards-v1) */   /* the .webp is the .jpg render with its black ground keyed to clear (alpha = brightest channel / 40), so only the object sits on the card's panel */ art.alt = ''; art.decoding = 'async'; art.loading = 'lazy'; }
+      /* the card's icon: one of the site's own line icons (js/content/topics.js ICONS), a different one on each card, drawn thin in the status row's way.
+         The kit's product marks are filled glyphs that read as one grid once drawn as lines. A product with no icon here keeps its mark */
+      /* 2026-11-13 (AUDIT-13 fix 7): the icon is the mech kit's glyph (sheet 02), filled as the kit draws it; the thin line icons left here */
+      var ICON_OF = { domains: 'pencil', deploy: 'share', dao: 'stack', radio: 'download', pva: 'file' };
+      var mark = ICON_OF[p.id] ? node('span', 'mx-glyph mx-glyph--' + ICON_OF[p.id]) : K.productMark(p.id, { size: 29, className: 'intro-chip-mark' });
+      mark.setAttribute('aria-hidden', 'true');
+      mark.classList.add('intro-chip-mark');
+      chip.append(art, mark, node('span', 'intro-chip-name', p.name), node('span', 'intro-chip-line', cut > 0 ? said.slice(0, cut) + '.' : said), go);
+      /* a plain click (or Enter) paints the brush stroke across the view, then the real link goes to its page (js/ark/brush-wipe.js); the <a href> stays,
+         so a middle click or a new tab still works */
+      if (window.ArkBrushWipe) window.ArkBrushWipe.link(chip);
       var li = node('li'); li.appendChild(chip); chips.appendChild(li);
     });
-    row.append(say, chips); dock.append(bar, row);
+    /* FIVE CARDS (the owner's home picture, 2026-11-12: Domains, Deploy, DAO, Radio, PVA): the first lane's card (Build, whose product is Repo) is
+       left out of the row; Repo stays in the Products panel. Any later lane keeps its card, so the row is the last five */
+    while (chips.children.length > 5) chips.removeChild(chips.firstChild);
+    /* the card pictures load after the home's 3D has drawn (site editor 2, 2026-11-12: 600 KB of pictures shared the line with the 3D document
+       and held the first 3D frame back by about 1.2 s on slow 4G); they are 400 px JPEGs now, about 90 KB for the five */
+    var shown = false, show = function () { if (shown) return; shown = true; Array.prototype.forEach.call(chips.querySelectorAll('img[data-src]'), function (i) { i.src = i.dataset.src; i.removeAttribute('data-src'); }); };
+    /* A RETURN TO THE HOME (2026-11-12: after auth the five pictures stayed empty): the stage drew once already and does not send 'drawn' again, so
+       the pictures waited for the 6 s timer. Once any home has shown them (ArkUI.homeCardsShown) a new home loads them at once: the 3D line is clear */
+    var st = ArkUI.stage; if (st && st.on) { var off = st.on('drawn', function () { if (off) off(); show(); }); } setTimeout(show, 6000);
+    if (ArkUI.homeCardsShown) show(); else { var wasShow = show; show = function () { ArkUI.homeCardsShown = true; wasShow(); }; }
+    /* THE MIDDLE ROW (owner's home picture, 2026-11-14: "Where is the rest of the cards?"): FXN initiation with its link to /auth, the FXN chip,
+       and the network stats (each figure reads a dash while it has no source: absent, never zero). It stands where the empty status row stood */
+    var mid = node('div', 'intro-mid');
+    var init = node('a', 'intro-mid-card intro-mid-init'); init.href = ArkUI.route && ArkUI.route.href ? ArkUI.route.href('/auth') : '/auth';
+    var initGo = node('span', 'intro-mid-go', copy('MID.GO')); initGo.appendChild(lineArrow());
+    init.append(node('span', 'intro-mid-tag mono', copy('MID.TAG')), node('h2', 'intro-mid-title', copy('MID.TITLE')), node('p', 'intro-mid-line', copy('MID.LINE')), initGo);
+    var chipArt = node('div', 'intro-mid-card intro-mid-art'); chipArt.setAttribute('aria-hidden', 'true');
+    var chipImg = node('img', 'intro-mid-img'); chipImg.alt = ''; chipImg.dataset.src = 'assets/home-v2/card-console.webp'; chipArt.appendChild(chipImg);
+    var stats = node('div', 'intro-mid-card intro-mid-stats'), list = node('dl', 'intro-mid-list');
+    ArkTopics.networkFigures().filter(function (f) { return f.id === 'networks' || f.id === 'chains'; }).forEach(function (f) {
+      var has = !(f.value == null || f.value === ''); list.append(node('dt', null, f.name), node('dd', has ? null : 'is-absent', has ? String(f.value) : '—'));
+    });
+    stats.append(node('h2', 'intro-mid-stats-title', copy('MID.STATS')), list);
+    if (noFigure) stats.appendChild(node('p', 'intro-mid-wait', copy('MID.WAIT')));
+    mid.append(init, chipArt, stats);
+    var midImgs = function () { Array.prototype.forEach.call(mid.querySelectorAll('img[data-src]'), function (i) { i.src = i.dataset.src; i.removeAttribute('data-src'); }); };
+    if (st && st.on) { var offMid = st.on('drawn', function () { if (offMid) offMid(); midImgs(); }); } setTimeout(midImgs, 6000); if (ArkUI.homeCardsShown) midImgs();
+    row.append(say, chips); dock.append(mid, row);
     return dock;
   }
   function addPortal(page) {
@@ -178,8 +247,48 @@
     /* The stage's messages, routed here while this page lives (the router removes the page after a navigation, so every listener is
        dropped with it: arkDispose). The world behind is held by the stage. */
     function sub(type, fn) { subs.push(stage.on(type, fn)); }
+    /* the way out is read from the link the visitor pressed: the router removes this page BEFORE the address changes, so location.pathname still
+       said "/" in arkDispose and the frame snapped 265 px to the middle while TOAUTH's camera moved in (owner 2026-11-13: "it wobbles" on /auth) */
+    var leavingTo = '';
+    function noteLeave(e) { var a = e.target && e.target.closest ? e.target.closest('a[href]') : null; if (a) leavingTo = a.getAttribute('href') || ''; }
+    document.addEventListener('click', noteLeave, true);
+    /* THE FRAME'S MOVE TO THE MIDDLE, on the way to /auth. One world (owner, 2026-11-12): the portal frame stays and plays TOAUTH (js/pages/auth.js
+       FLOW), so its move from the hero's place back to the middle runs over the same time as the camera (fxn-3d portalgen site.html: TOAUTH 70-100,
+       30 frames at rate 24 = 1250 ms). The CSS transition on the frame did not run on this change (measured 2026-11-13: no transitionrun event, the
+       frame stood at x 0 within 90 ms), so the move is played as one Web Animation from the place the frame stands now. Played once: slid says so */
+    var slid = false;
+    function slideToAuth() {
+      if (slid) return; slid = true;
+      var heroFrame = document.querySelector('.site-stage-frame[data-stage-object="portal101"]');
+      var heroFrom = heroFrame ? getComputedStyle(heroFrame).transform : 'none';
+      if (!heroFrom || heroFrom === 'none') return;
+      /* kept for the way back: the home slides the frame back to exactly this place (the 'mute' branch below), at the same window size */
+      root.setAttribute('data-hero-back', heroFrom); root.setAttribute('data-hero-back-size', innerWidth + 'x' + innerHeight);
+      if (heroFrame.animate && !(ArkUI.prefersReducedMotion && ArkUI.prefersReducedMotion())) heroFrame.animate([{ transform: heroFrom }, { transform: 'none' }], { duration: 1250, easing: 'cubic-bezier(.65, 0, .35, 1)' });
+    }
+    /* THE WAY OUT STARTS AT THE PRESS (2026-11-13; js/ark/page-router.js calls arkLeave before it hides the page). On the way to /auth the frame's move
+       starts here, in the same task as the auth page's TOAUTH, and the home's own parts (words, stats, cards) leave over LEAVE_MS (html.flow-out,
+       css/world-pages.css "FLOW OUT") while the ring starts to open. Before this the router hid and removed the page in the press's own frame, so every
+       word went at once (measured: the page was gone 120 ms after the press, with 1250 ms of 3D left). The router waits for the promise; to any other
+       page, and with motion off, nothing is returned and the page goes as before */
+    var LEAVE_MS = 300;
+    page.arkLeave = function (to) {
+      var entry = ArkUI.pageCatalog && ArkUI.pageCatalog[to];
+      if (!entry || !/^\/auth(\/|$)/.test(entry.path || '') || (ArkUI.prefersReducedMotion && ArkUI.prefersReducedMotion())) return null;
+      slideToAuth();
+      /* a press that did not end in a move away (the visitor pressed Home again within LEAVE_MS) leaves this page standing: the next press slides again */
+      root.classList.add('flow-out'); setTimeout(function () { root.classList.remove('flow-out'); if (!gone) slid = false; }, 1500);
+      return new Promise(function (resolve) { setTimeout(resolve, LEAVE_MS); });
+    };
     page.arkDispose = function () {
-      subs.forEach(function (off) { off(); }); subs = []; gone = true; heroSet(false, 0); root.classList.remove('hero-up'); root.removeAttribute('data-hero-wait');
+      document.removeEventListener('click', noteLeave, true);
+      /* to /auth the frame moves (slideToAuth, already started by arkLeave when the router asked); anywhere else it steps back at once */
+      var toAuth = /^\/auth(\/|$)/.test(location.pathname) || /^\/auth(\/|$|\?)/.test(leavingTo);
+      /* a move arkLeave started holds the frame by itself: the hero's own transform goes at once under it (0 ms), so no second, later move can show */
+      var early = slid;
+      if (toAuth) slideToAuth();
+      subs.forEach(function (off) { off(); }); subs = []; gone = true; heroSet(false, toAuth && !early ? 1250 : 0);
+      root.classList.remove('hero-up'); root.removeAttribute('data-hero-wait');
       /* a page that goes before it ever showed leaves the first paint's words where they were: they step out with it */
       if (first) { taking.disconnect(); first.classList.remove('is-on'); }
       /* the visitor left during the load (the bar is up, so they can): the load screen ends now and the next page shows */
@@ -273,9 +382,16 @@
        name the document has). Every path that shows the hero without the load holds it: reduced motion, a visit inside the site, a restored page,
        a load nobody watched */
     var REST = 'HEROIN.PORTALREST';
+    /* the lift's length in ms: the frame's move, the load cover's move with it (js/loader-plaza.js lift) and the veil's leave (css/world-pages.css
+       .hero-lift, which reads --hero-ms) all take it */
+    var LIFT_MS = 1125;
+    /* the longest Enter waits for the load's last stop after plaza-open (see THE LAST STOP MAY NEVER ANSWER) */
+    var ENTER_WAIT_MS = 4000;
     /* Enter at the loader: the plaza's stones lift into the portal (HEROIN from the load's last stop) while the frame moves from the load's place to
        the hero's. A document with no load stops has no film to play, so the hero stands at once */
-    function heroIn() { if (gone || page.hidden) return; if (loadStops) { playedIn = true; heroSet(true, 2250); post({ play: 'HEROIN' }); } else portalReady(); }
+    function heroIn() { if (gone || page.hidden) return; if (loadStops) { playedIn = true; heroSet(true, LIFT_MS); if (PH.lift) PH.lift(heroWant(), LIFT_MS); page.classList.add('hero-lift'); post({ play: 'HEROIN', rate: 48 });
+        /* a film whose end is never answered (the NYC rig, 2026-11-12: no `held HEROIN` in 150 s) still ends on the hero: its rest frame is asked for by name */
+        setTimeout(function () { if (!rested && !gone) holdHero(3); }, LIFT_MS + 3000); }   /* owner 2026-11-11, a load of about 3 s: HEROIN at twice the film's rate (48 a second), and the frame's move from the centre to the hero's place takes the camera's ease at that rate, 54 frames = 1,125 ms (it was 24 a second and 2,250 ms) */ else portalReady(); }
     /* the hero with no film: the frame takes its hero place at once and is asked for the rest frame; `held HEROREST` then shows the stone links.
        A frame that has not drawn yet cannot hear the ask: it is asked again when it draws (the `drawn` listener) */
     function holdHero(asks) {
@@ -291,7 +407,7 @@
       if (!on) { root.removeAttribute('data-hero'); return; }
       page.classList.toggle('hero-stack', stacked());   /* first, so the words' own height is the stacked one */
       var w = heroWant(), t = loading ? PH.load(PORTAL_AT, words.offsetHeight) : w; page.classList.toggle('hero-stack', w.stack);
-      if (loading) { page.style.setProperty('--veil-solid', t.solid + 'px'); if (PH.placeLoad) PH.placeLoad(PORTAL_AT, words.offsetHeight); }   /* the veil over the frame and the drawn ground of the load screen fade over the same pixels */
+      if (loading && PH.placeLoad) PH.placeLoad(PORTAL_AT, words.offsetHeight);   /* the frame and the first paint's drawing stand on the same pixels */
       root.style.setProperty('--hero-t', 'translate(' + t.dx + 'px, ' + t.dy + 'px) scale(' + t.k + ')'); root.setAttribute('data-hero', loading ? 'load' : '');
       /* the cut edge of the moved frame: its left edge when the portal stands right, its lower edge (under the words) when stacked */
       if (w.stack) Object.assign(edge.style, { left: '0', right: '0', top: (w.low - 96) + 'px', bottom: '0', width: '' });
@@ -328,8 +444,10 @@
       if (gone || absent) return;
       root.removeAttribute('data-hero-wait');
       heroSet(true, 0);   /* the same place again, now with the words' measured height */
-      page.classList.add('portal-view', 'portal-drawn'); page.classList.remove('opening', 'hero-veil'); chrome(); drawn = true;
-      stonesBuild(); stonesPlace(); page.classList.add('stones-on');
+      page.classList.add('portal-view', 'portal-drawn'); page.classList.remove('opening', 'hero-veil', 'hero-lift'); chrome(); drawn = true;
+      /* THE RING CARRIES NO TEXT (owner 2026-11-11: "remove the text from the ring"). The twelve stone words are not built: the ring shows its
+         stones and our mark only. The topic pages are reached from the top bar's menus and the chips. stonesBuild and stonesPlace stay for the
+         game, which reuses the ring; nothing here calls stonesBuild, so stonesPlace returns at once */
       window.dispatchEvent(new Event('ark-hero-settled'));
     }
     /* the first show (owner 2026-11-10, "stop the auto animate"): under the loading screen (js/loader-plaza.js, html.plaza-hold) the portal frame opens
@@ -337,7 +455,9 @@
        the loader plays the stops and its plaza-open lifts the stones into the portal (HEROIN), which then holds as the hero. With reduced motion, or
        with no loading screen, the page opens on the hero's rest frame (REST), already in its hero place. The 20 s missing check starts with it */
     function showFirst() {
-      var plaza = root.classList.contains('plaza-hold') && !still();
+      /* 2026-11-12 (owner: no plaza load, only a site buffer): the plaza path is turned off. The first show is the hero's rest, already in its
+         shifted place; js/loader-plaza.js fades its buffer on ark-hero-settled (portalReady). The branch below and the plaza-open listener stay, unrun. */
+      var plaza = false;
       if (plaza) { heroSet(true, 0, true); page.classList.add('hero-veil'); stage.showPortal({ hold: PH.LOAD_HOLD }); } else freshRest();
       setTimeout(missing, 20000);
       /* HEROIN's camera eases over its first 54 frames (2.25 s at 24 a second); the frame's move takes the same time on the same curve (heroIn).
@@ -346,7 +466,10 @@
       if (plaza) addEventListener('plaza-open', function () {
         if (gone) return;
         if (window.ArkPlazaSkipped || document.hidden) { holdHero(2); return; }
-        if (loadStops && stopAt < loadStops.length) { enterWaits = true; if (window.ArkPlazaStops) return; } else heroIn();
+        /* THE LAST STOP MAY NEVER ANSWER (2026-11-12, the NYC picture rig: plaza-open at 28 s, the last stop's answer never came, and the page stood
+           on the loader's rest frame for good, ark-hero-settled never fired). Enter waits for the last stop at most ENTER_WAIT_MS, then the hero
+           plays anyway: a slow or lost answer must never leave a visitor on the loader */
+        if (loadStops && stopAt < loadStops.length) { enterWaits = true; setTimeout(function () { if (enterWaits && !gone) { enterWaits = false; heroIn(); } }, ENTER_WAIT_MS); if (window.ArkPlazaStops) return; } else heroIn();
       }, { once: true });
     }
     /* a visit inside the site (the mark, the Home link, the browser's Back from a page): a frame the stage kept is asked for the hero's rest frame, whatever
@@ -355,7 +478,37 @@
     var returning = stage.portal().exists || stage.current === 'topic';
     if (!returning) showFirst();
     else {
-      if (stage.portal().alive) { heroSet(true, 0); stage.showPortal({ hold: REST }); drawn = true; Promise.resolve().then(function () { holdHero(1); }); }
+      /* one world, the way back (owner 2026-11-12): a frame that stands at the auth pose (js/pages/auth.js sets html[data-flow-at="auth"]) plays TOHOME
+         on the one ground every screen shares, and the frame eases back to the hero's place over the same 2033 ms; then the rest is asked as before */
+      if (stage.portal().alive && root.getAttribute('data-flow-at') === 'auth' && stage.play) {
+        root.removeAttribute('data-flow-at'); stage.showPortal({}); drawn = true;
+        /* the home's own parts (words, city sheet, stats, cards) come in with the closing ring, not before it (css/world-pages.css "FLOW IN") */
+        root.classList.add('flow-in', 'flow-hold'); setTimeout(function () { root.classList.remove('flow-hold'); }, 1150); setTimeout(function () { root.classList.remove('flow-in'); }, 2100);
+        heroSet(true, 2033);
+        Promise.resolve(stage.play('TOHOME')).then(function () { if (!gone) holdHero(1); });
+      }
+      /* back from the muted world (js/pages/auth.js FLOW.mode 'mute'): the world was never changed, only veiled; the veil leaves with the auth page,
+         the frame eases back to the hero's place over 900 ms and the home's parts come in after it (flow-in) */
+      else if (stage.portal().alive && root.getAttribute('data-flow-at') === 'mute') {
+        /* showPortal({}) keeps the frame at the pose it stands in (AUTH): holding REST here closed the arcs in one frame before TOHOME played (2026-11-13) */
+        root.removeAttribute('data-flow-at'); stage.showPortal({}); drawn = true;
+        /* the hero's place read here came out x 0 (the page is not laid out yet), so the frame stood still and snapped to x 265 when TOHOME ended
+           (measured 2026-11-13). The way out kept the exact place the frame left from (data-hero-back, arkDispose above): at the same window size
+           the frame slides back to it as one Web Animation over TOHOME's 1250 ms (fxn-3d portalgen site.html: TOHOME 100-130 at rate 24), and holds
+           there through --hero-t until holdHero places it again from the laid-out words */
+        var backTo = root.getAttribute('data-hero-back'), sameSize = root.getAttribute('data-hero-back-size') === innerWidth + 'x' + innerHeight;
+        root.removeAttribute('data-hero-back'); root.removeAttribute('data-hero-back-size');
+        var backFrame = document.querySelector('.site-stage-frame[data-stage-object="portal101"]');
+        if (backTo && sameSize && backFrame) {
+          root.style.setProperty('--hero-ms', '0ms'); root.style.setProperty('--hero-t', backTo); root.setAttribute('data-hero', '');
+          if (backFrame.animate && !(ArkUI.prefersReducedMotion && ArkUI.prefersReducedMotion())) backFrame.animate([{ transform: 'none' }, { transform: backTo }], { duration: 1250, easing: 'cubic-bezier(.65, 0, .35, 1)' });
+        } else heroSet(true, 0);
+        root.classList.add('flow-in', 'flow-hold'); setTimeout(function () { root.classList.remove('flow-hold'); }, 500); setTimeout(function () { root.classList.remove('flow-in'); }, 2100);
+        /* the way back plays TOHOME (the two arcs close into the ring after TOAUTH on the way to /auth, fxn-3d round 12); then the rest is asked as
+           before (a frame without TOHOME answers missing at once, and the rest is held) */
+        Promise.resolve(stage.play ? stage.play('TOHOME') : null).then(function () { if (!gone) holdHero(1); });
+      }
+      else if (stage.portal().alive) { heroSet(true, 0); stage.showPortal({ hold: REST }); drawn = true; Promise.resolve().then(function () { holdHero(1); }); }
       else { freshRest(true); setTimeout(missing, 20000); }
     }
 
@@ -365,7 +518,9 @@
        the outline fades. */
     var NS = 'http://www.w3.org/2000/svg', ghost = document.createElementNS(NS, 'svg'), gc = document.createElementNS(NS, 'circle'), gi = document.createElementNS(NS, 'circle');
     ghost.setAttribute('class', 'intro-portal-ghost'); ghost.setAttribute('aria-hidden', 'true');
-    gc.setAttribute('class', 'outer'); gi.setAttribute('class', 'inner'); ghost.append(gc, gi); page.appendChild(ghost);
+    /* the ghost is no longer put on the page (owner, 2026-11-14: "those circle lines are still and they fade out but still there"): two flat
+       circles stood in for the ring while the 3D loaded and stayed up on a slow load. It is kept detached, so ghostAt below changes nothing seen */
+    gc.setAttribute('class', 'outer'); gi.setAttribute('class', 'inner'); ghost.append(gc, gi);
     function ghostAt(r) {
       ghost.setAttribute('viewBox', '0 0 ' + innerWidth + ' ' + innerHeight);
       [[gc, r.r], [gi, r.r * .78]].forEach(function (c) { c[0].setAttribute('cx', r.x); c[0].setAttribute('cy', r.y); c[0].setAttribute('r', c[1]); c[0].setAttribute('pathLength', '1'); });

@@ -495,6 +495,13 @@ ArkManifest.define({
     "LANDING.STATUS.NETWORKS": { "label": "Home status bar: the networks count's name", "kind": "line", "section": "Home status bar (owner reference, 2026-11-11)", "value": "Networks" },
     "LANDING.STATUS.IDENTITIES": { "label": "Home status bar: the identities count's name", "kind": "line", "section": "Home status bar (owner reference, 2026-11-11)", "value": "Identities" },
     "LANDING.STATUS.TBA": { "label": "Home status bar: shown for every figure that has no source yet (owner 2026-11-11)", "kind": "line", "section": "Home status bar (owner reference, 2026-11-11)", "value": "TBA" },
+    "LANDING.STATUS.NONE": { "label": "Home status bar: the one quiet line shown in place of the figures while none of them has a source (audit mac12, 2026-11-13). It must not say the chain is live, and it does not say genesis: the lede says it once (audit mac15, law 1)", "kind": "line", "section": "Home status bar (owner reference, 2026-11-11)", "value": "The network figures show here once the devnet runs." },
+    "LANDING.MID.TAG": { "label": "Home middle row, first card: its tag (owner's home picture, 2026-11-14)", "kind": "line", "section": "Home middle row (owner picture, 2026-11-14)", "value": "FXN initiation" },
+    "LANDING.MID.TITLE": { "label": "Home middle row, first card: its headline", "kind": "line", "section": "Home middle row (owner picture, 2026-11-14)", "value": "Be part of the beginning." },
+    "LANDING.MID.LINE": { "label": "Home middle row, first card: its line. Says Initiate, never create (owner 2026-11-09)", "kind": "line", "section": "Home middle row (owner picture, 2026-11-14)", "value": "Initiate your FXN ID before devnet genesis." },
+    "LANDING.MID.GO": { "label": "Home middle row, first card: its link to /auth", "kind": "line", "section": "Home middle row (owner picture, 2026-11-14)", "value": "Initiate FXN ID" },
+    "LANDING.MID.STATS": { "label": "Home middle row, stats card: its title", "kind": "line", "section": "Home middle row (owner picture, 2026-11-14)", "value": "Network stats" },
+    "LANDING.MID.WAIT": { "label": "Home middle row, stats card: its foot while no figure has a source. Absent, never zero", "kind": "line", "section": "Home middle row (owner picture, 2026-11-14)", "value": "Awaiting devnet genesis" },
     "LANDING.EXPLORE.CAPTION": { "label": "Home explore row: the caption", "kind": "line", "section": "Home explore row (owner reference, 2026-11-11)", "value": "Explore FXN" },
     "LANDING.EXPLORE.LINE": { "label": "Home explore row: the line under the caption", "kind": "line", "section": "Home explore row (owner reference, 2026-11-11)", "value": "The products built on FXN." },
     "LANDING.EXPLORE.LABEL": { "label": "Home explore row: the chip list's name for screen readers", "kind": "line", "section": "Home explore row (owner reference, 2026-11-11)", "value": "Products" },
@@ -805,7 +812,7 @@ ArkManifest.define({
       "label": "Ring stone 1 (FXN ID): its true status today",
       "kind": "line",
       "section": "Intro FXN ID abilities (2026-11-09)",
-      "value": "On the Sign In page. Your device makes the key."
+      "value": "On the Sign In page."
     },
     "LANDING.ABILITY.S2.DO": {
       "label": "Ring stone 2 (Records): what your ID does here",

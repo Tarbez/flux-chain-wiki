@@ -26,10 +26,20 @@
 html[data-stage-on] .site-stage { display: block; }
 /* the view is what glides and scales (a CSS transform on the frame, owner 2026-11-09: "it scales down to fit the clicked page design") */
 .site-stage-view { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
-.site-stage-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; opacity: 0; visibility: hidden; }
+.site-stage-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; opacity: 0; visibility: hidden;
+  /* the 3D page declares no colour scheme (light); a frame whose element's scheme differs from its page's gets an opaque backdrop, which painted the
+     clear ground (fxn-3d ?bg=none) white over the sky (2026-11-14). The frame element takes the page's own scheme, so the clear ground stays clear */
+  color-scheme: light; }
 /* a frame shows only once the studio has drawn it (no white flash); the next frame renders hidden so it is ready at the cut */
 .site-stage-frame.is-shown.is-drawn { opacity: 1; visibility: visible; }
 .site-stage-frame.is-loading { opacity: .001; visibility: visible; }
+/* A TOPIC OBJECT FADES (2026-11-12, owner: "the 3d between pages is bugged ... from page to page ... the load of them"). It cut in and out at once:
+   the new object jumped in over the old one. Now, when the new one has drawn, the two cross-fade (js/ark/stage.js cutToNext): .25s each, at
+   the same time, so the slot is never empty. (A first try faded the old one out at the click: the slot then stood empty for the whole load.)
+   The portal is left out: its show and hide are timed by the load screen and the hero (css/loader-plaza.css, css/world-pages.css) */
+.site-stage-frame:not([data-stage-object="portal101"]) { transition: opacity .25s ease-out, visibility 0s linear .25s; }
+.site-stage-frame:not([data-stage-object="portal101"]).is-shown.is-drawn { transition: opacity .25s ease-out, visibility 0s; }
+@media (prefers-reduced-motion: reduce) { .site-stage-frame:not([data-stage-object="portal101"]), .site-stage-frame:not([data-stage-object="portal101"]).is-shown.is-drawn { transition: none; } }
 /* the pages on the stage give it the screen: their own ground is the stage's now */
 html[data-stage-on] .intro-world, html[data-stage-on] .topic-page { background: transparent; }
 /* a topic page's old own object frame is kept out of sight so one object draws. The slot's refusal (.topic-object.is-empty: no studio, no object)
@@ -67,3 +77,13 @@ html[data-stage-on] .topic-page .topic-frame { visibility: hidden; }
   :is(.topic-page .topic-left, .learn-page .learn-left) > *, :is(.topic-page, .learn-page) .topic-dock > * { animation: none !important; }
   .site-stage { transition: none; }
 }
+
+/* BRUSH WIPE (owner order, 2026-11-12; js/ark/brush-wipe.js). Layer: app. The stroke is a full-screen SVG in the canvas colour with a thin
+   edge in --primary at low opacity. It sits over everything, takes the pointer while it runs (no second click lands under it), and is removed
+   when the wipe ends. Reduced motion: .is-plain, a flat canvas veil the script fades for 150 ms. */
+.brush-wipe { position: fixed; inset: 0; z-index: 2147483000; pointer-events: auto; overflow: hidden; }
+.brush-wipe svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: translateX(-135%); will-change: transform; }
+.brush-wipe-body { fill: hsl(var(--canvas)); }
+.brush-wipe-edge { fill: hsl(var(--primary) / .16); }
+.brush-wipe.is-plain { background: hsl(var(--canvas)); opacity: 0; }
+.brush-wipe.is-plain svg { display: none; }

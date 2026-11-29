@@ -171,6 +171,13 @@ function stageSite(stage, opts = {}) {
   const hasView = fs.existsSync(path.join(viewDir, 'index.html'));
   if (hasView) copyTree(viewDir, path.join(stage, 'fxn-3d', 'view'), () => false);
   else if (!opts.without3d) throw refuse(`The site's 3D view is not built: ${path.join(viewDir, 'index.html')} does not exist.`, 'the built site view (the view page, its player and the packs of the hero document and the twelve topic objects).', 'build it in flux/fxn-3d and pass its folder as FXN_3D_VIEW_DIR, or pass --without-3d to pack a site that shows no 3D.');
+  /* THE PORTAL PACK (2026-11-14): the portal frame (home, /auth, the forge, the one-scene topics) built by fxn-3d scripts/portal-bundle.mjs into
+     dist/portal, shipped at /fxn-3d/view/portal/ (js/ark/stage.js PORTAL_PACK), under the view's own Caddy block. Without it the shipped site
+     draws the old site view's portal and has none of the auth, forge or sign-in ranges, so it is refused like a missing view */
+  const portalDir = path.resolve(process.env.FXN_3D_PORTAL_DIR || path.join(engine, 'dist', 'portal'));
+  const hasPortal = fs.existsSync(path.join(portalDir, 'world', 'portalgen', 'site.html'));
+  if (hasPortal) copyTree(portalDir, path.join(stage, 'fxn-3d', 'view', 'portal'), (rel) => /(^|\/)README\.md$/.test(rel));
+  else if (!opts.without3d) throw refuse(`The portal pack is not built: ${path.join(portalDir, 'world', 'portalgen', 'site.html')} does not exist.`, 'the portal pack (fxn-3d dist/portal: its page, its one script and its packs).', 'build it on the node: cd /opt/fxn3d/fxn-3d && node scripts/portal-bundle.mjs, and pass its folder as FXN_3D_PORTAL_DIR, or pass --without-3d.');
 
   /* the deployed shell frames only its own origin: the studio on 127.0.0.1:3440 is a local development source and leaves the CSP here, so
      js/ark/stage.js can never choose it on a deployed site (it reads this same CSP) */

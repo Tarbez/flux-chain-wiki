@@ -16,6 +16,7 @@
 
    A row: key (the catalog key), path, label (the fallback name when no SEO title is set),
    journey (one of JOURNEYS; null = a utility route that is in no list: the reference reader),
+   indexed (true: a page in no journey that sitemap.xml and llms.txt still list, js/content/seo.js routes()),
    seoId (the key its SEO override is stored under, when it differs from key), short (the
    name in a menu, when the label is longer), note (a parent's one-line description, shown
    when its children are grouped under it in the menu), lead (this page is where its journey
@@ -44,9 +45,12 @@ var ArkSitePages = (function () {
      its address keeps working and opens the page that now holds it. */
   var PAGES = [
     { key: 'zero', path: '/', label: 'Home', seoId: 'home', journey: 'understand' },
-    { key: 'intro', path: '/intro', label: 'Home', seoId: 'home', journey: 'understand', lead: true, note: 'The home: what FXN is, and a link to each of the twelve topics' },
+    /* 2026-11-12 (owner: no intro page, only a site buffer): there is no /intro address any more. This key is the home's 3D module (the router
+       maps 'zero' to it, js/ark/page-router.js), so it stays and now answers "/"; the old /intro address is its alias (js/pages/catalog.js) and
+       lands on "/". */
+    { key: 'intro', path: '/', label: 'Home', seoId: 'home', journey: 'understand', lead: true, note: 'The home: what FXN is, and a link to each of the twelve topics' },
     { key: 'learn', path: '/learn', label: 'Learn', journey: 'understand', note: 'What a record is, every measured number, and the twelve topics' },
-    { key: 'auth', path: '/auth', label: 'Sign in', journey: null, note: 'Sign in with your FXN ID file. The master account opens after.' },
+    { key: 'auth', path: '/auth', label: 'Sign in', journey: null, indexed: true, note: 'Sign in with your FXN ID file. The master account opens after.' },
     { key: 'account', path: '/account', label: 'Your account', journey: 'build' },
     { key: 'download', path: '/download', label: 'Get FXN Browser', journey: 'run', lead: true }
   ].concat(TOPICS.map(function (slug) { return { key: 'fxn/' + slug, path: '/fxn/' + slug, label: 'FXN ' + slug, journey: null, topic: slug }; }));

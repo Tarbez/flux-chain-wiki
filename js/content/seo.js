@@ -297,7 +297,8 @@ var ArkSEO = (function () {
     var out = [{ path: '/', id: 'home' }];
     function has(path) { return out.some(function (entry) { return entry.path === path; }); }
     /* a page in a journey, and each of the portal's topic pages (`topic`: in no journey, since the ring leads to them, 2026-11-09) */
-    sitePages().pages().filter(function (row) { return row.journey || row.topic; }).forEach(function (row) { if (!has(row.path)) out.push({ path: row.path, id: row.seoId || row.key }); });
+    /* `indexed` (2026-11-12): a page in no journey that still asks to be found (/auth: people search for where to sign in) */
+    sitePages().pages().filter(function (row) { return row.journey || row.topic || row.indexed; }).forEach(function (row) { if (!has(row.path)) out.push({ path: row.path, id: row.seoId || row.key }); });
     (manifests || []).filter(function (m) { return m.group !== 'site' && m.route && !pageless(m); }).forEach(function (m) {
       if (!has(m.route)) out.push({ path: m.route, id: m.id });
     });

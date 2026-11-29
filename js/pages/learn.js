@@ -101,14 +101,24 @@
     p.append(head, chips, grid);
     if (order.length) pick(order[0]); else if ((F.notMeasured || []).length) pick('-');
   }
+  /* the twelve topics are one table of facts (AUDIT-14 fix 1: twelve hairline rows were the old look): the mech map makes the box a framed
+     well and the table the kit's table. Each row: the topic's name as a link, its line, its status as a state cell. A live or open status
+     is lit; every other status is the unlit mark, so "Built, not live" never wears the light. The whole row opens its topic */
   function topics(p) {
-    var grid = node('div', 'learn-topics');
+    var box = node('div', 'learn-topics'), table = node('table', 'learn-topics-table'), body = node('tbody');
+    table.setAttribute('aria-label', 'Topics');
     ArkTopics.all().forEach(function (t) {
-      var w = ArkTopics.words(t.n), a = link(t.key, 'learn-topic');
-      a.append(node('span', 'learn-topic-name', w.name), node('span', 'learn-topic-line', t.what), node('span', 'learn-topic-status mono is-' + ArkTopics.statusKind(w.status), ArkTopics.chipWords(w.status)));
-      grid.appendChild(a);
+      var w = ArkTopics.words(t.n), kind = ArkTopics.statusKind(w.status), row = node('tr', 'learn-topic');
+      var name = node('th', 'learn-topic-name'), a = link(t.key, 'learn-topic-link', w.name);
+      var state = node('td', 'learn-topic-status is-' + kind, ArkTopics.chipWords(w.status));
+      name.setAttribute('scope', 'row'); name.appendChild(a);
+      if (kind !== 'live' && kind !== 'open') state.setAttribute('data-state', 'offline');
+      row.append(name, node('td', 'learn-topic-line', t.what), state);
+      row.addEventListener('click', function (e) { if (!e.target.closest('a')) a.click(); });
+      body.appendChild(row);
     });
-    p.appendChild(grid);
+    table.appendChild(body); box.appendChild(table);
+    p.appendChild(box);
   }
 
   function mount(host) {

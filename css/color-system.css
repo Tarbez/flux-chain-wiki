@@ -62,6 +62,5 @@
 #scene .how-work-card:is(:hover,:focus-visible,[data-active="true"]) {border-color:var(--signal-reference);background-color:hsl(var(--reference-100));}
 
 #scene .reference-page h1 {color:hsl(var(--text-strong));}
-#scene .settings-panel .settings-choice[aria-pressed="true"] {background:hsl(var(--reference-100));color:var(--signal-reference);}
 #scene .settings-panel .settings-range {accent-color:var(--signal-reference);}
 

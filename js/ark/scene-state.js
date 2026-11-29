@@ -228,7 +228,13 @@
         el.hidden = false;
         var rise = ArkUI.worldRise(el, active);
         running.set(el, rise.animations);
-        return rise.done.then(function () {
+        /* the same cap as the plain path below: a world page's rise also finishes only while frames are drawn (2026-11-13: the uncapped wait here
+           held home <- /auth half switched on a paused tab; both pages are world pages). Its length comes from the animations' own end times */
+        var riseEnd = rise.animations.reduce(function (end, item) {
+          var t = item.effect && item.effect.getComputedTiming ? item.effect.getComputedTiming().endTime : 0;
+          return Math.max(end, typeof t === 'number' ? t : 0);
+        }, 0);
+        return Promise.race([rise.done, new Promise(function (resolve) { setTimeout(resolve, riseEnd + 1200); })]).then(function () {
           if (revisions.get(el) !== revision) return;
           el.hidden = !active; el.inert = !active; el.setAttribute('aria-hidden', String(!active)); stop(el);
         });
@@ -292,6 +298,12 @@
           easing: timing && timing.quick ? 'linear' : 'cubic-bezier(.2,.72,.2,1)', fill: 'both'
         },!active);
       }
+      /* A CAP ON THE WAIT (2026-11-13): an animation only finishes while the browser draws frames. In a tab the browser has paused (a locked
+         screen, a background tab, a throttled frame) .finished never comes, and the page router waited on it forever: the next page was
+         mounted but never committed (seen: home -> /auth -> home hung half way). The step now goes on after its own length plus a margin,
+         exactly as if the animation had run; stop(el) below then clears the animations */
+      var capMs = (timing && timing.duration || 600) + (typeof maxDelay === 'number' ? maxDelay : 0) + 1200;   /* well past any real run, stagger included */
+      animation = Promise.race([animation, new Promise(function (resolve) { setTimeout(resolve, capMs); })]);
       return animation.then(function () {
         if (revisions.get(el) !== revision) return;
         el.hidden = !active;

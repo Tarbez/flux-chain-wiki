@@ -4,7 +4,7 @@
    here; the page stands between them (64px of header above, the footer strip below). Words rise in and leave
    by transform and clip (ArkUI.worldRise); nothing here fades. Both pages fit 1280x720 and 1440x900 with no scroll. */
 
-.world-page { position: absolute; inset: 64px 0 0 0; display: grid; min-height: 0; color: hsl(var(--text)); font-family: var(--font-sans); pointer-events: none; }
+.world-page { position: absolute; inset: var(--fxn-nav-h, 64px) 0 0 0; display: grid; min-height: 0; color: hsl(var(--text)); font-family: var(--font-sans); pointer-events: none; }
 .world-page[hidden] { display: none; }
 .world-page a, .world-page button, .world-page [data-ui] { pointer-events: auto; }
 .world-page :focus-visible { outline: 2px solid hsl(var(--reference)); outline-offset: 3px; }
@@ -150,9 +150,14 @@
 /* body:has(.account-page.home-wear) dialog.fxn-idv (2026-11-11): the FXN ID view the open account opens is a dialog on the body, outside the
    page, so it takes the palette here too; without it the view stood in the SDK theme's coral and teal over a mint and amber page */
 .intro-world, .topic-page, .learn-page, .auth-world, .home-wear, #scene:has(.intro-world, .topic-page, .learn-page, .auth-world, .home-wear), #world-loader.plaza, body:has(.account-page.home-wear) dialog.fxn-idv {
-  --portal-ground: 180 50% 4.7%;
+  /* 2026-11-12, the owner's home picture: the ground is a deep teal (#0b1f1f, was #060d0c near black) and the mint is the picture's soft mint
+     (#56e8b5, was the saturated #3dffad). The load screen's cover reads the same token (scripts/loader-ground.mjs), so the two never part */
+  --portal-ground: 190 51% 11%;   /* #0e262b, measured on the owner's picture (ref3) on 2026-11-12; the slate 199 24% 14% of earlier today was a mistake */
   --canvas: var(--portal-ground);
-  --primary: 155 100% 62%; --primary-500: 155 100% 62%; --primary-600: 155 100% 74%; --primary-400: 155 40% 42%;
+  --primary: 159 93% 66%; --primary-500: 159 93% 66%; --primary-600: 159 93% 76%; --primary-400: 159 40% 42%;
+  /* the text on the mint is dark in every SDK theme (audit mac15, 2026-11-13: the Connect plate read white on mint, 1.3:1). --primary-ink
+     came from the visitor's saved theme, and the light themes (bone, glacier, moss, grove, dawn) set it to white for their own darker primary */
+  --primary-ink: 190 51% 6%;
   --secondary: 34 100% 55%; --secondary-500: 34 100% 55%; --secondary-600: 34 100% 64%; --secondary-ink: 45 22% 9%;
   --complement: var(--secondary); --accent: var(--secondary); --signal: var(--primary);
 }
@@ -174,9 +179,11 @@
    scale: 11 pill tag and button, 18 line, 47 headline, 76 headline on a wide view. Stacked (.hero-stack, set by intro.js for 4:3 and narrow views): the
    portal above, the words centred below, nothing cut and no scroll */
 /* the words stand centred in the room between the bar (64 high) and the dock below them (--dock-h: the status bar, the explore row and their gaps) */
-.intro-world { --dock-h: 191px; --dock-b: 40px; --dock-gap: 40px; }
-@media (max-height: 760px) { .intro-world { --dock-h: 136px; --dock-b: 18px; --dock-gap: 18px; } }
-.intro-portal-words { position: absolute; z-index: 2; left: max(40px, 4vw); top: 64px; bottom: calc(var(--dock-h) + 18px); width: clamp(480px, 34vw, 660px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0; pointer-events: none;
+/* THE HERO'S SPACING IS ONE SET OF STEPS (2026-11-11, the polish pass): 7, 11, 18, 29 and 47, the type scale's own numbers, and no other gap.
+   It was 4, 8 and 40 in places. Tall view: the dock stands 47 above the page's foot and its two rows are 29 apart (64 + 29 + 47 + 47 = 187) */
+.intro-world { --dock-h: 170px; --dock-b: 47px; --dock-gap: 29px; }   /* 47 + 29 + 47 + 47 */
+@media (max-height: 760px) { .intro-world { --dock-h: 130px; --dock-b: 18px; --dock-gap: 18px; } }   /* 47 + 18 + 47 + 18 */
+.intro-portal-words { position: absolute; z-index: 2; left: max(40px, 4vw); top: var(--fxn-nav-h, 64px); bottom: calc(var(--dock-h) + 18px); width: clamp(480px, 34vw, 660px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0; pointer-events: none;
   opacity: 0; visibility: hidden; transition: opacity .25s ease-out, visibility 0s linear .25s; }
 /* a wide view: the column widens so the 76 headline holds its two lines (its longer line is 755px wide at 76) */
 @media (min-width: 1700px) and (min-height: 800px) { .intro-world:not(.hero-stack) .intro-portal-words { width: min(40vw, 780px); } }
@@ -205,15 +212,20 @@ html:not([data-hero]) .site-stage-frame[data-stage-object="portal101"] { transit
 /* a fresh frame asked to hold the hero's rest stays out of sight (drawn, so it keeps its animation frames) until that frame has really been drawn:
    the answer to ?hold= comes before the document has loaded, and the frame showed the plaza meanwhile (js/pages/intro.js "THE ?hold= FRAME DOES NOT STICK") */
 html[data-hero-wait] .site-stage-frame[data-stage-object="portal101"].is-shown.is-drawn { opacity: .001; }
-/* THE LOAD'S VEIL (audit F05): during the load the plaza's floor rings reach under the hero's words. The veil lies over the live frame and under
-   the words: the ground's colour as far as the words reach (--veil-solid, set by js/pages/intro.js), then 120px fading to clear. Once the hero
-   holds, the veil fades out and the settled picture is the frame's own. No mask on the frame itself: an effect on a frame that holds a frame has
-   blanked it before (fxn-3d world/site-view notes). Not shown when stacked: the words stand under the picture there */
+/* THE LOAD'S VEIL (2026-11-11, the polish pass; it was a band over the dock and a fade at the right, which cut the floor rings on straight
+   lines). The load stands in the page's centre (js/loader-plaza.js load()), so the frame is moved for it and its own edges come inside the view.
+   During the load the loader's cover hides them (css/loader-plaza.css, scripts/loader-ground.mjs "THE COVER"). The veil is for the lift: it lies
+   over the live frame, moves with it (the same transform, time and curve) and fades the frame's last 96px on every side into the ground's
+   colour, so nothing ends on a hard line while the frame travels to the hero's place. It leaves over the last third of the lift (.hero-lift,
+   set by js/pages/intro.js heroIn), when the frame's edges are back at the view's own, so the settled picture is the frame's own. No mask on the
+   frame itself: an effect on a frame that holds a frame has blanked it before (fxn-3d world/site-view notes) */
 .intro-load-veil { position: absolute; z-index: 1; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .6s ease-out, visibility 0s linear .6s;
-  /* and the ground's colour over the dock's band at the foot (--dock-h), fading 40px above it, so no ring crosses the status bar or the chips */
-  background: linear-gradient(90deg, hsl(var(--portal-ground)) 0, hsl(var(--portal-ground)) var(--veil-solid, 38vw), hsl(var(--portal-ground) / 0) calc(var(--veil-solid, 38vw) + 120px)),
-    linear-gradient(0deg, hsl(var(--portal-ground)) 0, hsl(var(--portal-ground)) var(--dock-h), hsl(var(--portal-ground) / 0) calc(var(--dock-h) + 40px)); }
-.intro-world.hero-veil:not(.hero-stack) .intro-load-veil { opacity: 1; visibility: visible; transition: none; }
+  background: linear-gradient(270deg, hsl(var(--portal-ground)) 0, hsl(var(--portal-ground) / 0) 96px), linear-gradient(90deg, hsl(var(--portal-ground)) 0, hsl(var(--portal-ground) / 0) 96px),
+    linear-gradient(0deg, hsl(var(--portal-ground)) 0, hsl(var(--portal-ground) / 0) 96px), linear-gradient(180deg, hsl(var(--portal-ground)) 0, hsl(var(--portal-ground) / 0) 96px); }
+.intro-world.hero-veil .intro-load-veil { opacity: 1; visibility: visible; transition: transform var(--hero-ms, 0ms) cubic-bezier(.65, 0, .35, 1); }
+.intro-world.hero-veil.hero-lift .intro-load-veil { opacity: 0; transition: transform var(--hero-ms, 0ms) cubic-bezier(.65, 0, .35, 1), opacity calc(var(--hero-ms, 0ms) / 3) ease-in calc(var(--hero-ms, 0ms) * 2 / 3); }
+html[data-hero] .intro-load-veil { transform: var(--hero-t, none); }
+@media (prefers-reduced-motion: reduce) { .intro-load-veil { transition: none !important; } }
 /* the ring's outline (.intro-portal-ghost) is for a visit with no load screen; under the load the drawn ground is the picture */
 html.plaza-hold .intro-portal-ghost { display: none; }
 /* the moved frame's cut edges fade into the ground (the page paints over the stage): the left edge when the portal stands right, the lower edge when stacked */
@@ -221,47 +233,62 @@ html.plaza-hold .intro-portal-ghost { display: none; }
 .intro-world.portal-view .intro-hero-edge { opacity: 1; visibility: visible; transition: opacity .4s ease-out; }
 .intro-world.hero-stack .intro-hero-edge { background: linear-gradient(0deg, hsl(var(--portal-ground)) 0, hsl(var(--portal-ground)) calc(100% - 96px), hsl(var(--portal-ground) / 0) 100%); }
 :where(.intro-portal-words) p { margin: 0; }   /* the reset stays weaker than each part's own margin below (the hero's vertical rhythm) */
-/* the pill tag (the hero reference's tag above the headline): 11 mono on a thin mint outline. (The pill, the headline and the line each carry a
-   second selector, as the two buttons do below: the same values with the weight to hold on a page that wears the home, .home-wear) */
-.intro-portal-eyebrow, #scene .home-wear .intro-portal-eyebrow { display: inline-flex; align-items: center; min-height: 29px; padding: 0 18px; margin-bottom: 29px; border: 1px solid hsl(var(--primary) / .5); border-radius: 999px; background: hsl(var(--primary) / .06);
-  font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .24em; text-transform: uppercase; color: hsl(var(--primary)); }
+/* the pill tag (the hero reference's tag above the headline): 11 mono, the mech kit's role tag (js/ark/mech-map.js; its frame, well, lit
+   inserts and ink are the kit's, and its old mint outline, pill corner and ground left on 2026-11-13). (The pill, the headline and the line
+   each carry a second selector, as the two buttons do below: the same values with the weight to hold on a page that wears the home, .home-wear) */
+.intro-portal-eyebrow, #scene .home-wear .intro-portal-eyebrow { display: inline-flex; align-items: center; min-height: var(--ctl-small); padding: 0 18px; margin-bottom: var(--gap-group);
+  font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .24em; text-transform: uppercase; }
 /* the headline: the page's one display line (law 80). 76 on a wide view, 47 below it, 29 on a small one: whole steps only (law 82) */
-.intro-portal-headline, #scene .home-wear .intro-portal-headline { margin: 0 0 18px; font: 900 var(--fs-hero, 47px)/1 var(--font-display); letter-spacing: 0; text-transform: none; color: hsl(var(--text-strong)); text-wrap: balance; }
-@media (min-width: 1700px) and (min-height: 800px) { .intro-world:not(.hero-stack) .intro-portal-headline { margin-bottom: 29px; font-size: var(--fs-display, 76px); line-height: .96; } }
-@media (max-width: 760px), (max-height: 620px) { .intro-portal-headline, #scene .home-wear .intro-portal-headline { font-size: var(--fs-primary, 29px); line-height: 1.05; } }
-.intro-portal-line, #scene .home-wear .intro-portal-line { margin-bottom: 40px; font: 400 var(--fs-secondary)/1.55 var(--font-sans); letter-spacing: 0; text-transform: none; color: hsl(var(--text-muted)); max-width: 27em; text-wrap: pretty; }
+.intro-portal-headline, #scene .home-wear .intro-portal-headline { margin: 0 0 var(--gap-group); font: 900 var(--fs-hero)/1 var(--font-display); letter-spacing: 0; text-transform: none; color: hsl(var(--text-strong)); text-wrap: balance; }
+@media (min-width: 1700px) and (min-height: 800px) { .intro-world:not(.hero-stack) .intro-portal-headline { margin-bottom: 29px; font-size: var(--fs-display); line-height: .96; } }
+@media (max-width: 760px), (max-height: 620px) { .intro-portal-headline, #scene .home-wear .intro-portal-headline { font-size: var(--fs-primary); line-height: 1.05; } }
+.intro-portal-line, #scene .home-wear .intro-portal-line { margin-bottom: var(--gap-section); font: 400 var(--fs-secondary)/1.55 var(--font-sans); letter-spacing: 0; text-transform: none; color: hsl(var(--text-muted)); max-width: 27em; text-wrap: pretty; }
 /* Enter FXN: the view's one filled button and its one spend of the complement (law 73). 56 high, the kit's 8px corner, the words at the scale's
    18 and an arrow drawn in the words' own ink. A hover slides only the arrow, so the button holds under the pointer (law 84).
    THE TWO BUTTONS ARE SHARED CLASSES (2026-11-11): .intro-portal-enter and .intro-portal-second stand alone, so any page's button wears them
    (the home, the topic pages, /auth's main button, Account, Download, Not found). The second selector of each pair gives the same values the
    weight to hold on a page whose own button rules load later: the HUD frame (css/space-frame.css .hud-go, css/auth.css .auth-main) and a page
    that wears the home (.home-wear, "the remaining pages" below; css/ark-blocks.css .ark-btn) */
-.intro-portal-enter, #scene :is(.hud, .home-wear) .intro-portal-enter { display: inline-flex; align-items: center; gap: 18px; min-height: 56px; padding: 0 29px; text-decoration: none; border: 0; border-radius: var(--dx-radius, 8px); cursor: pointer;
-  font: 700 var(--fs-secondary)/1 var(--font-sans); letter-spacing: .01em; text-transform: none; color: hsl(var(--secondary-ink, var(--text-inverse))); background: hsl(var(--secondary));
-  box-shadow: 0 18px 47px -18px hsl(var(--secondary) / .55); transition: background-color .2s ease-out, box-shadow .2s ease-out; }
-.intro-portal-enter::after { content: ""; flex: 0 0 auto; width: 18px; height: 18px; background: currentColor; transition: transform .2s ease-out;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 9h14M10 3l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 9h14M10 3l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
-.intro-portal-enter:is(:hover, :focus-visible), #scene :is(.hud, .home-wear) .intro-portal-enter:is(:hover, :focus-visible) { background: hsl(var(--secondary-600, var(--secondary))); box-shadow: 0 18px 47px -14px hsl(var(--secondary) / .7); }
-.intro-portal-enter:is(:hover, :focus-visible)::after { transform: translateX(4px); }
-/* the two buttons stand side by side. The second is outlined and spends no colour: the complement stays with Enter FXN (law 73) */
-.intro-portal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-bottom: 40px; }
-.intro-portal-second, #scene :is(.hud, .home-wear) .intro-portal-second { display: inline-flex; align-items: center; gap: 18px; min-height: 56px; padding: 0 29px; text-decoration: none; border: 1px solid hsl(var(--text-strong) / .55); border-radius: var(--dx-radius, 8px); cursor: pointer;
-  font: 600 var(--fs-secondary)/1 var(--font-sans); letter-spacing: .01em; color: hsl(var(--text-strong)); background: hsl(var(--portal-ground) / .4); transition: border-color .2s ease-out, background-color .2s ease-out; }
-.intro-portal-second::after { content: ""; flex: 0 0 auto; width: 18px; height: 18px; background: currentColor; transition: transform .2s ease-out;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 9h14M10 3l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 9h14M10 3l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
-.intro-portal-second:is(:hover, :focus-visible), #scene :is(.hud, .home-wear) .intro-portal-second:is(:hover, :focus-visible) { border-color: hsl(var(--text-strong)); background: hsl(var(--text-strong) / .08); }
-.intro-portal-second:is(:hover, :focus-visible)::after { transform: translateX(4px); }
-.intro-portal-second:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 4px; }
+/* THE TWO BUTTONS ARE MECH KIT KEYS (2026-11-13, js/ark/mech-map.js): Enter FXN the plate key whose strip is the complement (.mx-key--dominant,
+   law 73), the second the inset key. The kit draws face, edge, corner, ink, type and the lit strip (its ::after), and lights them on hover and
+   focus without moving them (law 84). The fill, the glow, the outline, the drawn arrows and the arrow's slide left with that change; the rules
+   here keep only where the buttons stand and how big they are */
+.intro-portal-enter, #scene :is(.hud, .home-wear) .intro-portal-enter { display: inline-flex; align-items: center; gap: 18px; min-height: var(--ctl-main); padding: 0 29px; text-decoration: none; cursor: pointer; }
+/* the two buttons stand side by side */
+.intro-portal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-group); margin-bottom: var(--gap-section); }
+.intro-portal-second, #scene :is(.hud, .home-wear) .intro-portal-second { display: inline-flex; align-items: center; gap: 18px; min-height: var(--ctl-main); padding: 0 29px; text-decoration: none; cursor: pointer; }
+.intro-portal-second:focus-visible { outline: 2px solid hsl(var(--reference)); outline-offset: 3px; }
 /* the home's line icons (js/pages/intro.js lineIcon): drawn in the ink of their parent */
 .intro-icon { flex: 0 0 auto; width: 29px; height: 29px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; color: hsl(var(--primary)); }
-/* the three feature items: a mint icon, the name at 18, its line at 11 on two lines, a hairline between neighbours */
+/* the three feature items: a mint icon, the name at 18, its line at 11 on two lines, the kit's seam between neighbours (its own node,
+   js/content/topics.js featuresHTML; the 1 px border-left hairline left on 2026-11-13, AUDIT-14 fix 8) */
 .intro-features { display: flex; margin: 0; padding: 0; list-style: none; }
-.intro-feature { display: flex; flex-direction: column; align-items: flex-start; width: 13.5em; padding: 0 18px; font: 400 var(--fs-tertiary)/1.45 var(--font-sans); border-left: 1px solid hsl(var(--text-strong) / .12); }
-.intro-feature:first-child { padding-left: 0; border-left: 0; width: calc(13.5em - 18px); }
-.intro-feature-name { margin: 11px 0 4px; font: 700 var(--fs-secondary)/1.2 var(--font-sans); color: hsl(var(--text-strong)); }
+.intro-feature { display: flex; flex-direction: column; align-items: flex-start; width: 13.5em; padding: 0 18px; font: 400 var(--fs-tertiary)/1.45 var(--font-sans); }
+.intro-feature:first-child { padding-left: 0; width: calc(13.5em - 18px); }
+.intro-feature-seam { flex: 0 0 auto; }
+.intro-feature-name { margin: var(--gap-in) 0 7px; font: 700 var(--fs-secondary)/1.2 var(--font-sans); color: hsl(var(--text-strong)); }
 .intro-feature-line { color: hsl(var(--text-muted)); text-wrap: balance; }
+/* THE HOME'S OWN STEPS (2026-11-11, the polish pass). The shared parts above still carry 40, 8 and 4 in places, and the topic pages, Learn and
+   the pages that wear the home are measured against them by their own lanes, so the home sets its steps here, for itself: 47 under the line and
+   under the buttons on a tall view, 7 under an item's name, 47 and 7 in the explore row, 11 in a chip. When those lanes take the same steps,
+   move the numbers into the shared rules and delete this block.
+   The item's line stays at 11 (law 79: a caption under its 18 name) and is set in the body ink, not the muted one: at 11 the muted ink read too
+   faint beside the name */
+/* THE HOME TAKES THE SITE'S ONE RHYTHM (owner, 2026-11-11: "apply the same gaps and button heights to the home. The buttons go from 56 to 47 px,
+   and the gaps go to 29 and 47"). This supersedes the home's own 47 under the line and under the buttons, its tag 29 over the headline and its
+   56 high buttons: the shared parts above set 18, 29 and 47 high ("ONE RHYTHM" below), and the home no longer overrides them. The words start on
+   the site's top line (--top-line under the bar), as every inner page does; they were centred in the room over the dock, which put 77 over the
+   tag and 118 under the feature items at 1440 x 900. The bar and the chips are 47 high at every view height */
+.intro-world:not(.hero-stack) .intro-portal-words { justify-content: flex-start; padding-top: var(--top-line); }
+.intro-world .intro-feature-name { margin-bottom: 7px; }
+.intro-world .intro-feature-line { color: hsl(var(--text)); }
+.intro-world .intro-explore { gap: 47px; }
+.intro-world .intro-explore-words { gap: 7px; }
+.intro-world .intro-chip { gap: 11px; }
+/* the bar's five figures stand in equal cells after the state, so its hairlines are evenly spaced (they followed each figure's own width: 164
+   to 243 apart at 1440). A cell never goes narrower than its words */
+.intro-world .intro-status > * { flex: 1 1 0; }
+.intro-world .intro-status > .intro-status-lead { flex: 0 0 auto; padding-right: 47px; }
 /* ---------- home dock (owner reference, 2026-11-11; js/pages/intro.js homeDock) ----------
    The status bar and the explore row at the foot of the hero, on the hero's own side gutters. The bar is one rounded surface with a hairline
    edge; its top stays below the portal's floor ring (78% of the height or lower). Type on the scale: 18 for the state, the values and the
@@ -270,27 +297,37 @@ html.plaza-hold .intro-portal-ghost { display: none; }
   opacity: 0; visibility: hidden; transition: opacity .25s ease-out, visibility 0s linear .25s; }
 .intro-world.hero-words .intro-dock { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .2s ease-out; }
 .intro-dock p { margin: 0; }
-.intro-status { display: flex; align-items: stretch; height: 64px; padding: 0 11px; border: 1px solid hsl(var(--text-strong) / .12); border-radius: 18px; background: hsl(var(--surface) / .88); }
+/* THE PORTAL'S GLOW ENDS BEFORE THE BAR (2026-11-11, the polish pass: the amber glow under the portal ran down to the status bar and stopped on
+   its top edge, a straight cut). On the home the 47px above the dock fade into the ground's colour, so the glow dies out above the bar. The
+   floor rings end higher up, so nothing else is touched. Home only: an inner page's dock (.topic-dock) stands on its own ground */
+.intro-world .intro-dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 47px; pointer-events: none; background: linear-gradient(180deg, hsl(var(--portal-ground) / 0) 0, hsl(var(--portal-ground)) 100%); }
+/* the bar is the mech kit's stat row (js/ark/mech-map.js): the frame, the well, the seams between cells, the names' and values' type and ink
+   are the kit's, and the dot is the kit's status dot (off until a chain is live). The old rounded hairline surface, its hairlines and its
+   type left on 2026-11-13. The cells' place and size stay here */
+.intro-status { display: flex; align-items: stretch; height: var(--ctl-main); padding: 0 11px; }
 .intro-status > * { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 11px; padding: 0 18px; white-space: nowrap; position: relative; }
-.intro-status > * + *::before { content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 1px; background: hsl(var(--text-strong) / .14); }
-.intro-status-lead { justify-content: flex-start; font: 600 var(--fs-secondary)/1 var(--font-sans); color: hsl(var(--text-strong)); }
-/* the state's dot is not lit: no chain is live. A ring in the faint text, no fill, no glow */
-.intro-status-dot { flex: 0 0 auto; width: 11px; height: 11px; border-radius: 50%; border: 2px solid hsl(var(--text-faint, var(--text-muted))); box-sizing: border-box; }
+.intro-status-lead { justify-content: flex-start; }
+.intro-status-dot { flex: 0 0 auto; }
 .intro-status .intro-icon { width: 18px; height: 18px; stroke-width: 1.6; color: hsl(var(--text-muted)); }
-.intro-status-name { font: 500 var(--fs-tertiary)/1 var(--font-sans); color: hsl(var(--text)); }
-.intro-status-value { font: 600 var(--fs-secondary)/1 var(--font-sans); color: hsl(var(--text-muted)); letter-spacing: .04em; }
-.intro-explore { display: flex; align-items: center; justify-content: space-between; gap: 40px; height: 47px; }
-.intro-explore-words { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; }
+.intro-explore { display: flex; align-items: center; justify-content: space-between; gap: 47px; height: 47px; }
+.intro-explore-words { flex: 0 0 auto; display: flex; flex-direction: column; gap: 7px; }
 .intro-explore-caption { font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .32em; text-transform: uppercase; color: hsl(var(--text-muted)); }
 .intro-explore-line { font: 400 var(--fs-secondary)/1.2 var(--font-sans); color: hsl(var(--text)); white-space: nowrap; }
 /* the chips: one row; a chip that does not fit drops out whole (the row wraps and the second line is cut) */
 .intro-chips { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 11px; height: 47px; overflow: hidden; margin: 0; padding: 0; list-style: none; }
-.intro-chip { display: inline-flex; align-items: center; gap: 8px; height: 47px; box-sizing: border-box; padding: 0 18px; border: 1px solid hsl(var(--text-strong) / .12); border-radius: 11px; background: hsl(var(--surface) / .88);
-  font: 500 var(--fs-secondary)/1 var(--font-sans); color: hsl(var(--text-strong)); text-decoration: none; white-space: nowrap; transition: border-color .2s ease-out, background-color .2s ease-out; }
+.intro-chip { display: inline-flex; align-items: center; gap: var(--gap-in); height: var(--ctl-main); box-sizing: border-box; padding: 0 18px;
+  text-decoration: none; white-space: nowrap; transition: border-color .2s ease-out, background-color .2s ease-out; }
+/* a chip's paint and type, unless it wears a mech kit part (the home's cards, the learn tabs, the topic row: js/ark/mech-map.js): :where()
+   adds no weight. (2026-11-13, AUDIT-13 fix 5: the type and ink stood outside this guard, so the learn tabs kept a light ink on the kit's
+   light plate, 1.9 against 1) */
+.intro-chip:where(:not([class*="mx-"])) { border: 1px solid hsl(var(--text-strong) / .12); border-radius: var(--corner-ctl); background: hsl(var(--surface) / .88);
+  font: 500 var(--fs-secondary)/1 var(--font-sans); color: hsl(var(--text-strong)); }
 .intro-chip-mark { flex: 0 0 auto; color: hsl(var(--primary)); }
-a.intro-chip:is(:hover, :focus-visible) { border-color: hsl(var(--primary) / .6); background: hsl(var(--raised, var(--surface))); }
-a.intro-chip:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: -2px; }
-@media (max-height: 760px) { .intro-status { height: 56px; } .intro-explore, .intro-chips, .intro-chip { height: 44px; } .intro-explore-words { gap: 4px; }
+a.intro-chip:where(:not([class*="mx-"])):is(:hover, :focus-visible) { border-color: hsl(var(--primary) / .6); background: hsl(var(--raised, var(--surface))); }
+/* a chip's ring is drawn inside it: the row cuts whatever stands outside a chip (overflow, above), and the site's ring stands 3px outside, so
+   only two upright strokes of it showed. The doubled class gives this the weight to hold against the site's rule (#scene :is(a, button ...)) */
+a.intro-chip:focus-visible, #scene a.intro-chip.intro-chip:focus-visible { outline: 2px solid hsl(var(--reference)); outline-offset: -2px; }
+@media (max-height: 760px) { .intro-explore-words { gap: 7px; }
   .intro-portal-actions { margin-bottom: 29px; } .intro-portal-words :is(.intro-portal-second, .intro-portal-enter), #scene :is(.hud, .home-wear) :is(.intro-portal-second, .intro-portal-enter) { min-height: 47px; } .intro-portal-eyebrow { margin-bottom: 18px; } .intro-portal-line { margin-bottom: 29px; } }
 @media (prefers-reduced-motion: reduce) { .intro-portal-second, .intro-portal-second::after, .intro-chip { transition: none; } }
 /* the stone words (js/pages/intro.js stonesPlace): 11 mono capitals, each centred on its stone. They come in once the hero has settled
@@ -300,16 +337,17 @@ a.intro-chip:focus-visible { outline: 2px solid hsl(var(--primary)); outline-off
 .intro-world { --stone-ink: hsl(var(--text-strong)); }
 .intro-stones { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; visibility: hidden; }
 .intro-world.portal-view.stones-on:not(.portal-gone) .intro-stones { opacity: 1; visibility: visible; transition: opacity .6s ease-out .7s; }
-.intro-stone { position: absolute; transform: translate(-50%, -50%); padding: 11px 8px; pointer-events: auto; white-space: nowrap; text-decoration: none;
+.intro-stone { position: absolute; transform: translate(-50%, -50%); padding: 11px 7px; pointer-events: auto; white-space: nowrap; text-decoration: none;
   font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--stone-ink); }
-.intro-stone:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 0; }
+.intro-stone:focus-visible { outline: 2px solid hsl(var(--reference)); outline-offset: 0; }
 @media (prefers-reduced-motion: reduce) { .intro-world .intro-stones { transition: none !important; } }
 /* stacked (4:3 and narrow views): the portal above and the words below keep the whole view, so the feature items, the dock and the stone words step out */
 .intro-world.hero-stack :is(.intro-features, .intro-dock, .intro-stones) { display: none; }
 .intro-world.hero-stack .intro-portal-actions { justify-content: center; margin-bottom: 0; }
 .intro-world.hero-stack .intro-portal-words .intro-portal-second { min-height: 44px; }
 /* the settings gear on the home: it stood at the explore row's left end, so it moves to the view's lower left corner (the footer edge), clear of the caption */
-html[data-portal-ring] #scene .site-settings { left: 6px; bottom: 6px; }
+/* (14: the control is 29 now, it was 34 at 11, so its drawing keeps its place in the corner to half a pixel) */
+html[data-portal-ring] #scene .site-settings { left: 14px; bottom: 14px; }
 /* stacked, or a low view: the rhythm tightens and the button takes the 44 target, so the portal above keeps its size */
 .intro-world.hero-stack .intro-portal-eyebrow { margin-bottom: 18px; }
 .intro-world.hero-stack .intro-portal-headline { margin-bottom: 11px; }
@@ -317,7 +355,14 @@ html[data-portal-ring] #scene .site-settings { left: 6px; bottom: 6px; }
 .intro-world.hero-stack .intro-portal-words .intro-portal-enter { min-height: 44px; }
 @media (max-height: 620px) { .intro-portal-eyebrow { margin-bottom: 18px; } .intro-portal-headline { margin-bottom: 11px; } .intro-portal-line { margin-bottom: 18px; } .intro-portal-words .intro-portal-enter { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .intro-portal-enter, .intro-portal-enter::after { transition: none; } }
-.intro-portal-enter:focus-visible, #scene :is(.hud, .home-wear) .intro-portal-enter:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 4px; }
+/* THE FOCUS RING IS THE SITE'S (2026-11-11, the polish pass): 2px in the reference colour, 3px out (css/components.css #scene :is(a, button
+   ...):focus-visible). These rules named the base colour and 4px, and lost to that rule inside #scene, so they said one thing and the page showed
+   another; now both say the same.
+   THE FILLED BUTTON KEEPS ITS FILL UNDER THE KEYBOARD. The site gives every focused link and button the raised surface as its background
+   (css/components.css). On Enter FXN that took the complement away: the view's one filled button turned dark grey with light words the moment
+   it was focused. (2026-11-13: the button is a mech kit key, css/focus.css leaves kit parts out of that tint, and the kit lights a focused
+   key itself, so the doubled-class rule that held the fill left with the fill) */
+.intro-portal-enter:focus-visible, #scene :is(.hud, .home-wear) .intro-portal-enter:focus-visible { outline: 2px solid hsl(var(--reference)); outline-offset: 3px; }
 #scene .ark-header { transition: opacity .6s var(--glide); }
 /* a phone: the world is the whole screen. No column, no scroll; the world takes the touch (pan, orbit, pinch). The chip sits in the thumb
    zone above the safe-area inset. */
@@ -355,7 +400,6 @@ body.picking { cursor: pointer; }
 /* the rail's fleet run with no verified figure: one quiet line where the tiles go (owner's pick, 2026-10-27) */
 .rx-unverified { margin: var(--sp-3) 0 0; font: 500 var(--fs-tertiary)/1.4 var(--font-mono); letter-spacing: .08em; color: hsl(var(--text-muted)); }
 
-}
 /* while the intro portal stands alone (js/pages/intro.js hold), the world behind it is hidden: the page shows its own background only */
 html[data-world-held] .world-layer { visibility: hidden; }
 /* the dive (js/pages/intro.js dive): the ring is the button, placed on the ring by the studio's report; the words flicker at the
@@ -389,7 +433,7 @@ html[data-portal-up] .intro { display: none !important; }
 .intro-cine-shot { position: absolute; display: flex; flex-direction: column; gap: var(--sp-3, 12px); transition: left .5s var(--ease-ui, ease-out), top .5s var(--ease-ui, ease-out); }
 .intro-cine-name { margin: 0; display: flex; align-items: center; gap: var(--sp-3, 12px); font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .24em; text-transform: uppercase; color: hsl(var(--primary)); }
 .intro-cine-name::before { content: '///'; letter-spacing: .08em; }
-.intro-cine-line { margin: 0; font: 900 var(--fs-hero, 47px)/1.08 var(--font-display); color: hsl(var(--text-strong)); text-shadow: 0 2px 24px hsl(0 0% 0% / .6); }
+.intro-cine-line { margin: 0; font: 900 var(--fs-hero)/1.08 var(--font-display); color: hsl(var(--text-strong)); text-shadow: 0 2px 24px hsl(var(--canvas) / .6); }
 .intro-cine-line .w { display: inline-block; white-space: nowrap; }
 .intro-cine-line .c { display: inline-block; opacity: 0; transform: translate3d(0, .55em, 0) skewX(-14deg); animation: cine-in .62s var(--ease-letter, cubic-bezier(.2,0,0,1)) forwards; animation-delay: calc(var(--i) * 14ms); }
 .intro-cine-shot.out .c { animation: cine-out .18s ease-in forwards; animation-delay: calc(var(--i) * 4ms); }
@@ -408,19 +452,28 @@ html[data-portal-up] .intro { display: none !important; }
    one dominant action on the complement; the no is an outline. Type: 47 headline, 11 mono answers. */
 .intro-ask { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-6, 24px); background: hsl(var(--canvas)); pointer-events: auto; }
 .intro-ask[hidden] { display: none; }
-.intro-ask-q { margin: 0; font: 900 var(--fs-hero, 47px)/1.1 var(--font-display); color: hsl(var(--text-strong)); text-align: center; }
+.intro-ask-q { margin: 0; font: 900 var(--fs-hero)/1.1 var(--font-display); color: hsl(var(--text-strong)); text-align: center; }
 .intro-ask-row { display: flex; gap: var(--sp-4, 16px); }
 .intro-ask-yes, .intro-ask-no { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--sp-6, 24px); text-decoration: none; font: 600 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .2em; text-transform: uppercase; }
 .intro-ask-yes { background: hsl(var(--secondary)); color: hsl(var(--text-inverse)); }
 .intro-ask-no { border: 1px solid hsl(var(--border-default, var(--border))); color: hsl(var(--text)); }
 :is(.intro-ask-yes, .intro-ask-no):focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 4px; }
 .intro-world.asking .intro-cine { display: none; }
-.intro-portal-enter:hover { filter: brightness(1.12); }
 /* the next 3D frame loads behind the current one (js/pages/intro.js swapTo): nearly invisible but rendering, so it is ready the moment it swaps in */
 .intro-world .intro-portal-stage.intro-portal-next { opacity: .001 !important; visibility: visible !important; transition: none !important; }
-/* the ring view owns the screen (audit fix 4): the footer steps out while it shows, and comes back on any other page. The navbar
-   stays (owner, 2026-11-09: on every page): it stands in the top 52px, above the ring, bare (css/navigation.css). */
-html[data-portal-ring] .dx-foot { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+/* THE HOME'S FOOTER STANDS UNDER THE FIRST SCREEN (owner, 2026-11-11: "Footer is missing"; law: a redesign dresses, never removes). Until that
+   day the ring view hid the footer (audit fix 4: the ring owns the screen). The confirmed hero keeps the whole first screen, so the footer is
+   the row under it and the page scrolls to it by the footer's own height (47px; the owner's fold budget is 1.6 views). Three small changes:
+   the footer's place is the scene's foot (top:100%) instead of its last row; the scene's clip is lifted downward only, so that row is
+   reachable (its sideways clip stays; nothing else of the home stands under the first screen, measured 2026-11-11); and while the load screen
+   is up the footer is not in the page at all, so the load cannot be scrolled. The 3D frame, the words and the bar scroll up with the screen
+   as one. The gear keeps its place in the first screen's corner (above), so the footer's name starts on the edge here.
+   The navbar stays (owner, 2026-11-09: on every page): it stands in the top band, above the ring, bare (css/navigation.css). */
+html[data-portal-ring]:not(.plaza-hold) #scene > .hero-alive { overflow-y: visible; }
+html[data-portal-ring] #scene .site-footer-strip { top: 100%; bottom: auto; }
+html[data-portal-ring].plaza-hold #scene .site-footer-strip { display: none; }
+html[data-portal-ring] #scene .site-footer-strip .dx-foot[data-dx-mode="home"] .dx-foot__name { padding-left: 0; }
+html[data-portal-ring] #scene .site-footer-strip .dx-foot[data-dx-mode="home"] { background: hsl(var(--canvas)); }
 
 /* ---------- topic page (/fxn/<slug>, js/pages/topic.js) and learn page (/learn, js/pages/learn.js): design P05, phase 2 ----------
    docs/design/space/p05-upgrade/ART-DIRECTOR.md. One screen, no scroll, at 1280x720 and 1440x900. THE SLOT is the object's rectangle,
@@ -438,59 +491,97 @@ html[data-portal-ring] .dx-foot { opacity: 0 !important; visibility: hidden !imp
    chip row. The rules below only say what differs on an inner page: the parts show at once (the home shows them by .hero-words), the page starts
    under the top bar (.world-page is inset 64), and the dock stands above the site footer strip (the home hides the footer). --dock-b is the
    dock's foot above the page's foot (the footer strip is 72 high), --dock-h the dock's height: the bar, the gap and the chip row */
-.topic-page, .learn-page { display: block; pointer-events: auto; background: hsl(var(--canvas)); overflow: hidden; --dock-b: 92px; --dock-gap: 18px; --dock-h: 129px; }
-@media (max-height: 760px) { .topic-page, .learn-page { --dock-b: 84px; --dock-gap: 11px; --dock-h: 98px; } }
+/* ---------- ONE RHYTHM (owner, 2026-11-11: "the ui still looks bad, the spacing, and it is not compacted at all"). Layer: app. ----------
+   Measured before, at 1440x900: the first word stood at 116, 140, 141, 155, 222 and 233 from page to page; stacked groups were 80 to 129 apart;
+   eleven control heights (26 to 57) and six corner sizes were in use. Every page now reads these numbers, and no page types its own:
+     --top-line     the page's first part stands 47 under the top bar, on every page. No page is centred in its height
+     --gap-in       11 between the parts of one group      --gap-group   18 between related groups
+     --gap-section  29 between sections                   --gap-max     47, the largest step between stacked parts
+     --ctl-small    29: a chip, a tag, a small control      --ctl-bar     36: a control in the top bar
+     --ctl-main     47: a main button, a tile, a row of the dock
+     --corner-ctl   8: a control                          --corner-panel 18: a panel, the dock's bar      --corner-pill 999: a tag
+   Every padding, margin and gap of 4px or more is one of 7, 11, 18, 29, 47 (docs/PRODUCT-DESIGN-LAWS.md); 1 to 3 px are hairlines.
+   THE HOME IS THE EXCEPTION: its hero is confirmed, so it keeps its places ("the home keeps its confirmed places" above).
+   THE DOCK stands at the foot of the first screen on every inner page: one step of 18 over the footer strip, its bar 47 high, its chip row 29,
+   11 between them. Its bar is as wide as its words need and starts on the page's left edge: a cell is never wider than its words and padding */
+:root { --top-line: 47px; --gap-in: 11px; --gap-group: 18px; --gap-section: 29px; --gap-max: 47px; --ctl-small: 29px; --ctl-bar: 36px; --ctl-main: 47px; --corner-ctl: 8px; --corner-panel: 18px; --corner-pill: 999px; }
+.topic-page, .learn-page { display: block; pointer-events: auto; background: hsl(var(--canvas)); overflow: hidden; --dock-b: calc(var(--fxn-foot-h, 47px) + var(--gap-group)); --dock-gap: var(--gap-in); --dock-h: calc(var(--ctl-main) + var(--gap-in) + var(--ctl-small)); }
 /* the reset carries no weight (:where), so each part's own margin (the home's vertical rhythm) holds */
 :where(.topic-page, .learn-page) :is(p, dl, dd, ol) { margin: 0; }
 /* a topic's words column ends 29 px before the slot's left edge (the slot: centre x 70%, 52% of the height wide), and is never wider than the
    home's widest: 628 at 1280x720, 660 at 1440x900. The two buttons stand on one line in it (the widest pair measures 610) */
 .topic-page .topic-left { width: max(480px, min(calc(70vw - 26vh - 29px - max(40px, 4vw)), 660px)); }
-.topic-page .topic-what { max-width: 32em; }
-.learn-col .learn-label:not(:first-child) { margin-top: 11px; }
-.topic-page .topic-left, .learn-page .learn-left { top: 0; bottom: calc(var(--dock-b) + var(--dock-h) + 18px); opacity: 1; visibility: visible; pointer-events: auto; }
+/* the line keeps the room of two lines (its line height is 1.55), so a topic said in one line (Rules) has its buttons where every other page has them */
+.topic-page .topic-what { max-width: 32em; min-height: 3.1em; }
+.learn-col .learn-label:not(:first-child) { margin-top: var(--sp-5); }
+/* THE WORDS START AT ONE HEIGHT ON ALL THIRTEEN PAGES (polish, 2026-11-11). The home centres its column, and its words never change. Here the
+   line is one or two lines long and the feature items one to three, so a centred column put the pill at 108 to 144 from page to page at
+   1440x900 (79 to 117 at 1280x720). The column now starts from the top, after one spacer (--words-top): the headline's top stands on the slot's
+   top (22% of the view's height: the slot's centre at 48% less half its 52%), so the words and the object begin on one line. The spacer is
+   the only part that may shrink, so a column too tall for a low view gives up its top room before anything is cut. A short view (720 high)
+   has no such room: there the spacer is one fixed step, the same on every page. Learn's panel starts on the pill's top by the same variable */
+/* 2026-11-11, one rhythm: the spacer is the site's top line (47) on every view. It was 22% of the height less the bar and the tag (76 at 900
+   high, 29 at 720), so the tag stood at 140 on a topic page and 116 on Sign In */
+.topic-page, .learn-page { --words-top: var(--top-line); }
+/* a page that fills the view has no corner (Learn and Sign In carried a 6px one from an older panel rule; it showed nowhere) */
+#scene .learn-page, .auth-world.hud-auth { border-radius: 0; }
+/* a phone: the top bar is two rows there, and every page starts one step of 29 under it (the topic pages, Learn, Sign In and Download did;
+   Account and Not found now do too) */
+@media (max-width: 899px) { :root { --top-line: 29px; } }
+.topic-page .topic-left, .learn-page .learn-left { top: 0; bottom: calc(var(--dock-b) + var(--dock-h) + var(--gap-group)); justify-content: flex-start; opacity: 1; visibility: visible; pointer-events: auto; }
+.topic-page .topic-left::before, .learn-page .learn-left::before { content: ""; flex: 0 1 var(--words-top); min-height: 0; }
+.topic-page .topic-left > *, .learn-page .learn-left > * { flex-shrink: 0; }
 .topic-page .topic-dock, .learn-page .topic-dock { opacity: 1; visibility: visible; pointer-events: auto; }
 /* said to a screen reader, not printed: the labels the picture carries by place ("What it is") */
 .topic-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* the pill: mint (the home's) for an open or live state; neutral for every other status, so "Built, not live" never wears the live colour */
-.topic-chip:not(.is-live, .is-open) { border-color: hsl(var(--text-strong) / .28); background: hsl(var(--text-strong) / .04); color: hsl(var(--text-muted)); }
+/* the pill: the kit's role tag, lit for an open or live state; every other status is the kit's muted tag, so "Built, not live" never wears
+   the live colour (js/ark/mech-map.js; the neutral outline and ground drawn here left on 2026-11-13) */
 /* the headline: a topic's name is one or two words, so it takes the display step (76, law 80) on a view that has the room; the home's long
    sentence waits for 1700. Below that the home's own steps hold (47, then 29). The game's question is a sentence and stays at 47 */
-@media (min-width: 1400px) and (min-height: 860px) { .topic-page .topic-title:not(.gate-ask), .learn-page .learn-title { margin-bottom: 29px; font-size: var(--fs-display, 76px); line-height: .96; } }
-.learn-page .learn-topic-status { display: inline-block; font: 500 var(--fs-tertiary)/1.3 var(--font-mono); letter-spacing: .06em; text-transform: none; color: hsl(var(--text-muted)); }
-.learn-topic-status.is-live, .learn-topic-status.is-open { color: hsl(var(--primary)); }
-.learn-label { font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .2em; text-transform: uppercase; color: hsl(var(--text-faint)); margin-bottom: 4px; }
+@media (min-width: 1400px) and (min-height: 860px) { .topic-page .topic-title:not(.gate-ask), .learn-page .learn-title { font-size: var(--fs-display, 76px); line-height: .96; } }
+.learn-label { font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .2em; text-transform: uppercase; color: hsl(var(--text-faint)); }
+/* a column's first label stands on the tag's own line: it takes the tag's height (29) and centres its words in it, so the three columns of
+   Learn begin on one line (seen 2026-11-11: the tag's words at 149, the labels' at 145) */
+.learn-col > .learn-label:first-child { display: flex; align-items: center; min-height: var(--ctl-small); }
 /* "How it works": a button, filled or outlined by the page's rule (js/pages/topic.js "the two buttons"). Open, its arrow points down. The game's
    refused button is dimmed and says why in the line under the buttons */
 .topic-page .topic-how[aria-expanded="true"]::after { transform: rotate(90deg); }
 .topic-page .gate-go.is-refused { opacity: .5; cursor: not-allowed; filter: none; box-shadow: none; }
-.gate-why { margin: -18px 0 29px; max-width: 27em; font: 400 var(--fs-secondary)/1.4 var(--font-sans); color: hsl(var(--text-muted)); }
+.gate-why { margin: calc(-1 * var(--gap-in)) 0 var(--gap-section); max-width: 27em; font: 400 var(--fs-secondary)/1.4 var(--font-sans); color: hsl(var(--text-muted)); }
 /* the feature items and the steps share one box, as tall as the taller: opening the steps moves nothing above them (law 84). The one not shown
    keeps its room and is out of the picture, the tab order and the reading order (visibility) */
 .topic-depth { display: grid; width: 100%; }
 .topic-depth > * { grid-area: 1 / 1; min-width: 0; align-self: start; }
 .topic-depth > .topic-features[hidden], .topic-depth > .topic-panel[hidden] { display: flex; visibility: hidden; }
 .topic-features > .intro-feature, .topic-features > .intro-feature:first-child { flex: 1 1 0; width: auto; }
-.topic-panel { display: flex; flex-direction: column; gap: 11px; }
+.topic-panel { display: flex; flex-direction: column; gap: var(--sp-4); }
 .learn-panel[hidden] { display: none; }
-.topic-speed { display: flex; flex-direction: column; gap: 12px; }
-.topic-speed-row { display: flex; flex-direction: column; gap: 4px; }
+.topic-speed { display: flex; flex-direction: column; gap: var(--sp-4); }
+.topic-speed-row { display: flex; flex-direction: column; gap: var(--sp-3); }
 .topic-speed-action, .topic-speed-stat, .topic-speed-source { font: 500 var(--fs-tertiary)/1.4 var(--font-mono); letter-spacing: .08em; text-transform: none; color: hsl(var(--text-faint)); }
 .topic-speed-source { color: hsl(var(--text-muted)); text-decoration: none; }
-a[href].topic-speed-source { text-decoration: underline; text-underline-offset: 2px; }
+a[href].topic-speed-source { text-decoration: underline; text-underline-offset: var(--sp-1); }
 .topic-speed-big { font: 900 var(--fs-primary)/1 var(--font-display); color: hsl(var(--text-strong)); }
 .topic-speed-unit { font: 400 var(--fs-secondary)/1 var(--font-sans); color: hsl(var(--text-muted)); }
 .topic-speed-none { font: 600 var(--fs-secondary)/1.2 var(--font-sans); color: hsl(var(--text-muted)); }
 .topic-speed-row + .topic-speed-row { display: none; }   /* one measured row on the page; every row is on Learn's Speed tab */
-/* the steps: each with its number at 11 mono in mint, the words at 18 */
-.topic-steps { margin: 0; padding: 0; list-style: none; counter-reset: topic-step; display: flex; flex-direction: column; gap: 8px; font: 400 var(--fs-secondary)/1.3 var(--font-sans); color: hsl(var(--text)); }
-.topic-step { counter-increment: topic-step; display: grid; grid-template-columns: 29px minmax(0, 1fr); align-items: baseline; }
-.topic-step::before { content: counter(topic-step, decimal-leading-zero); font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .08em; color: hsl(var(--primary)); }
-.topic-page .topic-live { padding-left: 29px; font: 500 var(--fs-tertiary)/1.4 var(--font-mono); letter-spacing: .04em; text-transform: none; color: hsl(var(--text-muted)); }
+/* the steps: the mech kit's numbered stepper (js/ark/mech-map.js), each ring holding its number and joined to the next by a rail post; the
+   words at 18. The kit's items carry the space between steps, so the list has no gap of its own. The mint "01" counters drawn here left on
+   2026-11-13 */
+.topic-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0; font: 400 var(--fs-secondary)/1.3 var(--font-sans); color: hsl(var(--text)); }
+.topic-page .topic-live { padding-left: calc(29px + var(--sp-4)); font: 500 var(--fs-tertiary)/1.4 var(--font-mono); letter-spacing: .04em; text-transform: none; color: hsl(var(--text-muted)); }
 .topic-speed:empty { display: none; }
 /* the slot: placed in viewport px by topic.js, under the stage's object; it takes no pointer and draws nothing unless it refuses */
 .topic-object { position: fixed; pointer-events: none; display: grid; place-items: center; }
+/* PARKED, NOT FINISHED (2026-11-15; the owner narrowed the order to the home, so the topic pages stopped mid-change). js/pages/topic.js now makes
+   .topic-ground, a layer in the page's ground colour with a clear rectangle on the object's box (--hole-x0, --hole-y0, --hole-x1, --hole-y1, viewport
+   px), meant to hide the grey rectangle the studio's older view draws around a topic object on the light ground (each object page lays a dark
+   vignette over its whole picture). Its drawing rule was never written or seen in a picture, so the layer is taken out of the layout here: without
+   this line it is an empty first child that adds one 29 px gap on a narrow view. To finish: replace this rule with the layer's own (position fixed,
+   inset 0, the ground colour outside the hole, a short fade at its edge), or remove the vignette at its source in fxn-3d world/site-view */
+.topic-ground { display: none; }
 .topic-object.is-empty { border: 1px dashed hsl(var(--border-subtle)); }
-.topic-object-none { margin: 0; padding: 0 24px; text-align: center; font: 400 var(--fs-secondary)/1.4 var(--font-sans); color: hsl(var(--text-muted)); max-width: 26em; }
+.topic-object-none { margin: 0; padding: 0 var(--sp-6); text-align: center; font: 400 var(--fs-secondary)/1.4 var(--font-sans); color: hsl(var(--text-muted)); max-width: 26em; }
 /* THE FLOOR (js/pages/topic.js floorRings): two thin mint ellipses under the slot, placed in viewport px with it. A drawing, no pointer. The
    front halves are lines in the base colour; the back halves take the gradient that leaves out the slot's width (their stroke is set in the
    markup, so no rule here may set it). It fades in once, after the words, and never moves */
@@ -500,79 +591,128 @@ a[href].topic-speed-source { text-decoration: underline; text-underline-offset: 
 .topic-floor .inner { stroke-width: 1; opacity: .7; }
 .topic-floor stop { stop-color: hsl(var(--primary)); }
 .topic-object.is-empty + .topic-floor { display: none; }
+/* THE OBJECT'S GROUND (audit F21). The 3D view clears its picture to the page's ground, but its picture comes out one level of 255 darker than
+   the page ((8,18,18) against (8,19,19), sampled on Keepers and Apps at 1440x900), so the frame's rectangle showed around the object. Under a
+   topic page the stage's view takes the lighter of its own pixel and the stage's ground, channel by channel: the rectangle is gone and the
+   object's own pixels, all lighter than the ground, are unchanged (seen at four times the brightness, before and after). The blend is on the
+   view, never on the frame: the view is its own layer (will-change), so a blend on the frame inside it has nothing to blend with */
+/* superseded 2026-11-14 (the lilac ground): "lighter of the two" held only while every pixel of the object was lighter than a near black ground.
+   On the light ground the object's pixels are the darker ones, so the blend would erase the object. The view is drawn as it is */
 /* THE DOCK on an inner page: the home's bar and chip row (.intro-dock). The bar's dot is lit only for an open or live status. The chip row holds
    fourteen chips (the twelve topics, Learn, Home) on one line at 1280, so its chips are the home's chip at the scale's 11 in mono capitals;
-   the current page's chip is marked in the base colour; a hairline parts the topics from Learn and Home */
-.intro-status-dot.is-lit { border-color: hsl(var(--primary)); background: hsl(var(--primary)); }
-.topic-jump.intro-explore { gap: 18px; }
-.topic-jump .intro-chips { gap: 0 6px; }
-.topic-jump .intro-chip { gap: 0; padding: 0 10px; font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; color: hsl(var(--text)); }
-.topic-jump .intro-chip.is-here { color: hsl(var(--primary)); border-color: hsl(var(--primary) / .6); background: hsl(var(--primary) / .08); }
-.topic-jump .topic-jump-out { margin-left: 6px; padding-left: 12px; border-left: 1px solid hsl(var(--text-strong) / .14); }
-/* a short view (1280x720): the dock is 98 high so its top clears the slot's foot (the bar 47, the chips 40); the steps close up */
+   the current page's chip is marked in the base colour; a hairline parts the topics from Learn and Home. (2026-11-13: the bar is the kit's
+   stat row, its dot the kit's status dot, lit by the map for an open or live status; the chips are the kit's link chips) */
+/* the bar's parts stand at the same place on all twelve pages: the status takes a fixed share of the bar, so a long status ("On the Sign In
+   page. Your device makes the key") no longer pushes the four figures to another place than a short one ("Built, not live") does */
+/* 2026-11-11, one rhythm: that share was 40% of the bar, and most of it stood empty (a 520px cell for "Built, not live"). Every cell is now
+   as wide as its words and padding, and the bar ends where its last cell ends, so nothing in it is spread or holds a hole. The figures follow
+   the status's length from page to page; the bar's left edge and height are what stay the same.
+   The bar is 47 high and the chip row 29 on every view (they were 64 and 47 on a tall view, 47 and 40 on a short one) */
+.topic-dock .intro-status { align-self: flex-start; max-width: 100%; height: var(--ctl-main); padding: 0 var(--gap-in); }
+.topic-dock .intro-status > * { flex: 0 0 auto; }
+.topic-dock .intro-status-lead { min-width: 0; }
+/* the chip row starts on the left edge too, after its caption: the bar and the row share one edge (the chips stood at the right end) */
+.topic-jump.intro-explore { gap: var(--sp-5); height: var(--ctl-small); justify-content: flex-start; }
+.topic-jump .intro-chips { gap: 0 var(--sp-3); height: var(--ctl-small); justify-content: flex-start; }
+.topic-jump .intro-chips > li { display: flex; }   /* the item is its chip's box: as a list item it stood the chip on a text line, 3px low, and the row cut the chip's foot */
+.topic-jump .intro-chip { gap: 0; height: var(--ctl-small); padding: 0 var(--sp-4); }
+.topic-jump .topic-jump-out { margin-left: var(--sp-3); padding-left: var(--sp-4); border-left: 1px solid hsl(var(--text-strong) / .14); }
+/* a short view (1280x720): the steps close up (the dock is 87 high on every view now, so its top clears the slot's foot) */
 @media (max-height: 760px) {
-  .topic-dock .intro-status { height: 47px; } .topic-jump.intro-explore, .topic-jump .intro-chips, .topic-jump .intro-chip { height: 40px; }
-  .topic-steps { gap: 6px; } .topic-panel { gap: 8px; } .topic-speed-stat { display: none; }
+  .topic-panel { gap: var(--sp-3); } .topic-speed-stat { display: none; }
 }
+/* ONE FOCUS RING on the inner pages (polish, 2026-11-11): 2px in the base colour, as on the home's buttons and chips. The tabs, the speed
+   chips, the topic rows and a source link took the site's default ring in another colour. That default is css/focus.css
+   "#scene :is(a,button,input)...:focus-visible" in --reference, a blue on these pages: seen with real Tab keys on every stop, the two buttons
+   and the chip row included, because its id outweighs the home's own ring rules. So these two carry the id as well. A chip in the chip
+   row keeps its ring inside its own edge (the row cuts what stands outside it) */
+#scene :is(.topic-page, .learn-page) :is(a, button):focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 4px; }
+#scene :is(.topic-page, .learn-page) :is(.intro-chip, .learn-speed-chip):focus-visible { outline-offset: -2px; }
 
 /* ---------- learn page: the home's frame with no object. Left, on the home's margin, a narrow words column (--learn-w): the pill, the
    headline, the line and the three tabs as the home's chips. Right of it, where a topic's object stands, the open tab's panel. At the foot,
    the chip row (the same row as on a topic page). No filled button: Learn's way on is the chip row and the top bar (audit F32) ---------- */
-.learn-page { --learn-w: clamp(280px, 24vw, 360px); }
+/* Learn's dock is the chip row alone (no bar), so its height is the row's: 47, and 40 on a short view. Spacing on the site's one step
+   (--sp-*: 4, 7, 11, 18, 29, 47), as on the topic pages */
+.learn-page { --learn-w: clamp(280px, 24vw, 360px); --dock-h: var(--ctl-small); }
 .learn-page .learn-left { width: var(--learn-w); }
-.learn-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
-.learn-tab.intro-chip { cursor: pointer; }
-.learn-tab.intro-chip:is(:hover, :focus-visible) { border-color: hsl(var(--primary) / .6); }
-.learn-tab.intro-chip.is-on { color: hsl(var(--primary)); border-color: hsl(var(--primary) / .6); background: hsl(var(--primary) / .08); }
-.learn-panels { position: absolute; left: calc(max(40px, 4vw) + var(--learn-w) + 48px); right: max(40px, 4vw); top: 18px; bottom: calc(var(--dock-b) + var(--dock-h) + 18px); min-height: 0; overflow: hidden; display: grid; }
-.learn-panel { min-height: 0; display: flex; flex-direction: column; justify-content: center; }   /* the words sit at the page's middle, not its top */
-.learn-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
-.learn-col { display: flex; flex-direction: column; gap: 10px; }
-.learn-parts { padding-left: 1.4em; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
-.learn-rule { margin-bottom: 6px; }
+/* the three tabs are one joined row (the kit's segmented tabs): no gap, no wrap (2026-11-13, AUDIT-13 fix 5: "Topics" wrapped to a second row) */
+.learn-tabs { display: flex; flex-wrap: nowrap; gap: 0; }
+/* a tab is a main tile: 47 high on every view (the home's short view sets its own chips to 44, and the tabs took that) */
+.learn-tab.intro-chip { cursor: pointer; height: var(--ctl-main); }
+/* (2026-11-13: a tab is the mech kit's tab, js/ark/mech-map.js; its hover and open ground left. The kit lights the open tab, .is-on) */
+/* the panel starts on the pill's top (--words-top, "the words start at one height" above), so the two columns begin on one line */
+.learn-panels { position: absolute; left: calc(max(40px, 4vw) + var(--learn-w) + var(--sp-7)); right: max(40px, 4vw); top: var(--words-top); bottom: calc(var(--dock-b) + var(--dock-h) + var(--gap-group)); min-height: 0; overflow: hidden; display: grid; }
+.learn-panel { min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; }
+.learn-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-7); }
+.learn-col { display: flex; flex-direction: column; gap: var(--sp-4); }
+.learn-parts { padding-left: var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-4); }
 .learn-part-name { font: 600 var(--fs-secondary)/1.25 var(--font-display); color: hsl(var(--text-strong)); }
 .learn-part-text { font: 400 var(--fs-secondary)/1.35 var(--font-sans); color: hsl(var(--text-muted)); }
-.learn-words { display: grid; grid-template-columns: max-content 1fr; gap: 10px 20px; align-items: baseline; }
+.learn-words { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-4) var(--sp-5); align-items: baseline; }
 .learn-words dt { font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .2em; text-transform: uppercase; color: hsl(var(--primary)); }
 .learn-words dd { font: 400 var(--fs-secondary)/1.35 var(--font-sans); color: hsl(var(--text)); }
 .learn-none { font: 400 var(--fs-secondary)/1.35 var(--font-sans); color: hsl(var(--text-muted)); }
 /* Speed: one topic at a time (the chips), its rows in two columns: the action at 18, the number at 29, one line of conditions */
-.learn-panel[data-tab="speed"] { justify-content: flex-start; }
-.learn-speed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 48px; margin-top: 18px; max-width: 1100px; }
+.learn-speed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5) var(--sp-7); margin-top: var(--sp-5); max-width: 1100px; }
 .learn-speed-note { font: 400 var(--fs-tertiary)/1.5 var(--font-mono); color: hsl(var(--text-faint)); max-width: 1100px; }
-.learn-speed-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-.learn-speed-chip { background: none; cursor: pointer; padding: 7px 10px; border-radius: var(--dx-radius, 8px); border: 1px solid hsl(var(--border-subtle)); font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: hsl(var(--text-muted)); }
-.learn-speed-chip.is-on { color: hsl(var(--primary)); border-color: hsl(var(--primary) / .6); }
-.learn-speed-row { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.learn-speed-chips { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-top: var(--sp-4); }
+/* a speed chip is a segment of the mech kit's selector (js/ark/mech-map.js), lit when on; its old edge, corner, ground and ink left on
+   2026-11-13 */
+.learn-speed-chip { cursor: pointer; display: inline-flex; align-items: center; min-height: var(--ctl-small); padding: 0 var(--sp-4); }
+.learn-speed-row { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 .learn-speed-none { font: 600 var(--fs-secondary)/1.2 var(--font-sans); color: hsl(var(--text-muted)); }
 .learn-speed-action { font: 400 var(--fs-secondary)/1.3 var(--font-sans); color: hsl(var(--text)); }
 .learn-speed-big { font: 900 var(--fs-primary)/1 var(--font-display); color: hsl(var(--text-strong)); }
 .learn-speed-unit { font: 400 var(--fs-secondary)/1 var(--font-sans); color: hsl(var(--text-muted)); }
 .learn-speed-cond, .topic-speed-cond { font: 500 var(--fs-tertiary)/1.4 var(--font-mono); letter-spacing: .04em; text-transform: none; color: hsl(var(--text-faint)); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }   /* the full text is the title */
 .learn-speed-row:nth-child(n + 7) { display: none; }   /* six rows fit both screens; the rest wait for a deeper page */
-/* Topics: twelve rows, one rule between them, no cards */
-.learn-topics { display: grid; grid-template-columns: 1fr; }
-.learn-topic { display: grid; grid-template-columns: 9em minmax(0, 1fr) auto; gap: 24px; align-items: baseline; padding: 9px 0; border-top: 1px solid hsl(var(--border-subtle)); text-decoration: none; }
-.learn-topic:last-child { border-bottom: 1px solid hsl(var(--border-subtle)); }
-.learn-topic:hover .learn-topic-name { color: hsl(var(--primary)); }
-.learn-topic-name { font: 700 var(--fs-secondary)/1.1 var(--font-display); color: hsl(var(--text-strong)); }
-.learn-topic-line { font: 400 var(--fs-secondary)/1.3 var(--font-sans); color: hsl(var(--text-muted)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.learn-topic-status { font: 500 var(--fs-tertiary)/1.3 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: hsl(var(--text-faint)); text-align: right; }
+/* Topics: the kit's table in a framed well (js/ark/mech-map.js; AUDIT-14 fix 1). The frame, the well, the seams between rows, the ink, the
+   state marks and the row's light are the kit's; the old hairlines, the name's 18 px type and the status ink left on 2026-11-13. Here only
+   the columns: the name in 123, the status in 228, what it is between them on as many lines as it needs (it was cut with an ellipsis on nine
+   of the twelve rows at 1280 when it held one line).
+   THE STATUS READS WHOLE (AUDIT-15 fix 9): in 199 two statuses ended in an ellipsis ("BUILT, NOT LIVE. NOT…", "ON THE SIGN IN PAGE.…").
+   The cell wraps, at most two lines, by arithmetic: a capital of 11 px mono at .1em tracking takes 7.7 px, so the longest status, "On the
+   Sign In page. Your device makes the key" (46), needs 354 px on one line. In 228 less 22 of padding the cell holds 206: line one is 192
+   after the 14 px mark (24 capitals: "ON THE SIGN IN PAGE."), line two 26 ("YOUR DEVICE MAKES THE KEY", 25); "Built, not live. Not open to
+   the public yet" (43) splits 20 and 22. Two 11 px lines at 1.3 are 28.6 px, inside the 29 px row, so no row grows. The column is fixed, so
+   1440 and 1280 split alike; at 1280 the line column keeps 464 of the well's 815 */
+.learn-topics { padding: 0; }
+.learn-topics-table { inline-size: 100%; table-layout: fixed; border-collapse: collapse; }
+.learn-topic > .learn-topic-name { inline-size: var(--sp-9); }
+.learn-topic > .learn-topic-status { inline-size: calc(var(--sp-9) + var(--sp-8) + var(--sp-6)); white-space: normal; text-overflow: clip; line-height: 1.3; }
+.learn-topic > .learn-topic-line { white-space: normal; text-wrap: pretty; padding-block: var(--sp-1); }
 @media (max-height: 820px) {
-  .learn-page { row-gap: 12px; } .learn-topic { padding: 5px 0; } .learn-speed { gap: 12px 48px; margin-top: 12px; } .learn-speed-row:nth-child(n + 5) { display: none; }
-  .learn-col { gap: 6px; } .learn-parts { gap: 6px; margin-bottom: 8px; } .learn-words { gap: 6px 20px; }
+  .learn-speed { gap: var(--sp-4) var(--sp-7); margin-top: var(--sp-4); } .learn-speed-row:nth-child(n + 5) { display: none; }
+  .learn-col { gap: var(--sp-3); } .learn-parts { gap: var(--sp-3); } .learn-words { gap: var(--sp-3) var(--sp-5); }
 }
 @media (max-width: 899px) {
-  /* a narrow view: one column that scrolls: the words, the object's place, the panel (Learn), the bar, the chips. The floor steps out */
-  .topic-page, .learn-page { display: flex; flex-direction: column; gap: 29px; padding: 29px 16px 96px; overflow: auto; }
+  /* a narrow view: one column that scrolls: the words, the object's place, the panel (Learn), the bar, the chips. The floor steps out.
+     The object stands in its place in the column and moves with it (js/pages/topic.js "the slot on a narrow view"): until 2026-11-11 the
+     stage kept it at the wide view's place, 70% across, so it lay over the words and was cut by the screen's edge */
+  .topic-page, .learn-page { display: flex; flex-direction: column; gap: var(--sp-6); padding: var(--sp-6) var(--dx-gutter, 18px) calc(var(--fxn-foot-h, 47px) + var(--gap-max)); overflow: auto; }
+  /* a finger's target: the chips of the chip row are 47 high here (29 on a wide view), and the bar is as wide as the screen */
+  .topic-jump .intro-chip { height: var(--ctl-main); } .topic-dock .intro-status { align-self: stretch; }
+  .topic-dock .intro-status > * { flex: 1 1 40%; }
   .topic-page .topic-left, .learn-page .learn-left, .topic-dock.intro-dock, .learn-panels { position: static; width: auto; flex: 0 0 auto; overflow: visible; }
-  .topic-features { flex-wrap: wrap; row-gap: 18px; }
-  .topic-dock .intro-status { flex-wrap: wrap; height: auto; padding: 11px; } .topic-dock .intro-status > * { flex: 1 1 40%; justify-content: flex-start; padding: 8px 11px; } .topic-dock .intro-status > * + *::before { content: none; }
+  .topic-page .topic-left::before, .learn-page .learn-left::before { content: none; }
+  /* a button whose words take two lines keeps room between them and inside its edge */
+  .topic-actions > * { padding-block: var(--sp-4); line-height: 1.2; }
+  .topic-features { flex-wrap: wrap; row-gap: var(--sp-5); } .topic-features > .intro-feature-seam { display: none; }   /* wrapped items part by rows, not seams */
+  /* the feature items and the steps keep no room for the one not shown here: both stand under the buttons, so opening the steps moves nothing
+     above them (the button holds under the finger, law 84) and the column carries no empty band where the taller one would have stood */
+  .topic-depth > .topic-features[hidden], .topic-depth > .topic-panel[hidden] { display: none; }
+  /* the bar's parts wrap two to a row, and a long status takes the lines it needs (it stood on one line and pushed the page sideways) */
+  .topic-dock .intro-status { flex-wrap: wrap; height: auto; padding: var(--sp-4); } .topic-dock .intro-status > * { flex: 1 1 40%; min-width: 0; justify-content: flex-start; padding: var(--sp-3) var(--sp-4); white-space: normal; } .topic-dock .intro-status > * + *::before { content: none; }
+  .topic-dock .intro-status-lead { flex-basis: 100%; line-height: 1.2; }
   .topic-jump.intro-explore { flex-direction: column; align-items: flex-start; height: auto; }
-  .topic-jump .intro-chips { flex: 0 0 auto; height: auto; overflow: visible; justify-content: flex-start; gap: 6px; }
+  .topic-jump .intro-chips { flex: 0 0 auto; height: auto; overflow: visible; justify-content: flex-start; gap: var(--sp-3); }
   .topic-floor { display: none; }
   .topic-object { position: relative; flex: 0 0 auto; min-height: 280px; left: auto !important; top: auto !important; width: auto !important; height: 280px !important; }
-  .learn-cols { grid-template-columns: 1fr; } .learn-speed { grid-template-columns: 1fr; } .learn-topic { grid-template-columns: 1fr; gap: 4px; }
+  .learn-cols { grid-template-columns: 1fr; } .learn-speed { grid-template-columns: 1fr; }
+  /* one column here: a topic's name, its line and its status stand under one another in its row */
+  .learn-topics-table, .learn-topics-table > tbody, .learn-topic { display: block; inline-size: auto; }
+  .learn-topic > :is(.learn-topic-name, .learn-topic-line, .learn-topic-status) { display: block; inline-size: auto; block-size: auto; padding-block: var(--sp-2); white-space: normal; }
 }
 /* the footer strip on a world page (P05 phase 2, ART-DIRECTOR.md change 4): the family line and the year stay; the coin's price changes no
    decision here, and "Back home" is a third way back beside the Portal link and the jump bar. The ring view hides the whole strip. */
@@ -591,10 +731,64 @@ a[href].topic-speed-source { text-decoration: underline; text-underline-offset: 
    over one step, and leave in a tick when Back starts the door closing. A refusal under the action is 18 sans, muted. */
 /* 2026-11-11: the game's page is the topic template (the pill, the question as the headline, the line, the two buttons, the feature items, the bar
    and the chips). Only its words column waits for the gate: the bar and the chips stand at once, and the way back is the Home chip */
-.topic-page.is-gate .topic-left { opacity: 0; transform: translateY(18px); pointer-events: none; transition: opacity var(--m-tick, 167ms) ease-out, transform var(--m-tick, 167ms) ease-out; }
-.topic-page.is-gate.gate-open .topic-left { opacity: 1; transform: none; pointer-events: auto;
+/* (the wait is on the column's parts, not on the column: on a wide view the column is laid out as the page's own rows, below, and has no box) */
+.topic-page.is-gate .topic-left > * { opacity: 0; transform: translateY(18px); pointer-events: none; transition: opacity var(--m-tick, 167ms) ease-out, transform var(--m-tick, 167ms) ease-out; }
+.topic-page.is-gate.gate-open .topic-left > * { opacity: 1; transform: none; pointer-events: auto;
   transition: opacity var(--m-step, 333ms) var(--ease-arrive, ease-out), transform var(--m-step, 333ms) var(--ease-arrive, ease-out); }
 .gate-ask { max-width: 11em; text-wrap: balance; }
+/* THE GATE IS THE PAGE (owner, 2026-11-11: "revert to the stable defxn door opening the tunnel, and make that in center and the main one").
+   Layer: app. On the Game page the 3D gate stands in the page's centre and is the largest thing on the screen; the words stand under it, centred.
+   It stood in the topic pages' slot, right of the words, 468 wide and 183 high at 1440x900 (20% of the height), above the floor rings.
+     the gate      the first row, as tall as the page leaves (the slot is a part of the page here, and js/pages/topic.js placeGate reads its box:
+                   the gate's own shape, standing on the slot's foot, its door on the page's centre line). The floor rings stand under its base
+     the question  under the gate: the question and its line on the left, the two buttons beside them, the pair centred as one
+     the cells     one row under them: the icon, the name and its line on one line each, centred. "How it works" opens the steps in that row
+     the tag       on the site's top line (47 under the bar), on the left edge, as on every page
+     the dock      at the foot, as on every topic page, centred here
+   Nothing left the page: the tag, the question, the line, both buttons, the refusal line, the three cells, the steps, the bar, the chip row.
+   REDUCTION TEST: 1 the game. 2 Start playing. 3 that it runs on one Mac today. 4 the steps, behind How it works. 5 the bar repeats the tag.
+   6 the bar's four TBA figures. 7 the three cells. 8 nothing to keep. 9 the same gate, open. 10 with no 3D the slot says what is missing. */
+@media (min-width: 900px) {
+  .topic-page.is-gate { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content) max-content minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) repeat(4, max-content); gap: 0; align-items: start;
+    padding: 0 max(40px, 4vw) calc(var(--dock-b) + var(--dock-h) + var(--gap-group)); }
+  .topic-page.is-gate .topic-left { display: contents; }
+  .topic-page.is-gate .topic-left::before { content: none; }
+  .topic-page.is-gate .topic-object { position: relative; grid-column: 1 / -1; grid-row: 1; align-self: stretch; min-height: 0; }
+  .topic-page.is-gate .topic-chip { position: absolute; z-index: 1; left: max(40px, 4vw); top: var(--top-line); margin: 0; }
+  .topic-page.is-gate .gate-ask { grid-column: 2; grid-row: 2; max-width: none; margin: var(--gap-group) 0 var(--gap-in); white-space: nowrap; }
+  .topic-page.is-gate .topic-what { grid-column: 2; grid-row: 3; max-width: 34em; min-height: 0; margin: 0; }
+  /* from 1280 wide the line stands on one line beside the buttons (it wrapped to two at 34em and took 28px from the gate) */
+  @media (min-width: 1280px) { .topic-page.is-gate .topic-what { max-width: none; white-space: nowrap; } }
+  /* the buttons stand on their own row under the line (2026-11-13, screens 12-fxn-game at 1440x900 and 1280x720: beside the question, the
+     grid shrank the question's column and "Want to start playing?" ran under Start playing). Stacked, nothing can sit on the question */
+  .topic-page.is-gate { grid-template-rows: minmax(0, 1fr) repeat(5, max-content); }
+  .topic-page.is-gate .topic-actions { grid-column: 2 / span 2; grid-row: 4; justify-self: start; flex-wrap: nowrap; margin: var(--gap-group) 0 0; }
+  .topic-page.is-gate .gate-why { grid-column: 2 / span 2; grid-row: 5; max-width: none; margin: var(--gap-in) 0 0; }
+  .topic-page.is-gate .topic-depth { grid-column: 1 / -1; grid-row: 6; margin-top: var(--gap-group); }
+  /* a cell on one line: the icon at 18, the name at 18, its line at 11 */
+  .topic-page.is-gate .topic-features { justify-content: center; }
+  .topic-page.is-gate .topic-features > .intro-feature, .topic-page.is-gate .topic-features > .intro-feature:first-child { flex: 0 1 auto; width: auto; flex-direction: row; align-items: center; gap: var(--sp-3); min-height: var(--ctl-small); padding: 0 var(--gap-group); white-space: nowrap; }
+  .topic-page.is-gate .topic-features .intro-icon { width: 18px; height: 18px; }
+  .topic-page.is-gate .topic-features .intro-feature-name { margin: 0; }
+  .topic-page.is-gate .topic-panel { align-items: center; justify-content: center; min-height: var(--ctl-small); }
+  .topic-page.is-gate .topic-steps { flex-direction: row; justify-content: center; gap: var(--gap-section); font: 400 var(--fs-tertiary)/1.45 var(--font-sans); }
+  .topic-page.is-gate .topic-step { display: flex; align-items: baseline; gap: var(--sp-3); white-space: nowrap; }
+  .topic-page.is-gate .topic-dock .intro-status { align-self: center; }
+  .topic-page.is-gate .topic-jump.intro-explore { justify-content: center; }
+  .topic-page.is-gate .topic-jump .intro-chips { flex: 0 1 auto; }
+}
+/* a short view (1280x720): the question steps down to 29 (a whole step, law 82), the rows close up from 18 to 11, and the gate's top stands
+   29 under the bar's foot line, where its rock is dark, so the gate keeps 55% of the height */
+@media (min-width: 900px) and (max-height: 760px) {
+  .topic-page.is-gate { padding-bottom: calc(var(--dock-b) + var(--dock-h) + var(--gap-in)); }
+  .topic-page.is-gate .topic-object { margin-top: calc(-1 * var(--gap-section)); }
+  .topic-page.is-gate .gate-ask { margin: var(--gap-in) 0 var(--sp-3); font-size: var(--fs-primary); line-height: 1; }
+  .topic-page.is-gate .topic-actions { margin-top: var(--gap-in); }
+  .topic-page.is-gate .topic-depth { margin-top: var(--gap-in); }
+}
+/* a phone: the gate on top, centred, the words under it. The slot is 1.6 gate heights wide (js/pages/topic.js GATE.narrow): the gate and the
+   rock beside it stand in the screen, and the rock's far ends run past the screen's edges */
+@media (max-width: 899px) { .topic-page.is-gate .topic-object { order: -1; height: auto !important; min-height: 0; aspect-ratio: 8 / 5; } }
 
 /* ---------- THE REMAINING PAGES WEAR THE HOME (2026-11-11; Download, Account while locked, Not found). Layer: app. ----------
    A page root that carries .home-wear takes the home's palette (the palette rule above) and its parts wear the home's own classes, added
@@ -610,83 +804,174 @@ a[href].topic-speed-source { text-decoration: underline; text-underline-offset: 
               6 nothing. 7 the lock mark. 8 nothing to keep. 9 the account itself once the FXN ID opens. 10 Connect is a plain link.
    Not found  1 no page at this address. 2 Home. 3 the address asked for. 4 nothing. 5 the ways onward repeat the top bar. 6 nothing.
               7 the breadcrumb. 8, 9 nothing to keep. 10 the closest addresses are derived; with none, the ways onward stand alone. */
-#scene .home-wear { --dock-b: 92px; --bar-h: 64px; }
+/* 2026-11-11, one rhythm ("ONE RHYTHM" above): the bar at the foot is the dock's bar (47 high, 18 over the footer strip) on every view */
+#scene .home-wear { --dock-b: calc(var(--fxn-foot-h, 47px) + var(--gap-group)); --bar-h: var(--ctl-main); }
 #scene .home-wear .intro-portal-eyebrow { align-self: flex-start; }
 #scene .home-wear .intro-portal-line :is(p, div) { margin: 0; font: inherit; color: inherit; max-width: none; }
 /* a button that brings its own arrow (the kit's .ark-btn__arrow) gives way to the shared class's drawn one */
 #scene .home-wear .intro-portal-enter :is(.ark-btn__arrow, .ark-btn__icon) { display: none; }
 /* Download's dock stands inside the words column at every width (js/pages/download.js), so it never draws a second glass box in it */
-.hud.home-wear .hud-left > .hud-dock { position: static; transform: none; max-width: none; display: block; margin: 11px 0 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
+.hud.home-wear .hud-left > .hud-dock { position: static; transform: none; max-width: none; display: block; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
 /* a narrow window or a phone (seen at 390 and 768 wide, emulated, on Download): the HUD frame's phone rules (css/space-frame.css, 899 and
    under) started the page 46% down the screen (the strip the parked 3D world stood in) and held the words in a box 24% of the screen high
    that scrolled inside itself. A page that wears the home is one column from the top that scrolls as a page, its words with no glass box */
 @media (max-width: 899px) {
-  .hud.home-wear { justify-content: flex-start; padding: 82px 16px 96px; overflow-y: auto; pointer-events: auto; background: hsl(var(--canvas)); }
+  /* the top room is the top bar's height by name (css/navigation.css --fxn-nav-h: two rows, 92px, on a phone) plus one step of 29; the side
+     room is the bar's own gutter, so the words start under the mark */
+  .hud.home-wear { justify-content: flex-start; padding: calc(var(--fxn-nav-h, 64px) + env(safe-area-inset-top, 0px) + var(--gap-section)) var(--dx-gutter, 18px) calc(var(--fxn-foot-h, 47px) + var(--gap-max)); overflow-y: auto; pointer-events: auto; background: hsl(var(--canvas)); }
   .hud.home-wear :is(.hud-left, .hud-right) { flex: none; max-height: none; overflow: visible; }
   .hud.home-wear .hud-left { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .hud.home-wear .hud-right { margin-top: 18px; border-radius: var(--dx-radius, 8px); border-bottom-width: 1px; }
 }
-@media (max-height: 760px) { #scene .home-wear { --dock-b: 84px; --bar-h: 47px; } #scene .home-wear .intro-portal-eyebrow { margin-bottom: 18px; } #scene .home-wear .intro-portal-line { margin-bottom: 29px; } }
+/* ---- The remaining pages' parts, AT EVERY WIDTH (polish pass, 2026-11-11). These rules stood inside the wide view's block below, so a phone
+   kept each page's older dress: Download's apps as a bulleted list of glass boxes with the button under them, Not found's second heading at
+   47 ("Start from one of the site's journeys" filled a phone screen), the locked account as a glass card on a second ground. They describe
+   the parts, not their place, so they hold on every width; the wide block keeps only where the parts stand ---- */
+/* Download: the home's order (pill, headline, line, button, then the items). The dock holds the one button and stands under the line */
+.hud.home-wear .hud-left > .hud-dock { order: 1; gap: 0; margin: 0 0 var(--gap-section); }
+.hud.home-wear .hud-go { margin: 0; }
+.hud.home-wear .hud-tabs { order: 2; gap: var(--sp-3); margin: 0 0 var(--gap-in); }
+.hud.home-wear .hud-body { order: 3; flex: 0 1 auto; align-self: stretch; padding: 0; border: 0; overflow: visible; }
+/* a chip in this frame is the home's chip at the scale's 11 in mono capitals (the topic pages' chip row): 29 high, the control's corner */
+/* (2026-11-13) a chip the mech map dresses (a tab, a pressed segment) keeps this layout and takes the kit's paint: the paint rules below are
+   guarded with :where(), which keeps their weight */
+.hud.home-wear .hud-chip { display: inline-flex; align-items: center; min-height: var(--ctl-small); padding: 0 var(--gap-in); text-decoration: none; transform: none; }
+.hud.home-wear .hud-chip:where(:not([class*="mx-"])) { border: 1px solid hsl(var(--text-strong) / .12); border-radius: var(--corner-ctl); background: hsl(var(--surface) / .88); box-shadow: none;
+  font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; color: hsl(var(--text)); transition: border-color .2s ease-out, background-color .2s ease-out; }
+.hud.home-wear .hud-chip:where(:not([class*="mx-"])):is(:hover, :focus-visible) { border-color: hsl(var(--primary) / .6); background: hsl(var(--raised, var(--surface))); box-shadow: none; }
+.hud.home-wear .hud-chip:active { transform: none; }
+.hud.home-wear .hud-chip:where(:not([class*="mx-"])):is([aria-selected="true"], [aria-current]:not([aria-current="false"])) { color: hsl(var(--primary)); border-color: hsl(var(--primary) / .6); background: hsl(var(--primary) / .08); box-shadow: none; }
+/* the apps: the home's feature items. Each is three lines on one grid: the platforms at 18, the app's name at 11, its status at 11 in mono.
+   A hairline parts neighbours. (Seen at 1440x900: the name ran on from the platforms and broke mid-phrase, so the two statuses stood on
+   different lines) */
+/* (2026-11-13) each app is the mech kit's card on its thin frame (js/ark/mech-map.js; css/mech-map.css sets its numbers): its old hairline,
+   bare ground and square corner left, and the cards stand 11 apart */
+.hud.home-wear .download-apps { display: flex; gap: var(--gap-in); margin: 0; padding: 0; list-style: none; }
+.hud.home-wear .download-apps > li { flex: 1 1 0; min-width: 0; padding: var(--gap-in) var(--gap-group);
+  font: 400 var(--fs-tertiary)/1.45 var(--font-sans); color: hsl(var(--text-muted)); }
+.hud.home-wear .download-apps > li > b { display: block; font: 700 var(--fs-secondary)/1.2 var(--font-sans); color: hsl(var(--text-strong)); }
+.hud.home-wear .download-app-name { display: block; margin-top: 7px; }
+.hud.home-wear .download-apps > li > a { color: hsl(var(--primary)); }
+.hud.home-wear .download-status { margin: 7px 0 0; font: 500 var(--fs-tertiary)/1.3 var(--font-mono); letter-spacing: .04em; color: hsl(var(--text-muted)); }
+.hud.home-wear .download-note { margin: 18px 0 0; max-width: 40em; font: 400 var(--fs-tertiary)/1.5 var(--font-sans); color: hsl(var(--text-muted)); }
+/* the bar's counts: a name, then its value. (2026-11-13) The bar is the mech kit's stat row on Download (js/ark/mech-map.js): the names'
+   and values' type and ink are the kit's, so only their order stays here */
+.hud.home-wear .hud-stat::after { content: none; }
+.hud.home-wear .hud-stat span { order: -1; }
+/* the ground of a block page that wears the home (Account while locked, Not found): the home's one dark canvas, with no seam. The page's
+   panel starts under the top bar and ends above the footer strip, so the same ground is spread around it. Account stands in a host that
+   spreads it; Not found has no host, so it spreads its own. (Seen at 1440x900 on Not found: a second, browner ground above y 76 and under
+   y 828, with a line where they met) */
+#scene .continuity-host:has(> .ark-block-page.home-wear) { box-shadow: 0 0 0 200px hsl(var(--portal-ground)); }
+#scene .ark-page.ark-block-page:is(.account-page--locked, .notfound-page).home-wear { border-radius: 0; background: hsl(var(--canvas)); }
+#scene .ark-page.ark-block-page.notfound-page.home-wear { width: 100%; max-width: none; margin-inline: 0; box-shadow: 0 0 0 200px hsl(var(--canvas)); }
+/* where the top bar is two rows (under 1160px wide, css/navigation.css --fxn-nav-h): Not found's panel starts under both rows, not 76px down
+   behind them, and keeps the 72px it leaves over the footer strip. (Seen at 390x844: the way back stood 8px under the bar) */
+/* 2026-11-11, one rhythm: at every width now. The panel starts at the bar's foot and ends at the footer strip's top, and its first part
+   stands one top line (47) under the bar, as on every page. It started 76 down and was centred in its height: the first word stood at 233 */
+#scene .ark-page.ark-block-page.notfound-page.home-wear { margin-top: 0; top: calc(var(--fxn-nav-h, 64px) + env(safe-area-inset-top, 0px)); margin-bottom: 0; height: calc(100dvh - var(--fxn-nav-h, 64px) - env(safe-area-inset-top, 0px) - var(--fxn-foot-h, 47px)); padding-top: var(--top-line); padding-bottom: var(--gap-section); }
+/* a kit button that wears the home's filled button holds still under the pointer (law 84). The kit lifts every button 1px on a hover
+   (css/ark-blocks.css .ark-btn:hover); measured on Connect and on Home: the box moved 1px up while the pointer stood still */
+#scene .home-wear .ark-btn.intro-portal-enter:is(:hover, :active) { transform: none; }
+/* the locked account: its parts keep the home's own rhythm (the tag 29 over the headline, the headline 18 over the line), so the card adds no
+   gap of its own, and the tag stands one step (18) under the lock mark. (Seen: 25 under the mark on a wide view; 40, 29 and 51 on a phone) */
+#scene .ark-page.ark-block-page.account-page--locked.home-wear > .account-locked { max-width: none; margin: 0; padding: 0; gap: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* 2026-11-11, one rhythm: the lock mark stands on the tag's own line, in front of it, at the tag's height (29). It stood over the tag as a
+   47px box, so the tag was 65 lower than on every other page. The card is a grid of two columns only for that first line */
+#scene .ark-page.ark-block-page.account-page--locked.home-wear > .account-locked { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--gap-in); justify-items: start; align-content: start; }
+#scene .home-wear .account-locked > * { grid-column: 1 / -1; }
+#scene .home-wear .account-locked > .account-locked-mark { grid-column: 1; width: var(--ctl-small); height: var(--ctl-small); margin: 0; }
+#scene .home-wear .account-locked > .account-locked-eyebrow { grid-column: 2; margin-top: 0; }
+#scene .home-wear .account-locked .ark-actions { gap: var(--gap-in); }
+/* the locked account starts on the top line. Its host starts 84 down (js/ark/panel-continuity.js, every full page), 20 under the bar's foot,
+   so the page is lifted by that difference and its first part stands 47 under the bar */
+#scene .ark-page.ark-block-page.account-page--locked.home-wear { position: relative; top: calc(var(--fxn-nav-h, 64px) - 84px); box-shadow: 0 calc(84px - var(--fxn-nav-h, 64px)) 0 hsl(var(--canvas)); place-items: start; align-content: start; padding-top: var(--top-line); padding-bottom: var(--gap-section); }
+/* Not found's parts: the address asked for, the two headings, the cards. A linked card holds still under the pointer too (the kit lifts it 2px) */
+/* 2026-11-11, one rhythm: the kit's own gaps here were 6, 7.2, 8, 8.3, 9, 10, 12, 16 and 48 (css/ark-blocks.css, in rem and em). On this page each
+   is the nearest step. The ways onward stand as rows, one under the other, so each name is one line; the way back is 29 high */
+#scene .notfound-page.home-wear .ark-eyebrow { gap: var(--sp-3); }
+#scene .notfound-page.home-wear .ark-hero__lede, #scene .notfound-page.home-wear .ark-section-header__main { gap: var(--gap-in); }
+#scene .notfound-page.home-wear :is(.ark-actions, .ark-disclosure__panel) { gap: var(--gap-in); }
+#scene .notfound-page.home-wear .ark-disclosure { gap: var(--sp-3); }
+#scene .notfound-page.home-wear .ark-breadcrumb__list { gap: var(--sp-3); }
+#scene .notfound-page.home-wear .ark-breadcrumb__link { min-height: var(--ctl-small); }
+#scene .notfound-page.home-wear .ark-card-grid { grid-template-columns: minmax(0, 1fr); gap: var(--gap-in); }
+#scene .notfound-page.home-wear .ark-card__description { gap: var(--sp-3); }
+#scene .notfound-page.home-wear .ark-card__arrow { margin-left: var(--sp-3); line-height: 1; }
+#scene .notfound-page.home-wear .ark-hero__meta { margin: 0; padding-top: var(--gap-group); display: flex; flex-direction: column; gap: var(--sp-3); }
+#scene .notfound-page.home-wear .ark-hero__meta-item { gap: var(--sp-3); }
+#scene .notfound-page.home-wear .ark-hero__meta dt { font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .2em; text-transform: uppercase; color: hsl(var(--text-faint, var(--text-muted))); }
+#scene .notfound-page.home-wear .ark-hero__meta dd { margin: 0; font: 500 var(--fs-secondary)/1.3 var(--font-mono); color: hsl(var(--text-strong)); overflow-wrap: anywhere; }
+#scene .notfound-page.home-wear .ark-section-header { display: block; gap: 0; margin: var(--gap-group) 0 0; padding: 0; border: 0; }   /* one column: the kit's two-column grid halved the heading's room and broke it in two lines */
+#scene .notfound-page.home-wear .ark-section-header .ark-eyebrow { font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .32em; text-transform: uppercase; color: hsl(var(--text-muted)); }
+#scene .notfound-page.home-wear .ark-section-header__title { margin: 7px 0 0; font: 700 var(--fs-secondary)/1.2 var(--font-sans); letter-spacing: 0; color: hsl(var(--text-strong)); }
+#scene .notfound-page.home-wear .ark-card { border: 1px solid hsl(var(--text-strong) / .12); border-radius: var(--corner-ctl); background: hsl(var(--surface) / .88); box-shadow: none; padding: var(--gap-in) var(--gap-group); gap: var(--sp-3); }
+#scene .notfound-page.home-wear .ark-card:is(:hover, :focus-within) { border-color: hsl(var(--primary) / .6); background: hsl(var(--raised, var(--surface))); transform: none; }
+#scene .notfound-page.home-wear .ark-card__title { font: 700 var(--fs-secondary)/var(--ctl-small) var(--font-sans); letter-spacing: 0; color: hsl(var(--text-strong)); }
+#scene .notfound-page.home-wear .ark-card__description { font: 400 var(--fs-tertiary)/1.45 var(--font-sans); color: hsl(var(--text-muted)); }
+#scene .notfound-page.home-wear .ark-card__link { display: block; }   /* the name's link is its whole line, 29 high (it was the words' own box, 26) */
+/* (the ring on a focused control of these pages is the site's one ring, the reference colour 2px wide and 3px out: css/focus.css and
+   css/components.css draw it, and the filled button wears the same one in "intro portal" above. No rule here) */
+@media (max-width: 899px) {
+  /* Download's counts and ways on, under the column: the bar's dress (a hairline, the surface), the counts in a row and the links wrapped
+     under them. (Seen at 390x844: a glass box with "2" at 29 and three links stacked in it) */
+  .hud.home-wear .hud-right { margin-top: var(--gap-section); padding: var(--gap-in); gap: var(--gap-in); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .hud.home-wear .hud-stats { display: flex; gap: 0; } .hud.home-wear .hud-stat { display: flex; align-items: center; gap: 11px; padding: 0 11px; }
+  .hud.home-wear .hud-stat:first-child { padding-left: 7px; }
+  .hud.home-wear .hud-actions { gap: 7px; padding: 0; }
+  /* a long link ("Deploy a site with the Bundle Deployer") takes a second line inside the screen */
+  .hud.home-wear .hud-actions .hud-chip { white-space: normal; text-align: left; line-height: 1.3; padding-block: 7px; }
+  /* Account while locked and Not found: the panel's words start on the bar's gutter, under the bar's two rows */
+  #scene .ark-page.ark-block-page:is(.account-page--locked, .notfound-page).home-wear { padding-inline: var(--dx-gutter, 18px); }
+}
+/* a short view. Also a view up to 790 high where the top bar is two rows (under 1160px wide): it has the room of a 760 view under a one-row bar */
+/* (a short view needs no rule of its own any more: the tag, the line, the bar and the dock's place are one set of steps on every view) */
+#scene .notfound-page.home-wear .ark-hero .ark-actions { margin: 0 0 var(--gap-section); }
 @media (min-width: 900px) {   /* 900: the width where the HUD frame's own one-column layout ends (css/space-frame.css, max-width 899) */
   /* ---- Download (js/pages/download.js, the HUD frame of css/space-frame.css) ---- */
   /* the ground: the home's one dark canvas, under the top bar. The old 3D world that stood behind this page is parked (js/ark/world-parked.js) */
-  .hud.home-wear::before { content: ""; position: absolute; inset: 64px 0 0 0; pointer-events: none; background: hsl(var(--canvas)); }
-  .hud.home-wear .hud-left { left: max(40px, 4vw); top: 64px; bottom: calc(var(--dock-b) + var(--bar-h) + 18px); width: clamp(480px, 34vw, 660px) !important; max-height: none; justify-content: center; align-items: flex-start; gap: 0; padding: 0; overflow: visible;
+  /* 64 is the top bar's height by name (css/navigation.css --fxn-nav-h: 92 where the bar is two rows, under 1160px wide) */
+  .hud.home-wear::before { content: ""; position: absolute; inset: var(--fxn-nav-h, 64px) 0 0 0; pointer-events: none; background: hsl(var(--canvas)); }
+  /* TWO COLUMNS FROM THE TOP LINE (2026-11-11, one rhythm; Download, Not found and /auth's first state in css/auth.css are the same frame).
+     Left, the words column (the home's width): the tag on the top line, the headline, the line, the one filled button. Right, the page's
+     second part, its top on the headline's top (the tag's 29 and one step of 18 under the top line). It was one centred column: the first
+     word stood at 155 and the right 55% of the screen was empty */
+  .hud.home-wear .hud-left { left: max(40px, 4vw); right: max(40px, 4vw) !important; top: var(--fxn-nav-h, 64px); bottom: calc(var(--dock-b) + var(--bar-h) + var(--gap-group)); width: auto !important; max-height: none; overflow: visible;
+    display: grid; grid-template-columns: clamp(480px, 34vw, 660px) minmax(0, clamp(480px, 34vw, 660px)); grid-template-rows: repeat(4, max-content) minmax(0, 1fr); column-gap: var(--gap-max); row-gap: 0; justify-items: start; align-content: start; padding: var(--top-line) 0 0;
     background: none; border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
-  /* the dock holds the one button and stands in the column, under the line (the home's order: pill, headline, line, button, then the items) */
-  .hud.home-wear .hud-left > .hud-dock { order: 1; margin: 0 0 29px; }
-  .hud.home-wear .hud-go { margin: 0; }
-  .hud.home-wear .hud-tabs { order: 2; margin: 0 0 11px; }
-  .hud.home-wear .hud-body { order: 3; flex: 0 1 auto; align-self: stretch; padding: 0; border: 0; overflow: visible; }
-  /* a chip in this frame is the home's chip at the scale's 11 in mono capitals (the topic pages' chip row) */
-  .hud.home-wear .hud-chip { display: inline-flex; align-items: center; min-height: 40px; padding: 0 11px; border: 1px solid hsl(var(--text-strong) / .12); border-radius: 11px; background: hsl(var(--surface) / .88); box-shadow: none;
-    font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; text-decoration: none; color: hsl(var(--text)); transform: none; transition: border-color .2s ease-out, background-color .2s ease-out; }
-  .hud.home-wear .hud-chip:is(:hover, :focus-visible) { border-color: hsl(var(--primary) / .6); background: hsl(var(--raised, var(--surface))); box-shadow: none; }
-  .hud.home-wear .hud-chip:is([aria-selected="true"], [aria-current]:not([aria-current="false"])) { color: hsl(var(--primary)); border-color: hsl(var(--primary) / .6); background: hsl(var(--primary) / .08); box-shadow: none; }
-  /* the apps: the home's feature items, a name at 18 and its lines at 11, a hairline between neighbours */
-  .hud.home-wear .download-apps { display: flex; margin: 0; padding: 0; list-style: none; }
-  .hud.home-wear .download-apps > li { flex: 1 1 0; min-width: 0; padding: 0 18px; border: 0; border-left: 1px solid hsl(var(--text-strong) / .12); border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
-    font: 400 var(--fs-tertiary)/1.45 var(--font-sans); color: hsl(var(--text-muted)); }
-  .hud.home-wear .download-apps > li:first-child { padding-left: 0; border-left: 0; }
-  .hud.home-wear .download-apps > li > b { font: 700 var(--fs-secondary)/1.2 var(--font-sans); color: hsl(var(--text-strong)); }
-  .hud.home-wear .download-apps > li > a { color: hsl(var(--primary)); }
-  .hud.home-wear .download-status { margin: 8px 0 0; font: 500 var(--fs-tertiary)/1.3 var(--font-mono); letter-spacing: .04em; color: hsl(var(--text-muted)); }
-  .hud.home-wear .download-note { margin: 18px 0 0; max-width: 40em; font: 400 var(--fs-tertiary)/1.5 var(--font-sans); color: hsl(var(--text-muted)); }
-  /* the counts and the ways on: the home's rounded bar at the foot of the view, a name at 11 and a value at 18, hairlines between */
-  .hud.home-wear .hud-right { left: max(40px, 4vw) !important; right: max(40px, 4vw); top: auto; bottom: var(--dock-b); width: auto !important; height: var(--bar-h); max-height: none; padding: 0 11px; overflow: hidden;
-    display: flex; flex-direction: row; align-items: stretch; gap: 0; border: 1px solid hsl(var(--text-strong) / .12); border-radius: 18px; background: hsl(var(--surface) / .88); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
+  .hud.home-wear .hud-left > * { grid-column: 1; }
+  .hud.home-wear .hud-left > .hud-dock { grid-row: 4; margin: 0; }
+  /* the second column: the one tab on the headline's top, the open tab's items 11 under it */
+  .hud.home-wear .hud-left > .hud-tabs { grid-column: 2; grid-row: 2; align-self: start; margin: 0; }
+  .hud.home-wear .hud-left > .hud-body { grid-column: 2; grid-row: 2 / -1; justify-self: stretch; position: relative; top: calc(var(--ctl-small) + var(--gap-in)); }
+  /* (the chips, the apps and the counts' type are dressed above, at every width) */
+  /* the counts and the ways on: the dock's bar at the foot of the view, a name at 11 and a value at 18, hairlines between. As wide as its
+     parts need, from the page's left edge: the counts, then the links, 18 between the two groups (it was the page's width, with the counts at
+     one end, the links at the other and 450px of nothing between) */
+  .hud.home-wear .hud-right { left: max(40px, 4vw) !important; right: auto; top: auto; bottom: var(--dock-b); width: auto !important; max-width: calc(100% - 2 * max(40px, 4vw)); height: var(--bar-h); max-height: none; padding: 0 var(--gap-in); overflow: hidden;
+    display: flex; flex-direction: row; align-items: stretch; gap: 0; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
+  /* (2026-11-13) the bar is the kit's stat row: its frame and the seams between the counts and the links are the kit's, and the old hairline
+     surface and hairlines left */
   .hud.home-wear .hud-stats { flex: 0 0 auto; display: flex; align-items: stretch; gap: 0; }
-  .hud.home-wear .hud-stat { position: relative; display: flex; align-items: center; gap: 11px; padding: 0 18px; white-space: nowrap; }
-  .hud.home-wear .hud-stat + .hud-stat::before { content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 1px; background: hsl(var(--text-strong) / .14); }
-  .hud.home-wear .hud-stat::after { content: none; }
-  .hud.home-wear .hud-stat span { order: -1; font: 500 var(--fs-tertiary)/1 var(--font-sans); letter-spacing: 0; text-transform: none; color: hsl(var(--text)); }
-  .hud.home-wear .hud-stat b { font: 600 var(--fs-secondary)/1 var(--font-sans); letter-spacing: .04em; color: hsl(var(--text-muted)); }
-  .hud.home-wear .hud-actions { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 8px; padding-left: 18px; }
-  @media (max-height: 760px) { .hud.home-wear .hud-chip { min-height: 36px; } .hud.home-wear .hud-left > .hud-dock { margin-bottom: 18px; } }
+  .hud.home-wear .hud-stat { position: relative; display: flex; align-items: center; gap: var(--gap-in); padding: 0 var(--gap-group); white-space: nowrap; }
+  .hud.home-wear .hud-actions { position: relative; flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: var(--sp-3); padding: 0 var(--sp-3) 0 var(--gap-group); }
   /* ---- Account while locked (js/pages/account.js lockedPage): the card's words stand as the home's column, on the ground, with no glass ---- */
-  /* the ground of a block page that wears the home: the page's panel starts 20 px under the top bar and ends above the footer strip, so its
-     host spreads the same canvas around it and no other ground shows at its edges */
-  #scene .continuity-host:has(> .ark-block-page.home-wear) { box-shadow: 0 0 0 200px hsl(var(--portal-ground)); }
-  #scene .ark-page.ark-block-page.account-page--locked.home-wear { place-items: center start; align-content: center; padding: 0 max(40px, 4vw) 90px; background: hsl(var(--canvas)); }
-  #scene .ark-page.ark-block-page.account-page--locked.home-wear > .account-locked { justify-self: start; width: clamp(480px, 34vw, 660px); max-width: none; margin: 0; padding: 0; gap: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  #scene .home-wear .account-locked-mark { margin-bottom: 18px; border-color: hsl(var(--primary) / .5); border-radius: var(--dx-radius, 8px); background: hsl(var(--primary) / .06); }
+  /* (the ground, the card with no glass, the lock mark and the top line are dressed above, at every width; here only the column's side room.
+     One column: the locked page holds nothing but the tag, the headline, the line and Connect, and no copy is invented for a second one) */
+  #scene .ark-page.ark-block-page.account-page--locked.home-wear { padding-inline: max(40px, 4vw); }
+  #scene .ark-page.ark-block-page.account-page--locked.home-wear > .account-locked { justify-self: start; width: clamp(480px, 34vw, 660px); }
   /* ---- Not found (js/pages/not-found.js, Ark blocks): the refusal is the words column; the closest addresses and the ways onward stand right of it ---- */
-  #scene .ark-page.ark-block-page.notfound-page.home-wear { width: 100%; max-width: none; margin-inline: 0; border-radius: 0; background: hsl(var(--canvas)); padding: 29px max(40px, 4vw) 29px;
-    display: grid; grid-template-columns: clamp(480px, 34vw, 660px) minmax(0, 1fr); column-gap: 48px; row-gap: 11px; align-content: center; }
+  /* (its ground, headings, address, cards and top line are dressed above, at every width; here only where the parts stand) */
+  /* the rows: four as tall as their parts and a last one that takes the rest, so the tall words column never spreads the right column's parts */
+  #scene .ark-page.ark-block-page.notfound-page.home-wear { padding-inline: max(40px, 4vw);
+    display: grid; grid-template-columns: clamp(480px, 34vw, 660px) minmax(0, clamp(480px, 34vw, 660px)); grid-template-rows: repeat(4, max-content) minmax(0, 1fr); column-gap: var(--gap-max); row-gap: 0; align-content: start; }
   #scene .ark-page.ark-block-page.notfound-page.home-wear > * { grid-column: 2; max-width: none; margin-inline: 0; }
-  #scene .ark-page.ark-block-page.notfound-page.home-wear > .ark-breadcrumb { grid-column: 1 / -1; }
-  #scene .ark-page.ark-block-page.notfound-page.home-wear > .ark-hero { grid-column: 1; grid-row: 2 / span 5; align-self: center; display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 0; border: 0; background: none; }
-  #scene .notfound-page.home-wear .ark-hero .ark-actions { margin: 0 0 29px; }
-  #scene .notfound-page.home-wear .ark-hero__meta { margin: 0; display: flex; flex-direction: column; gap: 4px; }
-  #scene .notfound-page.home-wear .ark-hero__meta dt { font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .2em; text-transform: uppercase; color: hsl(var(--text-faint, var(--text-muted))); }
-  #scene .notfound-page.home-wear .ark-hero__meta dd { margin: 4px 0 0; font: 500 var(--fs-secondary)/1.3 var(--font-mono); color: hsl(var(--text-strong)); overflow-wrap: anywhere; }
-  #scene .notfound-page.home-wear .ark-section-header { margin: 11px 0 0; padding: 0; border: 0; }
-  #scene .notfound-page.home-wear .ark-section-header .ark-eyebrow { font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .32em; text-transform: uppercase; color: hsl(var(--text-muted)); }
-  #scene .notfound-page.home-wear .ark-section-header__title { margin: 4px 0 0; font: 700 var(--fs-secondary)/1.2 var(--font-sans); letter-spacing: 0; color: hsl(var(--text-strong)); }
-  #scene .notfound-page.home-wear .ark-card { border: 1px solid hsl(var(--text-strong) / .12); border-radius: var(--dx-radius, 8px); background: hsl(var(--surface) / .88); box-shadow: none; }
-  #scene .notfound-page.home-wear .ark-card:is(:hover, :focus-within) { border-color: hsl(var(--primary) / .6); background: hsl(var(--raised, var(--surface))); }
-  #scene .notfound-page.home-wear .ark-card__title { font: 700 var(--fs-secondary)/1.2 var(--font-sans); letter-spacing: 0; color: hsl(var(--text-strong)); }
-  #scene .notfound-page.home-wear .ark-card__description { font: 400 var(--fs-tertiary)/1.45 var(--font-sans); color: hsl(var(--text-muted)); }
+  #scene .ark-page.ark-block-page.notfound-page.home-wear > .ark-hero { grid-column: 1; grid-row: 1 / -1; align-self: start; display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 0; border: 0; background: none; }
+  /* the way back stands on the top line too, at the words column's right end, level with the tag (it stood over the tag, on a line of its own,
+     which put the tag 57 lower than on every other page) */
+  #scene .ark-page.ark-block-page.notfound-page.home-wear > .ark-breadcrumb { grid-column: 1; grid-row: 1; justify-self: end; align-self: start; width: auto; position: relative; z-index: 1; margin: 0; }
+  /* the right column's first part stands on the headline's top: the tag's height and one step under the top line */
+  #scene .ark-page.ark-block-page.notfound-page.home-wear > .ark-hero + .ark-section-header { grid-row: 1; margin-top: calc(var(--ctl-small) + var(--gap-group)); }
+  #scene .ark-page.ark-block-page.notfound-page.home-wear > .ark-disclosure { margin-top: var(--gap-in); }
   /* the entrance is the home's: each part of the words column rises once, 50 ms apart */
   :is(.hud.home-wear .hud-left, #scene .home-wear .account-locked, #scene .notfound-page.home-wear > .ark-hero) > * { animation: hero-word-in .35s cubic-bezier(.2, .7, .2, 1) both; }
   :is(.hud.home-wear .hud-left, #scene .home-wear .account-locked, #scene .notfound-page.home-wear > .ark-hero) > :nth-child(2) { animation-delay: .05s; }
@@ -694,3 +979,507 @@ a[href].topic-speed-source { text-decoration: underline; text-underline-offset: 
   :is(.hud.home-wear .hud-left, #scene .home-wear .account-locked, #scene .notfound-page.home-wear > .ark-hero) > :nth-child(n + 4) { animation-delay: .15s; }
 }
 @media (prefers-reduced-motion: reduce) { :is(.hud.home-wear .hud-left, #scene .home-wear .account-locked, #scene .notfound-page.home-wear > .ark-hero) > * { animation: none !important; } .hud.home-wear .hud-chip { transition: none; } }
+/* ---------- THE HOME AS THE OWNER'S PICTURE (owner, 2026-11-12: a picture of the whole home, "finish the home redesign"). Layer: app. ----------
+   This supersedes the home's confirmed hero of 2026-11-11 where the two differ. Home only (.intro-world; #hero-first wears the same class, so the
+   first paint matches). The picture's traits, each matched below:
+   - the tag: no pill; mono capitals, widely tracked, in the strong ink, and a 47px rule after it;
+   - the headline: two lines, the first in the strong ink, the rest in mint (::first-line), the large step of the scale on a tall view;
+   - the line under it in the body ink, not the muted one;
+   - Enter FXN: filled mint with dark ink, 11 corners; the second button outlined, a play mark before its words and no arrow;
+   - no feature items under the buttons (the picture has none): their words stay in the page, out of sight;
+   - the status row: no box, no ground; each figure an icon in mint, its name over its value, the value at 29; hairlines between, the row centred;
+   - the products: cards, not chips: the mark, the name, one line, a round arrow at the foot; a mint edge and a soft mint fall-off; no caption.
+   Every word is the page's own (HOME.LANDING.* and the kit's catalog); the picture's words and numbers are not copied (the figures stay TBA).
+   Every face is asked at the one weight it ships (FXN Basalt 900, FXN Basalt Text 400). Not matched: the picture's city of glass towers behind
+   the portal (3D work, not this page's) and the art inside its cards (none exists) */
+/* round 1 of the audit against the picture (2026-11-12, score 38/100): the words' left edge 29 in from the page margin (the picture: 5.8% of the
+   width), the tag at 13.8% of the height, the headline's lines 0.88 apart, 29 above and 47 under the line, the status row on the scene's floor
+   (its centre at 67%), five cards 166 high, 11 apart, 58 above the page's foot */
+.intro-world { --home-x: calc(max(40px, 4vw) + var(--gap-section)); --dock-h: calc(var(--ctl-main) + var(--dock-gap) + var(--card-h)); --dock-b: calc(var(--gap-max) + var(--gap-in)); --dock-gap: var(--gap-max); --card-h: 166px; }
+@media (max-height: 760px) { .intro-world { --dock-b: var(--gap-group); --dock-gap: var(--gap-group); --card-h: 118px; } }
+.intro-world:not(.hero-stack) .intro-portal-words { left: var(--home-x); width: clamp(480px, 46vw, 720px); padding-top: calc(var(--gap-max) + var(--gap-in)); }
+.intro-world:not(.hero-stack) .intro-dock { left: var(--home-x); right: var(--home-x); }
+.intro-world .intro-portal-eyebrow { gap: var(--gap-in); min-height: 0; margin-bottom: var(--gap-group); padding: 0; border: 0; border-radius: 0; background: none; color: hsl(var(--text-strong)); letter-spacing: .3em; }
+.intro-world .intro-portal-eyebrow::after { content: ""; flex: 0 0 auto; width: 76px; height: 1px; background: hsl(var(--text-strong) / .8); }
+.intro-world .intro-portal-headline { margin-bottom: var(--gap-group); line-height: .82; letter-spacing: -.035em; color: hsl(var(--primary)); }   /* round 16: -.035em so "open." ends 18 px or more left of the hoop tip at 1440 */
+.intro-world .intro-portal-headline::first-line { color: hsl(var(--text-strong)); }
+@media (min-width: 1400px) and (min-height: 820px) { .intro-world:not(.hero-stack) .intro-portal-headline { font-size: var(--fs-display); } }
+.intro-world .intro-portal-line { margin-bottom: var(--gap-section); max-width: 24em; color: hsl(var(--text-strong) / .88); }
+/* (2026-11-13: the two buttons' paint here, a mint fill and a dark glass with an edge, left: both are mech kit keys, js/ark/mech-map.js) */
+.intro-world .intro-portal-enter { padding: 0 var(--gap-group); }
+.intro-world .intro-portal-second { gap: var(--gap-in); padding: 0 var(--gap-group); }
+.intro-world .intro-portal-second::before { content: ""; flex: 0 0 auto; width: 22px; height: 22px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M10 8.5v7l5.5-3.5z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M10 8.5v7l5.5-3.5z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.intro-world .intro-features { display: none; }
+/* the status row */
+.intro-world .intro-status { align-self: center; width: min(100%, 72vw); justify-content: center; height: var(--ctl-main); padding: 0; border: 0; border-radius: 0; background: none; }
+.intro-world .intro-status > *, .intro-world .intro-status > .intro-status-lead { flex: 1 1 0; justify-content: center; padding: 0 var(--gap-in); }
+.intro-world .intro-status > * + *::before { top: var(--sp-2, 4px); bottom: var(--sp-2, 4px); background: hsl(var(--text-strong) / .2); }
+.intro-world .intro-status-lead { gap: var(--gap-in); font-weight: 400; }
+.intro-world .intro-status-lead > .intro-icon { width: 29px; height: 29px; color: hsl(var(--primary)); }
+.intro-world .intro-status-lead > .intro-status-dot { display: none; }
+.intro-world .intro-status-item { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; align-content: center; justify-content: start; column-gap: var(--gap-in); row-gap: var(--sp-2, 4px); }
+.intro-world .intro-status-item > .intro-icon { grid-column: 1; grid-row: 1 / 3; align-self: center; width: 29px; height: 29px; color: hsl(var(--primary)); }
+.intro-world .intro-status-name { grid-column: 2; font-weight: 400; color: hsl(var(--text-strong) / .9); }
+.intro-world .intro-status-value { grid-column: 2; font: 400 var(--fs-primary)/1 var(--font-sans); letter-spacing: 0; color: hsl(var(--text-strong)); }
+/* the product cards */
+.intro-world .intro-explore { height: auto; gap: 0; }
+.intro-world .intro-explore-words { display: none; }
+.intro-world .intro-chips { flex: 1 1 auto; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--gap-group); height: var(--card-h); overflow: visible; }
+.intro-world .intro-chips > li { display: flex; min-width: 0; }
+.intro-world .intro-chip { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: var(--sp-3, 7px); width: 100%; height: 100%;
+  padding: var(--gap-group); }   /* the card's paint (edge, corner, ground, light under it) is the mech kit's card shell (js/ark/mech-map.js, 2026-11-13) */
+.intro-world .intro-chip-mark { position: absolute; top: var(--gap-group); left: var(--gap-group); width: 29px; height: 29px; }
+.intro-world .intro-chip-art { position: absolute; top: var(--gap-group); right: var(--gap-group); width: 76px; height: 76px; color: hsl(var(--primary)); opacity: .28; filter: drop-shadow(0 0 18px hsl(var(--primary) / .55)); pointer-events: none; transition: opacity .2s ease-out; }
+.intro-world a.intro-chip:is(:hover, :focus-visible) .intro-chip-art { opacity: .5; }
+@media (max-height: 760px) { .intro-world .intro-chip-art { width: 47px; height: 47px; } }
+.intro-world .intro-chip-name { font: 400 var(--fs-secondary)/1.2 var(--font-sans); color: hsl(var(--text-strong)); }
+.intro-world .intro-chip-line { max-width: calc(100% - 47px); font: 400 var(--fs-tertiary)/1.4 var(--font-sans); color: hsl(var(--text-muted)); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.intro-world .intro-chip-go { position: absolute; right: var(--gap-group); bottom: var(--gap-group); }   /* the round arrow is the mech kit's hub (js/ark/mech-map.js); its size is css/mech-map.css's */
+@media (max-height: 760px) { .intro-world .intro-chip-line { -webkit-line-clamp: 1; } }
+/* the cards, round 1: each card takes a tint in the picture's order (mint, amber, neutral, mint, amber), its edge and the soft light under it
+   in that tint; 11 apart; corners 18; the name at 45% of the card's height, the line under it over up to three lines in the left half; the
+   arrow on a light glass disc; the large mark on the right half, in the tint */
+.intro-world .intro-chips { gap: var(--gap-in); }
+.intro-world .intro-chips > li { --tint: var(--primary); }
+.intro-world .intro-chips > li:nth-child(5n + 2), .intro-world .intro-chips > li:nth-child(5n + 5) { --tint: var(--secondary); }
+.intro-world .intro-chips > li:nth-child(5n + 3) { --tint: var(--text-strong); }
+.intro-world .intro-chip { justify-content: flex-start; padding: calc(var(--card-h) * .45) var(--gap-group) var(--gap-group); white-space: normal; }
+.intro-world .intro-chip-mark { color: hsl(var(--text-strong)); }
+.intro-world .intro-chip-line { max-width: 58%; color: hsl(var(--text-strong) / .85); -webkit-line-clamp: 3; }
+/* (round 2's tinted card fill and edge, and the buttons' 11 corners, left on 2026-11-13: the mech kit draws the cards and the buttons) */
+/* the status row: each figure centred in its share of the row, so the row is centred on the page */
+.intro-world .intro-status-item { justify-content: center; }
+/* the footer under the home: no rule over it and quiet words, so the cards' light runs to the page's foot (the picture has open ground there) */
+html[data-portal-ring] #scene .site-footer-strip { border-top: 0; background: none; opacity: .8; }
+/* the status row stands on the scene's floor, as in the picture: the fade that ended the scene in the page's ground above the dock drew a hard
+   line there once the scene had a floor. The frame's own soft lower edge (the mask on the portal frame above) ends the scene instead */
+.intro-world:not(.hero-stack) .intro-dock::before { content: none; }
+/* round 4 of the audit (r3: 57/100). The card's words keep to their left 45% (Deploy's line ran under its picture), the picture on the right
+   reads bright, not as a watermark; the second button's dark glass; the page's ground stays dark behind the words, as the picture's does (the
+   city's glass lit the ground behind the headline) */
+.intro-world .intro-chip-line { max-width: 45%; -webkit-line-clamp: 4; }
+.intro-world .intro-chip-art { opacity: .85; filter: drop-shadow(0 0 11px hsl(var(--tint) / .7)) drop-shadow(0 -2px 0 hsl(var(--text-strong) / .25)); }
+/* a card's render: the object drawn on black, so "screen" leaves only its light on the card; it fills the card's right half */
+.intro-world img.intro-chip-render { top: 50%; right: calc(-1 * var(--gap-group)); width: 66%; height: auto; aspect-ratio: 1; transform: translateY(-50%) scale(1.25); opacity: 1; filter: none; mix-blend-mode: screen;
+  -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); }   /* the render's own grey ground fades out, only the object stays */
+.intro-world .intro-chip-line { max-width: 48%; -webkit-line-clamp: 3; }
+.intro-world .intro-chip { padding-top: calc(var(--card-h) * .38); }
+/* round 7 (audit r6: 60/100): the render bright and full, with only its outer rim faded; the card's fill tinted from its top right; a mint light
+   under the cards; the words' ground clear of the city to half the width */
+.intro-world .intro-chip { overflow: hidden; }   /* the render stays inside its card (it spilled a dark square over the status row) */
+.intro-world img.intro-chip-render { width: 72%; filter: brightness(3) saturate(1.5) contrast(1.15); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22%); mask-image: linear-gradient(90deg, transparent 0, #000 22%); }   /* round 9: no round fade (it read as a dark halo), only a soft left edge toward the words */
+.intro-world:not(.hero-stack) .intro-dock::after { content: ""; position: absolute; left: 0; right: 0; bottom: calc(-1 * var(--dock-b)); height: var(--dock-b); pointer-events: none; background: radial-gradient(60% 100% at 50% 0, hsl(var(--primary) / .14), transparent 70%); }
+.intro-world:not(.hero-stack) .intro-hero-edge { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 1; visibility: visible; background: linear-gradient(90deg, hsl(var(--portal-ground)) 0, hsl(var(--portal-ground) / .92) 36%, hsl(var(--portal-ground) / 0) 56%); }
+.intro-world .intro-chip-art { top: 50%; right: var(--gap-in); width: 118px; height: 118px; transform: translateY(-50%); color: hsl(var(--tint)); opacity: .35; filter: drop-shadow(0 0 18px hsl(var(--tint) / .6)); }
+@media (max-height: 760px) { .intro-world .intro-chip-art { width: 76px; height: 76px; } .intro-world .intro-chip { padding-top: var(--gap-group); justify-content: flex-end; } .intro-world .intro-chip-line { -webkit-line-clamp: 2; } }
+/* the portal frame is drawn smaller than the view (loader-plaza.js HERO.k): its edges fade into the page's ground, so no tower or floor of the
+   scene ends on a straight line */
+html[data-hero] .site-stage-frame[data-stage-object="portal101"] {
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 70%, transparent 92%); mask-image: linear-gradient(180deg, #000 0, #000 70%, transparent 92%); }   /* round 8: the frame is full size again (the camera frames the portal), so the scene runs to both edges and only fades out under the status row, toward the cards */
+/* the settings button is not on the home's first screen (the picture has none): it stands in the footer row under it, where every other page
+   has it (css/navigation.css #scene .site-settings), 47 below the first screen's foot */
+html[data-portal-ring] #scene .site-settings { left: calc(var(--fxn-edge, 40px) - 5.5px); bottom: calc((var(--fxn-foot-h, 47px) - var(--ctl-small, 29px)) / 2 - var(--fxn-foot-h, 47px)); }
+@media (prefers-reduced-motion: reduce) { .intro-world .intro-chip, .intro-world .intro-chip-go { transition: none; } }
+/* the cards, second picture (owner, 2026-11-12): dark charcoal panels with a thin light border and no tint light under them, the name heavy and
+   white, the line under it, the round arrow bottom right; the render on the right half bright and whole. The status row: five spread figures,
+   the value at 29, hairlines between. The ground under the cards stays dark slate */
+.intro-world .intro-chips > li { --tint: var(--text-strong); }
+.intro-world .intro-chip-name { font: 900 var(--fs-secondary)/1.2 var(--font-display); color: hsl(var(--text-strong)); }
+.intro-world .intro-chip-line { max-width: 46%; -webkit-line-clamp: 3; overflow: hidden; color: hsl(var(--text-strong) / .85); }   /* three lines whole: the clamp ends on a line break, never mid-word */
+.intro-world img.intro-chip-render { width: 74%; filter: brightness(2.6) saturate(1.25) contrast(1.2); }
+.intro-world .intro-chip-go { z-index: 1; }
+.intro-world:not(.hero-stack) .intro-dock::after { background: radial-gradient(60% 100% at 50% 0, hsl(var(--text-strong) / .05), transparent 70%); }
+.intro-world .intro-status { width: min(100%, 78vw); }
+/* the cards, third picture (owner, 2026-11-12, ref2): the pictures are now our own studio renders (grey stone, mint and orange, flat light), already
+   bright, so the old brightness boost is off; the object sits whole on the right half over a charcoal panel a step lighter than the page, and the
+   words keep the left 46% over up to three lines */
+.intro-world img.intro-chip-render { filter: none; width: 62%; transform: translateY(-50%); right: 0; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14%); mask-image: linear-gradient(90deg, transparent 0, #000 14%); }
+.intro-world .intro-status-name { font-size: var(--fs-tertiary); }
+.intro-world .intro-status-item > .intro-icon { width: 29px; height: 29px; stroke-width: 1.5; }
+.intro-world .intro-status-value { font: 900 var(--fs-primary)/1 var(--font-display); }
+/* THE GLASS CITY (owner, 2026-11-12: "I think we can do this in SVG? talking about the background glass"). The towers behind the portal are an SVG
+   (assets/home-city.svg), drawn to the owner's picture: sharp mint edges and warm lit faces at no 3D cost. The 3D view paints a solid ground, so
+   nothing can stand behind it: the city lies OVER the stage with mix-blend-mode lighten, so wherever the portal, its blocks and the orbit are
+   brighter they win, and the glass shows only where the scene is dark. A soft hole round the portal keeps the towers' bright edges off it. Home only,
+   and only once the hero is settled (data-hero is "" then; "load" during the load), so the load screen stays the empty ground */
+html[data-portal-ring][data-hero=""] .site-stage::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: var(--city-sheet) center bottom / cover no-repeat; mix-blend-mode: lighten;
+  /* the cut-out of the portal and the platform's oval is inside the SVG (mask "cut"): a CSS mask here would also cut the ground-lift layer below,
+     and the stage's own black would show through the hole as a dark disc */
+  animation: city-in .8s ease-out both; }
+/* the city sheet's address, typed once (it stood in three rules); bump the ?v stamp here when the sheet changes so every rule fetches the new one */
+/* 2026-11-13: the towers, floor and far buildings now draw inside the portal generator's 3D (fxn-3d world/portalgen site.html, round 12), so the
+   SVG sheet is not fetched any more (law: never load old work next to new work). The rules that place it stay until the 3D world is confirmed */
+:root { --city-sheet: none; }
+@keyframes city-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { html[data-portal-ring][data-hero=""] .site-stage::after { animation: none; } }
+/* AUDIT R1 PAGE GAPS (2026-11-12, Fable 62/100). Layer: app. Home only.
+   1. the words' ground was a dark box: the hero edge ran dark across the left third and stopped on the page's top edge. It is softer now (full
+      only under the words, gone by half the width) and its top and foot fade out, so no edge shows.
+   2. the 3D platform ran to 75% of the height behind the status row: a ground band stands over the scene (under the row and cards), clear at 58%,
+      the page's ground by 64%. It goes when the 3D is drawn smaller.
+   3. a soft ground over the scene's top, clear by 12%, under the bar, so the links read.
+   7. the footer stood under the first screen and made the page scroll by 47. Cards end 58 above the foot, so the footer fits in it: it stands
+      on the first screen's foot, the gear on its usual place, and the scene is not scrolled. */
+.intro-world:not(.hero-stack) .intro-hero-edge { background: linear-gradient(90deg, hsl(var(--portal-ground) / .85) 0, hsl(var(--portal-ground) / .7) 28%, hsl(var(--portal-ground) / 0) 50%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 70%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 70%, transparent 100%); }
+html[data-portal-ring][data-hero=""] .site-stage::before {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, hsl(var(--portal-ground)) 0, hsl(var(--portal-ground) / 0) 12%); }
+html[data-portal-ring]:not(.plaza-hold) #scene > .hero-alive { overflow-y: hidden; }
+html[data-portal-ring] #scene .site-footer-strip { top: auto; bottom: 0; }
+html[data-portal-ring] #scene .site-settings { bottom: calc((var(--fxn-foot-h, 47px) - var(--ctl-small, 29px)) / 2); }
+/* 6. the status row: value in the sans at 400 (the weights the faces ship), 11 between the icon and its words */
+.intro-world .intro-status-value { font: 400 var(--fs-primary)/1 var(--font-sans); }
+.intro-world .intro-status-item { column-gap: var(--gap-in); }
+/* 5. the card pictures: 1.5 times larger from the card's right edge, so the object bleeds off it (the card clips it) */
+.intro-world img.intro-chip-render { transform: translateY(-50%) scale(1.5); transform-origin: 100% 50%; }
+/* round 2: the 3D frame clears to a black a step under the page's ground, so it showed as a box (its left and top edges at 3% and 11%). The city layer
+   lightens, so a layer of the ground's own colour under the towers lifts that black to the page's ground and leaves everything brighter alone.
+   The literal is --portal-ground (199 24% 14%, slate #1b262b as in the picture): the stage stands outside the pages that define the token */
+html[data-portal-ring][data-hero=""] .site-stage::after { background: var(--city-sheet) center bottom / cover no-repeat, linear-gradient(hsl(var(--portal-ground)), hsl(var(--portal-ground))); }   /* the token, not its number (owner 2026-11-13: colours come from the theme): the stage is inside #scene, which carries --portal-ground while a world page shows, as the stage's own ground rule below reads it */
+/* the card pictures: 1.3 times, a narrower box, so the object bleeds off the right edge and stays clear of the card's words */
+.intro-world img.intro-chip-render { width: 54%; transform: translateY(-50%) scale(1.3); }
+/* audit r2: the fog band under the status row is gone (the 3D platform is lit instead); the home's ground is the picture's slate (--portal-ground
+   above); both buttons are full-radius pills, the second transparent with an outline only */
+/* (the buttons' pill corners and the second's clear ground left on 2026-11-13: the mech kit keys are cut, not round) */
+/* audit r2: the card pictures are re-rendered closer, lit from the upper left (studio documents homecard*1); the box fills the card's right half at full
+   height, anchored right, with no extra scale */
+.intro-world img.intro-chip-render { width: 56%; height: 100%; aspect-ratio: auto; object-fit: cover; object-position: 60% 50%; top: 0; right: 0; transform: none; }
+/* HOME ROUND 2 (owner, 2026-11-12, picture ref3 "1:1"). Layer: app. Home only.
+   - card icons: thin 1.5px lines like the status row's icons, not filled shapes (the kit's marks are filled paths: fill off, the same path as an outline)
+   - top bar pills: 34 high with 18 at the sides (the spacing step), as in the picture
+   - card pictures: inside the card's right 55% with an 18 inset on every side, whole (contain), no fade over them
+   - footer: the gear and the family name 11 apart */
+.intro-world .intro-chip-mark :is(path, circle, rect, polygon, polyline, ellipse, line), .intro-world .intro-chip-mark { fill: none; }
+.intro-world .intro-chip-mark :is(path, circle, rect, polygon, polyline, ellipse, line) { stroke: currentColor; stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+/* (2026-11-13, AUDIT-13: the bar's two keys stood 34 high on Download and Account and 29 on every other page) the bar's keys are the kit's
+   29 px small key on every page: css/navigation.css sets their one height, and no page sets its own */
+.intro-world img.intro-chip-render { top: var(--gap-group); bottom: var(--gap-group); right: var(--gap-group); width: calc(55% - var(--gap-group)); height: auto; object-fit: contain; object-position: 100% 50%; -webkit-mask-image: none; mask-image: none; }
+html[data-portal-ring] #scene .site-footer-strip .dx-foot[data-dx-mode="home"] .dx-foot__name { padding-left: calc(var(--sp-6, 29px) + var(--gap-in)); }
+/* HOME ROUND 4 (owner, 2026-11-12, picture ref3; audit 58/100). Layer: app. Home only.
+   - the city and its ground are in assets/home-city.svg (mirror axis at the ring's measured centre, x 1006 = 69.9%; the ground runs to x 0 and blends in
+     over 4% of the height at the horizon)
+   - card pictures: the render's ground was black and "screen" still drew it as a darker square (measured in nyc-30: 5 levels under the panel). The
+     pictures are now the same renders with the black keyed to clear (assets/home-cards/*.webp), whole inside the card (half the card's width, centred
+     in its height, 11 from the right edge), so only the object sits on the card's own panel
+   - card arrow: a filled disc #3a4648 (the picture's), the arrow in the text colour
+   - card icons: the site's line icons (js/content/topics.js ICONS), one per card, 1.5 px lines
+   - top bar pills: 36 high, 18 at the sides */
+.intro-world .intro-chip { overflow: visible; isolation: isolate; }   /* isolate: the picture's "screen" blends with this card's own panel, never with what lies behind the card */
+/* the words' ground dims the scene under the buttons, not the ground band below the horizon (it dimmed the band's first 48 px, a seam at 3%) */
+.intro-world:not(.hero-stack) .intro-hero-edge { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 40%, transparent 50%); mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 40%, transparent 50%); }
+.intro-world img.intro-chip-render { top: 50%; bottom: auto; right: var(--gap-in); width: 50%; height: auto; aspect-ratio: 1; object-fit: contain; transform: translateY(-50%); mix-blend-mode: normal; }   /* the picture has a clear ground (assets/home-cards/*.webp), so no blend is needed */
+/* (the arrow disc's #3a4648 left on 2026-11-13: the disc is the mech kit's hub, drawn in theme roles) */
+.intro-world svg.intro-chip-mark { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; color: hsl(var(--text-strong)); }
+.intro-world svg.intro-chip-mark path { vector-effect: non-scaling-stroke; }
+html[data-portal-ring] #scene .fxn-nav a:is(.fxn-nav-action, .fxn-nav-id), html:has(.auth-world) #scene .fxn-nav a:is(.fxn-nav-action, .fxn-nav-id) { display: inline-flex; align-items: center; justify-content: center; height: 36px; min-height: 36px; padding: 0 var(--gap-group); }   /* auth too (audit 8: "Sign In" still moved 23 px; the pills took other shapes there) */
+/* HOME ROUND 5 (owner, 2026-11-12, picture ref3; audit 78/100). Layer: app. Home only.
+   - the city (assets/home-city.svg): two tall slabs 11% wide that run off the top edge, mirrored about the ring's centre (x 985); so no slab shows behind the
+     bar's words or pills, the bar has a solid ground to y 60, open only over the ring's top (x 62.8% to 73.6%), so the ring itself is never covered
+   - the cards: 11 apart, equal widths; each picture fills 55% of the card's width and 80% of its height, whole (contain), anchored right; the words stay in
+     the left 42% and take up to five lines, so no line ends in an ellipsis (the catalog's longest lines need four to six at that width; three cut them; Deploy's still needs a sixth, which the card's height cannot hold) */
+html[data-portal-ring][data-hero=""] .site-stage::before {
+  background: linear-gradient(180deg, hsl(var(--portal-ground)) 0, hsl(var(--portal-ground)) 60px, hsl(var(--portal-ground) / 0) 108px);
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(68.4027% - min(8.89vh, 5.556vw)), transparent calc(68.4027% - min(8.89vh, 5.556vw)), transparent calc(68.4027% + min(8.89vh, 5.556vw)), #000 calc(68.4027% + min(8.89vh, 5.556vw)), #000 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(68.4027% - min(8.89vh, 5.556vw)), transparent calc(68.4027% - min(8.89vh, 5.556vw)), transparent calc(68.4027% + min(8.89vh, 5.556vw)), #000 calc(68.4027% + min(8.89vh, 5.556vw)), #000 100%); }
+.intro-world .intro-chips { gap: var(--gap-in); grid-auto-columns: minmax(0, 1fr); }
+.intro-world .intro-chip-line { max-width: 42%; -webkit-line-clamp: 5; }
+.intro-world .intro-chip { padding-top: calc(var(--gap-group) + 29px + var(--sp-3, 7px)); padding-bottom: 0; }   /* the name stands 7 under the icon (it stood 16 lower), which leaves room for the fifth line; the card's height stays the row's (a taller card ran into the footer) */
+.intro-world .intro-chips { grid-auto-rows: var(--card-h); }
+.intro-world img.intro-chip-render { top: 10%; bottom: auto; right: var(--gap-in); width: 55%; height: 80%; aspect-ratio: auto; object-fit: contain; object-position: 100% 50%; transform: none; }
+/* HOME ROUND 6 (owner, 2026-11-12, picture ref3; audit page 82, 3D 38). Layer: app. Home only.
+   - the city (assets/home-city.svg): the backing slab is gone; three separate box towers a side, mirrored about x 985, over one ground plane #34464B
+   - card pictures: the stone read pale, so the picture is darkened toward #4A4F52 (brightness and contrast on the img), 55% of the card's width, right-anchored, whole inside the card
+   - card words: three lines then an ellipsis, with 8% of the card's height kept under them (a cut line is accepted)
+   - card frame: 1.5 px #AEB8B8 at 35% on the card ground #13252A, no tint, no glow */
+.intro-world img.intro-chip-render { top: 50%; bottom: auto; right: var(--gap-in); width: 55%; max-height: calc(100% - 2 * var(--gap-in)); height: auto; aspect-ratio: 1; object-fit: contain; object-position: 100% 50%; transform: translateY(-50%); filter: brightness(.72) contrast(1.05) saturate(.9); }
+.intro-world .intro-chip-line { max-width: 42%; -webkit-line-clamp: 3; line-clamp: 3; text-overflow: ellipsis; }
+.intro-world .intro-chip { padding-bottom: calc(var(--card-h) * .08); }
+/* (2026-11-13, later: the card's paint is the mech kit's card shell, js/ark/mech-map.js; the rules that set it here left) */   /* (2026-11-13: this rule's edge rgb(174 184 184 / .35) and ground #13252A are gone. Round 7 below set both again on the same selector, so neither ever drew, and no colour number stays in a rule that does not draw) */
+/* HOME ROUND 7 (owner, 2026-11-12, picture ref3 "symmetrically perfect"). Layer: app. Home only.
+   - the city (assets/home-city.svg): five slabs a side with lit and shaded faces, exact mirror about x 985, tops not faded; the ground fades out on both sides
+     (it ran to the right edge and drew a short line at the horizon there)
+   - card pictures: 52% of the card's width (the owner's 50-55%), whole inside the card, lifted again (they read dim after round 6): brightness .9, contrast 1.1
+   - card frame: 1.5 px #54676a on #0f1f22; card icons: 29 px line icons */
+.intro-world img.intro-chip-render { width: 52%; filter: brightness(.9) contrast(1.1) saturate(.9); }
+/* (the card's hover edge and its #0f1f22 ground left on 2026-11-13: the mech kit's card shell draws edge and ground from theme roles) */
+.intro-world .intro-chip-mark, .intro-world svg.intro-chip-mark { width: 29px; height: 29px; }
+/* HOME ROUND 10 (audit of nyc-62). Layer: app. Home only.
+   A. the stage frame's left edge (x 265 after the sideways shift) stood as a hard line through the words: a second mask layer fades the frame's first
+      265 px from clear to whole (a mask on the stage: clear to x 265, whole from x 490), so the scene joins the page's ground (#0e262b) without an edge.
+      The portal (x 985) and the platform's left rim (x 617) stay in the whole part.
+   B. the city sheet lies over the stage in the normal blend now: its slabs carry a dark outline, which "lighten" would drop. The portal and platform
+      are protected by the sheet's own cut mask (assets/home-city.svg).
+   C. the status row stands 29 lower (its names touched the platform's rim, 2 px apart); `top`, not transform: the dock's entrance animation owns transform.
+   D. card words: a column of 130 px (112 at 1280, 9vw between), up to five lines and no ellipsis; the picture takes what is left of the card. */
+/* (the fade is a ground-coloured overlay, not a mask: two mask layers composited on the frame hid the whole 3D view in nyc-64, and a mask on the stage
+   dropped it to the page's black in nyc-66). The stage's own ground is the page's ground, the sheet's solid under-layer is gone (a normal-blend sheet
+   would cover the 3D with it), and the overlay (the stage's ::before, under the words) is whole to x 265 and clear by x 490. */
+html[data-portal-ring][data-hero=""] .site-stage { background: hsl(var(--portal-ground)); }
+html[data-portal-ring][data-hero=""] .site-stage::before {
+  /* the top ground ends by y 62 (it ran to 108 and dimmed every roof stripe under it: #3DAB89 against #58F9C1 at 1280x720). Round 13: whole to y 44, so the
+     nav's words keep their ground, and every roof cap (y 80 or lower at 1440, 64 at 1280x720) stands in the clear */
+  /* the side fade ends at the horizon (50% of the sheet's height = min(50vh, 31.25vw)), so the floor below it stays whole; the floor itself covers the frame's left edge there */
+  background: linear-gradient(180deg, hsl(var(--portal-ground)) 0, hsl(var(--portal-ground)) 44px, hsl(var(--portal-ground) / 0) 62px) 0 0 / 100% 100% no-repeat,
+    linear-gradient(90deg, hsl(var(--portal-ground)) 0, hsl(var(--portal-ground)) 265px, hsl(var(--portal-ground) / 0) 490px) 0 0 / 100% 100% no-repeat; }   /* round 16: the side fade runs the full height; it stopped at the horizon and left a step at x 266 (ground 14,38,42 against the frame 12,34,35) below it. The sheet's floor now fades out before x 470, so the overlay no longer dims it */
+/* HOME ROUND 11: the sheet is drawn in a box that follows the 3D's scale (s = min(H, W / 1.6) / 900, from the top edge, axis at 68.4027% of the width),
+   so its cut holes land on the ring, orbit and platform at every size. The sheet is 2500 units wide (axis in the middle), so the box is 2500 s wide. */
+html[data-portal-ring][data-hero=""] .site-stage::after { mix-blend-mode: normal; inset: auto; top: 0; width: min(277.78vh, 173.61vw); height: min(100vh, 62.5vw);
+  left: calc(68.4027vw - min(277.78vh, 173.61vw) / 2); background: var(--city-sheet) 0 0 / 100% 100% no-repeat; }
+/* Round 13: the words' side ground is flat (it was darker on the left, #0F2527 at x 545-604 against #10282B at x 1365-1424, a gradient that is not centred on the axis) */
+.intro-world:not(.hero-stack) .intro-hero-edge { background: none; }
+.intro-world .intro-status { position: relative; top: 29px; }
+@media (max-height: 760px) { .intro-world .intro-status { top: 0; } }
+.intro-world .intro-chip { --chip-text: clamp(112px, 10vw, 140px); }
+/* Round 12: the text block is 46% of the card (the box less its padding is 18 each side), the art is a 130 by 120 box on the card's lower right, 8 from the
+   right and 24 from the foot, over the arrow's corner (the arrow stays above it, z-index 1) */
+/* ROUND 13 (reference): the icon over the title, the words in 55% of the card, the prop in a box 40% wide from 12 under the top to 36 over the foot (20 higher
+   than the arrow's top, so only its corner meets the arrow), the arrow 12 from the right and the foot. The words keep every character of the manifest, so
+   Deploy's line takes five lines at 1440 (the reference's three lines would cut it). */
+.intro-world .intro-chip-line { max-width: 55%; line-height: 1.3; -webkit-line-clamp: 6; line-clamp: 6; text-overflow: clip; }
+.intro-world .intro-chip { padding-top: calc(var(--gap-group) + 29px + var(--sp-3, 7px)); padding-bottom: 4px; justify-content: flex-start; }
+.intro-world .intro-chip-go { right: 12px; bottom: 12px; }
+.intro-world img.intro-chip-render { position: absolute; top: 12px; left: auto; right: 8px; bottom: 36px; width: 40%; height: auto; max-height: none; aspect-ratio: auto; transform: none; object-fit: contain; object-position: 100% 100%; }
+/* HOME ROUND 11, short screens (1280x720; nyc-68: the cards stood over the status row and under the footer). This block comes last on purpose: the
+   rules above it had overridden the max-height media rules. The dock's foot clears the footer strip (47 + 11 = 58), the cards are 130 high, the
+   card's name stands beside its icon (not under it) so five lines of words fit, and the status row stands 11 over the cards. */
+@media (max-height: 760px) {
+  .intro-world { --dock-b: calc(var(--fxn-foot-h, 47px) + var(--gap-in)); --dock-gap: var(--gap-in); --card-h: 130px; }
+  .intro-world .intro-chip { padding-top: 25px; }   /* the card is 130 high here: the name stands beside the icon so five lines fit */
+  .intro-world .intro-chip-name { margin-left: calc(29px + var(--gap-in)); }
+  .intro-world .intro-chip-line { max-width: calc(100% - 66px); -webkit-line-clamp: 5; line-clamp: 5; }   /* the card is 215 wide here: a 113 px column */
+  .intro-world img.intro-chip-render { width: 36%; }
+}
+
+/* FLOW IN (owner 2026-11-12, one world): on the way back from /auth the 3D plays TOHOME for 1250 ms (js/pages/intro.js sets html.flow-in in the press's
+   own task, when the router mounts the home). Layer: app. Times from the press, measured 2026-11-13 at 1440x900:
+     0      TOHOME starts and the frame starts back to the hero's place (1250 ms)
+     0-300  the auth page's two plates leave (css/auth.css "html.flow-in .auth-gate")
+     0-450  the auth veil lifts (flow-veil-out below), so the ring's closing shows from its first frame. It was held 480 ms: the veil is a rule on
+            html:has(.auth-world), and the router keeps that page until its hide has run, though nothing of it moves
+     ~540   the router swaps the pages; the home's ground edge fades in (flow-edge-in) and its words, stats and cards wait (html.flow-hold, 500 ms)
+     ~600-1480  the home's parts fade in over the rest of the ring's close; TOHOME holds at about 1380
+   The veil lifts by an animation, not by the auth page's own transition: it must start while that page still stands and must not start again
+   when the page goes. 450 ms ends it just before the swap, where the home's own ::after (no picture since 2026-11-13: --city-sheet is none)
+   takes its place. The old flow-in-late (the city sheet's late fade) left with the sheet. Light only: nothing moves under the pointer */
+@keyframes flow-veil-out { to { opacity: 0; } }
+@keyframes flow-edge-in { from { opacity: 0; } }
+html.flow-in:has(.auth-world) .site-stage::after { animation: flow-veil-out .45s ease-out both; }
+html.flow-in[data-portal-ring] .site-stage::before { animation: flow-edge-in .7s ease-out both; }
+/* the page box has its own entrance animation, so it waits by opacity (html.flow-hold, 500 ms) and fades in over the rest of the ring's close */
+.intro-world { transition: opacity .88s ease-out; }
+html.flow-hold .intro-world { opacity: 0 !important; transition: none; }
+
+/* FLOW OUT (2026-11-13, one world): the way from the home to /auth. js/pages/intro.js arkLeave sets html.flow-out at the press for 1500 ms, starts the
+   frame's move to the middle (1250 ms) and holds the home 300 ms; js/pages/auth.js plays TOAUTH in the same task. Times from the press:
+     0-300     the home's words, stats and cards leave by opacity (before this they went in the press's own frame)
+     0-1250    the camera moves in, the ring opens into the arcs, the frame moves from the hero's place (x 265 at 1440) to the middle
+     ~500      the router swaps the pages (measured 450 to 590)
+     ~500-1250 the auth veil comes in (flow-veil-in, 750 ms from the swap): the world mutes while the camera moves
+     ~1200     the two plates arrive as the arcs settle (js/pages/auth.js PLATES_AT); TOAUTH holds at about 1370
+   BOTH ANIMATIONS START AT THE SWAP, NOT AT THE PRESS, and that is on purpose. The stage steps off and on again when the route lands
+   (js/ark/stage.js off(), then the auth page's showPortal), so its box goes and comes back and a CSS animation on its ::before or ::after starts
+   again there (measured: a veil started at the press read 0 again at the swap). :not([data-hero]) is true from the swap on (the home's arkDispose
+   takes data-hero away). The veil's rule also holds through "muted": taking the animation away there set the veil to 1 in one frame.
+   The frame's left edge: on the home the stage's ::before hides it under a ground fade (HOME ROUND 10 above: whole to 265 px, clear by 490 px).
+   That rule goes with the home, and the edge then stood as a hard line that slid across the left of the view for a second. The fade below is a
+   copy of that one gradient: it stands for 400 ms from the swap, while the frame's edge moves under its whole part, and leaves by opacity over
+   the next 400 ms, when the edge is within 50 px of the view's own edge. The veil stands over it (z-index 3) so the muted world dims it too */
+@keyframes flow-edge-out { 0%, 50% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes flow-veil-in { from { opacity: 0; } to { opacity: 1; } }
+html.flow-out .intro-world { opacity: 0 !important; transition: opacity .3s ease-in; }
+html.flow-out:not([data-hero]) .site-stage::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(90deg, hsl(var(--portal-ground)) 0, hsl(var(--portal-ground)) 265px, hsl(var(--portal-ground) / 0) 490px);
+  animation: flow-edge-out .8s ease-in-out both; }
+html.flow-out .site-stage::after { z-index: 3; }
+html[data-flow-at="mute"]:not([data-hero]):has(.auth-world:is([data-phase="arrive"], [data-phase="muted"])) .site-stage::after { animation: flow-veil-in .75s cubic-bezier(.65, 0, .35, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  html.flow-in .site-stage::after, html.flow-in .site-stage::before, html.flow-out .site-stage::before, html[data-flow-at="mute"]:has(.auth-world) .site-stage::after { animation: none !important; }
+  html.flow-hold .intro-world { opacity: 1 !important; }
+}
+
+/* HOME ROUND 14 (audit of nyc-131/132 against ref3). Layer: app. Home only. This block comes last on purpose: the rules above it set the same properties.
+   E. the stats: the value stands one step over its name (18 over 11, weight 400 for text), the row stands 6 down instead of 29 so 40 px of clear
+      ground sits between it and the cards (it was 17); the names stay 9 px under the platform's rim
+   F. the cards: the picture takes 52% of the card's width and stands centred vertically, the arrow (z-index 1) over its lower corner, a 1.5 px #8a9494
+      edge and the 11 px corner; the words sit over the picture's soft edge, never under it
+   G. law 73 (the complement is spent once per view): the nav's Initiate FXN ID is an outline pill here, like Get FXN Browser, and Enter FXN keeps the fill
+   H. the nav pills are --ctl-small (29) high with 11 at the sides; the words stay 18 */
+.intro-world .intro-status-value { font: 400 var(--fs-secondary)/1 var(--font-sans); }
+.intro-world .intro-status { top: 6px; }
+/* (the card's resting edge and corner left on 2026-11-13: the mech kit's card shell, js/ark/mech-map.js) */
+.intro-world .intro-chip-name, .intro-world .intro-chip-line { position: relative; z-index: 1; }
+.intro-world img.intro-chip-render { top: 50%; bottom: auto; right: 8px; width: 40%; height: auto; transform: translateY(-50%); object-fit: contain; object-position: 100% 50%; }   /* round 16: 40% (it was 50%) so the picture stays off the words at 1440 (Domains "name.", Deploy, PVA); the words keep 55% */
+.intro-world .intro-chip-go { z-index: 2; }
+/* (the outlined Initiate FXN ID of the home and /auth left on 2026-11-13: both pills are mech kit keys, js/ark/mech-map.js, and the kit draws them) */
+html[data-portal-ring] #scene .fxn-nav a:is(.fxn-nav-action, .fxn-nav-id), html:has(.auth-world) #scene .fxn-nav a:is(.fxn-nav-action, .fxn-nav-id) { height: var(--ctl-small); min-height: var(--ctl-small); padding: 0 var(--gap-in); }   /* the auth page too (audit 7): the pills changed size between home and auth, so "Sign In" moved 23 px; one world keeps one bar */
+@media (max-height: 760px) {
+  .intro-world .intro-status { top: 0; }
+  .intro-world .intro-chip { padding-top: var(--gap-group); }   /* Deploy's words stand 18 from the card's top edge (they stood 13) */
+  .intro-world img.intro-chip-render { width: 31%; }   /* the card is 215 wide here: the picture must not reach Domains' name */
+}
+
+/* HOME ROUND 17 (audit of nyc-164/165, home 76). Layer: app. Home only. This block comes last on purpose: the rules above it set the same properties.
+   1. the card picture takes about half the card (46%, 38% on short screens) because it measured 31-46% of the card against the reference's half
+   2. the cards end at the footer line plus one group gap (they stood 12 px over it), and the stats row moves down 7 so the gaps above the cards read about even */
+.intro-world { --dock-b: calc(var(--fxn-foot-h, 47px) + var(--gap-group)); }
+.intro-world .intro-status { top: 13px; }
+.intro-world img.intro-chip-render { width: 41%; right: 4px; }   /* 41, not 46: at 46 the box began 128 px into a 244 px card and Domains' "name." touched it (nyc-167) */
+@media (max-height: 760px) {
+  .intro-world .intro-status { top: 0; }
+  .intro-world img.intro-chip-render { width: 33%; }   /* 33, not 38: Deploy's 113 px column ends 131 px into a 215 px card, and the box must begin 9 px past it */
+}
+
+/* HOME, AUDIT MAC12 (Fable, 2026-11-13: home 66 at 1440, 62 at 1280). Layer: app. Home only. This block comes last on purpose: the rules above set the
+   same properties.
+   H1. the card picture fills about 55% of the card's width and 85% of its height and runs to the card's right and bottom edge, as in ref3-home.png
+       (it measured about 41% by 48%). The words (z-index 1) and the arrow (z-index 2) stand over it; the card's own overflow clips it to its corners.
+   H2. while no figure has a source the status row is one quiet line (js/pages/intro.js, HOME.LANDING.STATUS.NONE), at the row's own height.
+   H3. 1280x720: the gap from the scene to the row was 8 px and from the row to the cards 16 px. The cards give 12 px (130 to 118): 7 go to the row's
+       gap to the cards and 5 to the scene's gap to the row. Not the 20 asked: Deploy's line (the product kit's own words, five lines in a 113 px
+       column) needs the card's height, so its top room steps from 18 to 11 to keep every word whole. More room needs a shorter Deploy line in the kit */
+/* H1, AUDIT MAC17 (2026-11-13): the pictures had shrunk to 32-45% of the card's width (22-33% at 1280x720). Two causes, two fixes.
+   a. Each file was a 400 px square with clear room round the object, so `contain` drew the object at 68-100% of its box. The five files in
+      assets/home-cards/*.webp are now cut to the object's own box (every pixel with alpha over 8), so the object fills its box and stands on the
+      card's right and bottom edge. A new render must keep that framing: no clear margin round the object.
+   b. The two zones are derived from one number, the words' column (--chip-words). The picture takes 55% of the card (the reference) or, in a
+      narrower card, all that the column leaves; the column takes what a 55% picture leaves, never less than --chip-words. One gap (--chip-art-gap)
+      always stands between them, so words and picture cannot meet at any card width.
+   --chip-words is 110 px because Deploy's line (the product kit's words, 88 characters) takes five lines from 106 px up and six below (measured in
+   the FXN browser), and five lines are all the card's height holds; at 110 Domains' line also stays on one line.
+   Measured: the object is 44% of the card's width at 1440x900 and 36% at 1280x720, and 49-84% of its height. The reference's 55% needs a card over
+   300 px wide, or card lines that fit five lines in an 85 px column: Deploy and DAO's lines are too long for that.
+   2026-11-13 (AUDIT-12 fix 4): 128 px, 18 more. The kit's card frame took width from the column, and Deploy's sentence lost its last line
+   at 1440 and 1280; 18 px more sets it in four lines. The picture gives up the same 18 px (its width is derived from this number).
+   2026-11-13 (AUDIT-13 fix 7): 146 px, 18 more again. "record." still lost its lower half at 1440, and the card's frame is now 5 px */
+.intro-world .intro-chip { --chip-words: 146px; --chip-art-gap: var(--sp-3, 7px); }
+.intro-world img.intro-chip-render { top: auto; bottom: 0; right: 0; left: auto; width: min(55%, calc(100% - var(--gap-group) - var(--chip-words) - var(--chip-art-gap))); height: 85%; max-height: none; aspect-ratio: auto; transform: none; object-fit: contain; object-position: 100% 100%; }
+.intro-world .intro-chip-line { max-width: max(var(--chip-words), calc(45% - var(--chip-art-gap) - var(--sp-1, 2px))); }   /* 45% of the words' box less the gap is what a 55% picture leaves (the 2 px is the padding's share of that 55%) */
+/* v2 card pictures (fxn-3d, 2026-11-13): each is 488x332, the card's own shape, with the object already framed on the card's right side (x 44-98% of
+   the picture). So the picture covers the card from its bottom-right corner, scaled to 82% (78% on short screens) so the object starts just past
+   the words' column (--chip-words): measured on apps-v2 at 1440, the object's left edge lands at x 132 of 244 and the words end at x 128 */
+.intro-world img.intro-chip-render { width: 82%; height: 82%; bottom: var(--gap-in); object-fit: contain; object-position: 100% 100%; }   /* bottom 11 (audit mac20): the arrow chip covered the sign's last letter */
+@media (max-height: 760px) { .intro-world img.intro-chip-render { width: 72%; height: 88%; } }   /* 72 (audit mac20): at 78 the words ended 2 px from the DAO cubes and 5 px from Deploy's plates */
+.intro-world .intro-status.is-quiet { justify-content: center; align-items: center; }
+.intro-world .intro-status.is-quiet > .intro-status-none { flex: 0 1 auto; margin: 0; font: 400 var(--fs-secondary)/1.3 var(--font-sans); color: hsl(var(--text)); white-space: normal; text-align: center; }   /* --text, not --text-muted: muted measured 3.64:1 on the ground (audit mac17); body text needs 4.5:1 */
+@media (max-height: 760px) {
+  .intro-world { --card-h: 118px; --dock-gap: var(--gap-group); }
+  .intro-world .intro-chip { padding-top: var(--gap-in); }
+  /* (mac17: the picture's width and the words' column are no longer set here. The rule above derives both from --chip-words at every card width,
+     so in this 215 px card the column keeps 110 px and Deploy's words keep five lines) */
+  /* mac14 (2026-11-13): at 118 px the name stood beside the line icon and the words under the name ran over the icon (Domains, DAO, Radio, PVA).
+     The picture already names the card, so the small icon goes on short screens and the name and words start at the card's left padding */
+  .intro-world .intro-chip-mark { display: none; }
+  .intro-world .intro-chip-name { margin-left: 0; }
+}
+
+/* HOME, AUDIT-14 fix 6 (2026-11-13): the words have their own column again. Layer: app. Home only, last on purpose.
+   The defect: at 146 px the column ended at x 164 of the card's 235 px box (1440x900) and 164 of 205 (1280x720), but the picture's object began at
+   x 131 and 128, so "after reviewing" lay on Deploy's plate, "threshold and" on DAO's cubes and "radio and" on Radio's rings (4.2 against 1).
+   The fix derives the picture from the column, so the two cannot meet at any card width:
+   - each v2 picture holds its object from 44% to 98% of its own width (fxn-3d's framing, the block above), so the object starts at
+     (card - 0.56 x picture). The picture's width is (card - pad - words - gap) / 0.56, so the object starts one gap past the words' end.
+   - the column goes back to 110 px, where Deploy's 88 characters take five lines and Domains' line one. Five lines are 71.5 px (11 x 1.3 x 5):
+     1440x900: card 166 = frame 5 + band 7 + 154. The name starts 4 under the icon (18 + 29 + 4 = 51) and the foot pad is 0:
+       154 - 51 - 21.6 (the name) - 7 (the gap) = 74.4, room for five lines.
+       Words end at 18 + 110 = 128; the picture is (235 - 135) / 0.56 = 178 wide, 126 high (82%) holds 186, so 178 it is: the object starts
+       at 235 - 0.56 x 178 = 135, 7 past the words. The object is 96 px wide (it was about 100).
+     1280x720 (the short block): card 118 = 12 + 106. The pad is 11, the top 4, the gap 4, the foot 4: 106 - 4 - 4 - 21.6 - 4 = 72.4, five lines.
+       Words end at 11 + 110 = 121; the picture may be (205 - 128) / 0.56 = 138 wide and its 88% height (93) holds 137, so 137 it is: the
+       object starts at 205 - 0.56 x 137 = 128, 7 past the words, 74 px wide (as before).
+   No picture moved past the card's edge and no word was cut */
+.intro-world .intro-chip { --chip-words: 110px; --chip-pad: var(--gap-group); padding-top: calc(var(--gap-group) + 29px + var(--sp-2, 4px)); padding-bottom: 0; padding-left: var(--chip-pad); }
+.intro-world img.intro-chip-render { width: min(82%, calc((100% - var(--chip-pad) - var(--chip-words) - var(--chip-art-gap)) / .56)); }
+@media (max-height: 760px) {
+  .intro-world .intro-chip { --chip-pad: var(--gap-in); padding-top: var(--sp-2, 4px); padding-bottom: var(--sp-2, 4px); gap: var(--sp-2, 4px); }
+  .intro-world img.intro-chip-render { width: min(72%, calc((100% - var(--chip-pad) - var(--chip-words) - var(--chip-art-gap)) / .56)); }
+}
+
+/* ---------- THE LILAC HOME (owner, 2026-11-14: his home picture, sky, wall, paint tile and object sheet, "the images are ready for you to just
+   plug in"; "maybe update that to something better like a better green"). Home only for this first round (one first, then expand). Every colour
+   is a role: the ground and surfaces are the paint tile's lilac, the ink is a deep violet, the one action is a clear emerald with white words
+   (the picture's dull 161 39% 35% green replaced on his word). Layers, bottom to top: the sky (the scene's ground, assets/home-v2/sky.webp), the
+   3D frame, the wall with its open window (assets/home-v2/wall.webp, drawn by the page over the 3D, so the ring stands in the window), the words
+   and cards. The sky shows through the window once the 3D draws with a clear ground (fxn-3d ?bg=none, asked 2026-11-14); until then the 3D's
+   ground is this lilac. ---------- */
+/* EVERY WORLD PAGE WEARS IT (owner, 2026-11-14 late: "finish the site design"; the home's look on /auth, the twelve topic pages, Learn and the
+   pages that wear the home). The roles below were the home's alone for the first round; they are now the one palette of every page that stands
+   on the 3D world, so a page change never changes the bar's, the footer's or the ground's colour (law: the site is one 3D world). The dark teal
+   of THE PORTAL PALETTE above stays for the old plaza load screen only (#world-loader.plaza: it is not in this list).
+   THE LOAD BUFFER OF THE HOME takes the roles too (2026-11-15): html[data-first-route="home"] is set by js/bootstrap.js before the first paint, so the
+   small mark stands on the home's own ground (the buffer's rule in index.html reads --canvas and --text-strong) and no dark screen comes first */
+.intro-world, .topic-page, .learn-page, .auth-world, .home-wear, #scene:has(.intro-world, .topic-page, .learn-page, .auth-world, .home-wear), body:has(.account-page.home-wear) dialog.fxn-idv, html[data-first-route="home"] #world-loader.buffer {
+  --portal-ground: 270 45% 84%;
+  --canvas: var(--portal-ground);
+  --surface: 276 40% 88%; --raised: 276 45% 92%; --nested: 274 30% 78%; --overlay: 276 40% 90%; --depth: 274 30% 76%;
+  --text-strong: 268 40% 13%; --text: 268 28% 22%; --text-muted: 268 18% 34%; --text-faint: 268 12% 46%; --text-inverse: 0 0% 100%;
+  --primary: 156 70% 32%; --primary-500: 156 70% 32%; --primary-600: 156 70% 27%; --primary-400: 156 48% 44%; --primary-ink: 0 0% 100%;
+  --border-subtle: 270 25% 64%;
+}
+/* the sky is the ground of the two pages whose 3D draws on a clear ground (the home and /auth: one frame, fxn-3d ?bg=none), so it stands still
+   while the ring opens into the auth arcs. A topic's object is still drawn by the studio's older view, which clears its picture to one flat
+   colour, so those pages stand on the flat lilac ground until the object joins the one scene */
+#scene:has(.intro-world, .auth-world) { background: hsl(var(--portal-ground)) url("../assets/home-v2/sky.webp") center / cover no-repeat; }
+/* THE WALL PICTURE LEFT THE HOME (owner, 2026-11-15: "remove bg of the wall until we can import ours there"). The rule that drew
+   assets/home-v2/wall.webp over the 3D (.intro-world::before, the wall with its open window, named in the layer list above) is gone, so the file
+   is no longer fetched. The home's layers are now the sky, the 3D frame, the words and the cards. The owner's own wall comes in as 3D; nothing
+   stands in its place meanwhile. The picture file stays in assets/home-v2/, unused */
+/* the cards and panels: the owner's lilac paint tile, worn over the kit's frame */
+#scene .intro-world a.intro-chip { background-color: hsl(var(--surface)); background-image: url("../assets/home-v2/paint-lilac.webp"); background-size: 256px 256px; color: hsl(var(--text-strong)); }
+/* the mech kit on a light ground: its plates are mixed from --text-strong, so on lilac they came out dark. Here they take the lilac roles; the
+   kit sets its tokens on each part (:where), so they are set on the parts too. The dominant key and Initiate FXN ID are the emerald */
+:is(.intro-world, .topic-page, .learn-page, .auth-world, .home-wear, #scene:has(.intro-world, .topic-page, .learn-page, .auth-world, .home-wear) :is(.fxn-nav, .site-footer-strip)) [class*="mx-"] {
+  --mx-plate: hsl(276 42% 90%); --mx-plate-hi: hsl(276 50% 96%); --mx-plate-lo: hsl(274 28% 76%);
+  --mx-rail: hsl(270 22% 50%); --mx-rail-hi: hsl(270 24% 58%);
+  --mx-well: hsl(274 30% 82%); --mx-well-edge: hsl(270 20% 62%);
+  --mx-line: hsl(268 35% 24%); --mx-ink: hsl(var(--text-strong));
+}
+:is(.intro-world, .topic-page, .learn-page, .auth-world, .home-wear) .mx-key--dominant {
+  --mx-face: hsl(var(--primary)); --mx-plate-hi: hsl(var(--primary-400)); --mx-rail: hsl(156 70% 20%); --mx-ink: hsl(var(--primary-ink)); color: hsl(var(--primary-ink));
+}
+/* the picture has no eyebrow over the headline (it sat on the wall's vines) and no line in the cards (it ran under the objects): both stay in the
+   HTML for readers, out of sight */
+.intro-world .intro-portal-eyebrow, .intro-world .intro-chip-line { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* THE MIDDLE ROW (owner's home picture, 2026-11-14): FXN initiation (wide), the FXN chip, the network stats, on the lilac paint, between the
+   window's ledge and the five cards. The explore caption is not in the picture: it stays in the HTML, out of sight. Type on the scale only */
+/* the lower area's height is derived: the middle row is .74 of a card's height, then the row gap, then the five cards (no fixed numbers) */
+.intro-world { --mid-h: calc(var(--card-h) * .9); --dock-h: calc(var(--mid-h) + var(--dock-gap) + var(--card-h)); }
+@media (max-height: 760px) { .intro-world { --mid-h: calc(var(--card-h) * .78); } .intro-world .intro-mid { margin-bottom: var(--sp-3, 7px); } }
+.intro-world .intro-explore-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.intro-mid { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, .95fr) minmax(0, 1fr); gap: var(--gap-group, 18px); height: var(--mid-h); pointer-events: auto; }
+.intro-mid-card { position: relative; display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: var(--gap-group, 18px) var(--gap-group, 18px) var(--gap-group, 18px) var(--sp-6, 29px); box-sizing: border-box;
+  color: hsl(var(--text-strong)); text-decoration: none; }
+/* the paint on every card of the home, the five and the middle three alike */
+#scene .intro-world .intro-mid-card { background-color: hsl(var(--surface)); background-image: url("../assets/home-v2/paint-lilac.webp"); background-size: 256px 256px; }
+.intro-mid-tag { font: 500 var(--fs-tertiary, 11px)/1.2 var(--font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: hsl(var(--text-muted)); }
+.intro-mid-title { margin: var(--sp-2, 4px) 0; font: 700 var(--fs-primary, 29px)/1.1 var(--font-display); color: hsl(var(--text-strong)); }
+.intro-mid-line { margin: 0; font: 400 var(--fs-secondary, 18px)/1.35 var(--font-sans); color: hsl(var(--text)); max-width: calc(100% - 200px); }
+.intro-mid-go { position: absolute; right: var(--sp-6, 29px); bottom: var(--gap-group, 18px); display: inline-flex; align-items: center; gap: var(--sp-3, 7px);
+  font: 600 var(--fs-secondary, 18px)/1 var(--font-sans); color: hsl(var(--text-strong)); border-bottom: 2px solid currentColor; padding-bottom: 3px; }
+.intro-mid-go svg { width: 18px; height: 18px; }
+.intro-mid-init:is(:hover, :focus-visible) { border-color: hsl(var(--primary)); }
+.intro-mid-init:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 3px; }
+.intro-mid-art { align-items: center; padding: var(--sp-3, 7px); }
+.intro-mid-img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.intro-mid-stats-title { margin: 0 0 var(--sp-3, 7px); font: 700 var(--fs-secondary, 18px)/1.2 var(--font-display); }
+.intro-mid-list { display: grid; grid-template-columns: 1fr auto; margin: 0; font: 400 var(--fs-secondary, 18px)/1.5 var(--font-sans); }
+.intro-mid-list dt, .intro-mid-list dd { margin: 0; border-top: 1px solid hsl(var(--text-strong) / .25); }
+.intro-mid-list dd { text-align: right; font-weight: 600; }
+.intro-mid-wait { margin: var(--sp-2, 4px) 0 0; font: 400 var(--fs-tertiary, 11px)/1.3 var(--font-sans); color: hsl(var(--text-muted)); }
+@media (max-height: 760px) {
+  .intro-mid-card { padding: var(--sp-3, 7px) var(--gap-group, 18px); }
+  .intro-mid-title { font-size: var(--fs-secondary, 18px); }
+  .intro-mid-line, .intro-mid-go, .intro-mid-list { font-size: var(--fs-tertiary, 11px); }
+  .intro-mid-stats-title { font-size: var(--fs-tertiary, 11px); }
+}
+/* ONE DOMINANT ACTION PER VIEW (design law 73): on the home the emerald is Enter FXN alone; the bar's Initiate FXN ID is an inset key here, and
+   every inset key (See how it works, Get FXN Browser) is a light plate on the lilac, not the dark rail */
+#scene:has(.intro-world, .topic-page, .learn-page, .auth-world, .home-wear) .fxn-nav .fxn-nav-id.mx-key { --mx-face: var(--mx-plate); --mx-plate-hi: hsl(276 50% 96%); --mx-rail: hsl(270 22% 50%); --mx-ink: hsl(var(--text-strong)); color: hsl(var(--text-strong)); }
+:is(.intro-world, .topic-page, .learn-page, .auth-world, .home-wear, #scene:has(.intro-world, .topic-page, .learn-page, .auth-world, .home-wear) :is(.fxn-nav, .site-footer-strip)) .mx-key--inset { --mx-rail: hsl(274 30% 82%); --mx-rail-hi: hsl(276 42% 90%); color: hsl(var(--text-strong)); }
+/* the sky stands on the stage itself (css/motion.css .site-stage paints the ground colour under the 3D frame, over the scene's own ground), so with
+   the 3D on its clear ground (bg=none) the sky shows behind the ring, in the wall's window */
+#scene:has(.intro-world, .auth-world) .site-stage { background: hsl(var(--portal-ground)) url("../assets/home-v2/sky.webp") center / cover no-repeat; }

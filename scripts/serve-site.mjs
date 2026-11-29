@@ -99,6 +99,13 @@ export function assetPath(pathname) {
   return m ? '/' + m[1] : pathname;
 }
 
+async function portalPackFile(pathname) {
+  if (!pathname.startsWith('/fxn-3d/view/portal/')) return null;
+  const base = join(ENGINE, 'dist', 'portal'), f = join(base, normalize(decodeURIComponent(pathname.slice('/fxn-3d/view/portal/'.length))));
+  if (!f.startsWith(base + sep)) return null;
+  try { const s = await stat(f); return s.isFile() ? f : null; } catch { return null; }
+}
+
 async function fileFor(pathname) {
   /* an engine file: exactly the derived closure, matched as a whole path, so no other file of fxn-3d is reachable */
   if (pathname.startsWith('/fxn-3d/')) {
@@ -156,9 +163,12 @@ createServer(async (req, res) => {
     }
     if (PRIVATE.test(pathname)) { res.writeHead(404).end('Not found'); return; }
     /* the private files 404 first, so /admin.html never becomes a working /admin */
-    const clean = (req.method === 'GET' || req.method === 'HEAD') ? cleanPath(pathname) : null;
+    /* THE PORTAL PACK (2026-11-14): /fxn-3d/view/portal/<path> is fxn-3d's built dist/portal/<path>, the same address the deploy cut serves it at
+       (js/ark/stage.js PORTAL_PACK). Its page keeps its .html (the pack's own links name it so): no clean-path redirect here */
+    const packFile = await portalPackFile(pathname);
+    const clean = !packFile && (req.method === 'GET' || req.method === 'HEAD') ? cleanPath(pathname) : null;
     if (clean !== null) { res.writeHead(301, { location: clean + url.search, 'cache-control': 'no-store' }).end(); return; }
-    let file = pathname === '/' ? join(ROOT, 'index.html') : await fileFor(pathname);
+    let file = packFile || (pathname === '/' ? join(ROOT, 'index.html') : await fileFor(pathname));
     if (!file) file = await fileFor(assetPath(pathname));
     /* a folder's own page at the folder's clean address (/gateway -> gateway/index.html) */
     if (!file && !extname(pathname) && !PRIVATE.test(pathname + '/index.html')) file = await fileFor(pathname + '/index.html');

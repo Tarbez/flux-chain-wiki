@@ -160,10 +160,22 @@ var ArkTopics = (function () {
   function escAttr(text) { return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/ /g, '&nbsp;').replace(/"/g, '&quot;'); }
   function fromHTML(html) { var t = document.createElement('template'); t.innerHTML = html; return t.content.firstChild; }
   function iconHTML(name) { return '<svg viewBox="0 0 24 24" class="intro-icon" aria-hidden="true"><path d="' + escAttr(ICONS[name] || '') + '"></path></svg>'; }
+  /* a feature item's icon is the mech kit's hub holding the kit's glyph (sheet 02; 2026-11-13, AUDIT-13 fix 4). GLYPH_OF names the kit glyph
+     for each of the site's icon names; an icon with no kit glyph keeps the site's line icon */
+  var GLYPH_OF = { send: 'share', receive: 'download', bolt: 'activity', cube: 'package', layers: 'stack', nodes: 'machine', people: 'user' };
+  function featureIconHTML(name) {
+    return GLYPH_OF[name] ? '<span class="intro-feature-hub mx-hub" aria-hidden="true"><span class="mx-glyph mx-glyph--' + GLYPH_OF[name] + '"></span></span>' : iconHTML(name);
+  }
+  /* a figure's icon in the bar: the kit's glyph where one exists (AUDIT-14 fix 8: the four figure icons were thin outlines). It keeps the
+     .intro-icon class, so the bar's sheets size and colour it as they did the line icon */
+  function figureIcon(name) {
+    return GLYPH_OF[name] ? fromHTML('<span class="intro-icon mx-glyph mx-glyph--' + GLYPH_OF[name] + '" aria-hidden="true"></span>') : lineIcon(name);
+  }
+  /* the items are parted by the kit's seam, a node of its own between two items (AUDIT-14 fix 8: the 1 px border-left was the old look) */
   function featuresHTML(items) {
     return '<ul class="intro-features">' + items.map(function (f) {
-      return '<li class="intro-feature">' + iconHTML(f.icon) + '<b class="intro-feature-name">' + esc(f.name) + '</b><span class="intro-feature-line">' + esc(f.line) + '</span></li>';
-    }).join('') + '</ul>';
+      return '<li class="intro-feature">' + featureIconHTML(f.icon) + '<b class="intro-feature-name">' + esc(f.name) + '</b><span class="intro-feature-line">' + esc(f.line) + '</span></li>';
+    }).join('<li class="intro-feature-seam mx-seam" aria-hidden="true"></li>') + '</ul>';
   }
   /* which words the hero shows, by their HOME.LANDING role. read(role) answers a role's words (the page: ArkCopy; the build: the manifest file) */
   function heroSpec(read, href) {
@@ -193,7 +205,7 @@ var ArkTopics = (function () {
     first.append(dot, el('span', '', lead.text)); bar.appendChild(first);
     items.forEach(function (f) {
       var item = el('p', 'intro-status-item'), value = el('b', 'intro-status-value', f.value == null || f.value === '' ? none : String(f.value));
-      if (f.icon) item.appendChild(lineIcon(f.icon));
+      if (f.icon) item.appendChild(figureIcon(f.icon));
       if (f.id) value.dataset.status = f.id;
       item.append(el('span', 'intro-status-name', f.name), value); bar.appendChild(item);
     });

@@ -1,0 +1,31 @@
+/* PARKED 2026-11-13: the .auth-idcard rules. Verbatim blocks from css/auth.css. See README.md. */
+/* ---- css/auth.css lines 24-34 (as of 2026-11-13, before parking) ---- */
+/* the FXN ID card (js/ark/fxn-id-card/, the fxn-3d card FXN Browser shows; js/pages/auth.js emitCard). It replaced the world's own
+   card (js/world2/world2-host.mjs NO_MESH_CARD) and stands where that card stood, on the world's ground, with no plate of its own:
+   blank until you start making an FXN ID, then built step by step. Its box sits at the stage's right, so the close steps frame
+   their plates beside the words, not under them. 16:9, near FXN Browser's stage. The card's glow takes the theme's --primary
+   (js/ark/fxn-id-card/fxn-id-card.css, HOST). */
+.auth-idcard { position: absolute; right: 0; top: 50%; width: min(100%, 700px); aspect-ratio: 16 / 9; transform: translateY(-50%); }
+.auth-idcard[hidden] { display: none; }
+/* 2026-11-11: the blank card (a grey slab with nothing on it) stood mid-screen in every state that has no FXN ID to show. It is hidden until
+   there is one: while Initiate FXN ID builds it (create, words, saved) and with an FXN ID open (connected, offline). By the page's own
+   data-state (js/pages/auth.js paint), so no logic changed; the card keeps its box, so it is the right size the moment it shows. */
+.auth-world:not([data-state="create"], [data-state="words"], [data-state="saved"], [data-state="connected"], [data-state="offline"]) .auth-idcard { visibility: hidden; }
+
+/* ---- css/auth.css lines 320-320 (as of 2026-11-13, before parking) ---- */
+  .auth-idcard { right: 16px; width: calc(100% - 32px); max-height: calc(100% - 16px); }
+
+/* ---- css/auth.css lines 359-361 (as of 2026-11-13, before parking) ---- */
+  /* THE GROUND (owner, 2026-11-11: the old 3D world is parked, js/ark/world-parked.js). Nothing is drawn behind this page any more (the coral
+     cubes and glass panels left with that world), so the page stands on the home's one dark canvas. The veil that dimmed the world under the
+     words has nothing to dim and steps out. The FXN ID card (.auth-idcard, fxn-3d) still builds in its place during Initiate FXN ID */
+
+/* ---- css/auth.css lines 889-889 (as of 2026-11-13, before parking) ---- */
+  html[data-stage-on] .auth-world[data-flow="forge"] .auth-idcard { visibility: hidden; }
+
+/* ---- css/auth.css lines 913-916 (as of 2026-11-13, before parking) ---- */
+  /* the forge's side: once the frame holds a forge stage (data-forge="held"), the FXN ID card the forge replaces steps out, and the veil that
+     mutes the world stays on the panel's side only, fading out over 29% of the view past the panel's edge. With no stage held, nothing here
+     applies. The mask's black and transparent are its "keep" and "cut", never a colour on the screen */
+  .auth-world.hud-auth[data-flow="forge"][data-forge="held"] .auth-idcard { visibility: hidden; }
+

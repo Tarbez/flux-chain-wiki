@@ -425,7 +425,71 @@ function toFxnScale(bytes, out) {
 function minifyBlocksCss(source, version) {
   const esbuild = require('esbuild');
   const css = esbuild.transformSync(source, { loader: 'css', minify: true, legalComments: 'none' }).code;
-  return '/* @fxn/ui@' + version + ' ' + ARK_BLOCKS_CSS_SOURCE + ', minified by scripts/build-ark-vendor.cjs, sizes on the FXN type scale, SDK tokens read bare. Do not edit; styles live in ark-ui blocks/styles.ts. */\n' + bareSdkVars(toFxnScale(css, 'ark-blocks.css'));
+  return '/* @fxn/ui@' + version + ' ' + ARK_BLOCKS_CSS_SOURCE + ', minified by scripts/build-ark-vendor.cjs, sizes on the FXN type scale, SDK tokens read bare, the paint of every Ark class the mech map dresses left out. Do not edit; styles live in ark-ui blocks/styles.ts. */\n' + leaveOutKitPaint(bareSdkVars(toFxnScale(css, 'ark-blocks.css')));
+}
+
+/* THE MECH KIT DRESSES SOME ARK PARTS (2026-11-13). js/ark/mech-map.js gives Ark's button, field control and confirm panel the kit's parts
+   (assets/kit/defxn-mech.css), whose paint is drawn at no weight; Ark's own rules for those classes are class weight and would win. So the
+   paint of every rule whose subject is such a class leaves this file (never load old work next to new): its ground, edge, corner, shadow, ink,
+   transform and filter. Place, size, type and focus outline stay Ark's. The classes are FOUND in the map (each row that starts with an Ark
+   class), never listed here, so a new Ark row is covered on the next build. */
+const KIT_PAINT = /^(?:background(?:-color|-image)?|border(?:-(?:top|right|bottom|left))?(?:-(?:color|style|width))?|border-radius|box-shadow|color|transform|filter)$/;
+function mechMappedArkClasses() {
+  const map = fs.readFileSync(path.join(ROOT, 'js', 'ark', 'mech-map.js'), 'utf8');
+  const rows = [...map.matchAll(/\[\s*'([^']+)'\s*,\s*'mx-[^']*'\s*\]/g)].map((m) => m[1]);
+  if (!rows.length) throw new Error('js/ark/mech-map.js holds no [selector, kit classes] rows. Needed: the mech map, to know which Ark classes the kit dresses. Remedy: restore the ROWS table.');
+  const found = new Set();
+  for (const row of rows) for (const part of row.split(',')) { const m = /^\s*\.(ark-[\w-]+)/.exec(part); if (m) found.add(m[1]); }
+  return [...found];
+}
+function splitTop(text, ch) {   /* split on ch outside (), [] and quotes */
+  const out = []; let depth = 0, quote = '', start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quote) { if (c === '\\') i++; else if (c === quote) quote = ''; continue; }
+    if (c === '"' || c === "'") quote = c; else if (c === '(' || c === '[') depth++; else if (c === ')' || c === ']') depth--;
+    else if (c === ch && depth === 0) { out.push(text.slice(start, i)); start = i + 1; }
+  }
+  out.push(text.slice(start)); return out;
+}
+function leaveOutKitPaint(css) {
+  const classes = mechMappedArkClasses();
+  /* a rule's subject is dressed when its last compound names a mapped class, or when it names no class at all and an earlier compound
+     names one: `.ark-table__table th` and `.ark-steps [data-state=done]:before` paint the insides of a dressed part, which the kit draws
+     (2026-11-13: the table's cells and the steps' posts kept Ark's lines under the kit's) */
+  const named = (part) => classes.some((c) => new RegExp('\\.' + c + '(?![\\w-])').test(part));
+  const subject = (sel) => {
+    const parts = sel.replace(/::?[\w-]+(\([^)]*\))?/g, (p) => (/^::/.test(p) ? '\u0000' : p)).split(/[\s>+~]+/).filter(Boolean);
+    const last = parts[parts.length - 1] || '';
+    if (last.includes('\u0000')) return false;
+    if (named(last)) return true;
+    return !/\.[\w-]/.test(last.replace(/:(?:not|is|where|has)\([^)]*\)/g, '')) && parts.slice(0, -1).some(named);
+  };
+  const walk = (text) => {
+    let out = '', i = 0;
+    while (i < text.length) {
+      const open = text.indexOf('{', i);
+      if (open < 0) { out += text.slice(i); break; }
+      const head = text.slice(i, open);
+      let depth = 1, j = open + 1, quote = '';
+      for (; j < text.length && depth; j++) { const c = text[j]; if (quote) { if (c === '\\') j++; else if (c === quote) quote = ''; } else if (c === '"' || c === "'") quote = c; else if (c === '{') depth++; else if (c === '}') depth--; }
+      const body = text.slice(open + 1, j - 1);
+      if (/^\s*@(media|supports|container|layer)\b/.test(head)) out += head + '{' + walk(body) + '}';
+      else if (/^\s*@/.test(head)) out += head + '{' + body + '}';
+      else {
+        const sels = splitTop(head, ','), mapped = sels.filter(subject), rest = sels.filter((s) => !subject(s));
+        if (!mapped.length) out += head + '{' + body + '}';
+        else {
+          if (rest.length) out += rest.join(',') + '{' + body + '}';
+          const kept = splitTop(body, ';').filter((d) => { const name = d.split(':')[0].trim().toLowerCase(); return name && !KIT_PAINT.test(name); });
+          if (kept.length) out += mapped.join(',') + '{' + kept.join(';') + '}';
+        }
+      }
+      i = j;
+    }
+    return out;
+  };
+  return walk(css);
 }
 
 // The public kit leaves out what no block uses (the createArkUI runtime, the popover and toggle

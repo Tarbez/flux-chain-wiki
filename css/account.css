@@ -53,7 +53,7 @@
 #scene .account-map-route-main { stroke:hsl(var(--primary-200)); }
 #scene .account-map-node { fill:hsl(var(--canvas)); stroke:hsl(var(--text-faint)); stroke-width:1; vector-effect:non-scaling-stroke; }
 #scene .account-map-origin { fill:hsl(var(--primary-100)); stroke:hsl(var(--primary)); stroke-width:1; vector-effect:non-scaling-stroke; }
-#scene .account-map text { fill:hsl(var(--text-faint)); font:500 var(--fs-tertiary)/1 var(--font-mono,ui-monospace,monospace); letter-spacing:.08em; }
+#scene .account-map text { fill:hsl(var(--text-faint)); font:500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing:.08em; }
 #scene .account-map .account-map-you { fill:hsl(var(--text-strong)); }
 #scene .account-identity { display:grid; gap:var(--sp-4); max-width:560px; margin-top:var(--sp-5); }
 /* your FXN ID (js/pages/account.js "your FXN ID"; js/ark/fxn-id-card/): the fxn-3d card at its Master ID pose, leaning toward the
@@ -69,7 +69,7 @@
 #scene .account-nft { display:grid; grid-template-columns:minmax(0,min(360px,40vh,calc(100% - 210px))) minmax(190px,1fr); gap:var(--sp-5); align-items:end; max-width:560px; margin:var(--sp-3) 0 0; }
 #scene .account-nft-art { min-width:0; }
 #scene .account-nft-side { display:grid; gap:var(--sp-4); align-content:end; min-width:0; }
-#scene .account-nft-kicker { margin:0; color:hsl(var(--text-muted)); font:500 var(--fs-tertiary)/1.4 var(--font-mono,monospace); letter-spacing:.1em; text-transform:uppercase; }
+#scene .account-nft-kicker { margin:0; color:hsl(var(--text-muted)); font:500 var(--fs-tertiary)/1.4 var(--font-mono); letter-spacing:.1em; text-transform:uppercase; }
 #scene .account-nft-note { margin:0; color:hsl(var(--text-muted)); font-size:var(--fs-tertiary); line-height:1.45; }
 
 /* ---- the card (right) ----------------------------------------------------------------------- */
@@ -78,7 +78,7 @@
 #scene .account-session [data-account-notices] { display:grid; gap:var(--sp-4); }
 #scene .account-session [data-account-notices]:empty { display:none; }
 #scene .account-cms { display:grid; gap:var(--sp-3); padding-top:var(--sp-4); border-top:1px solid var(--account-rule); }
-#scene .account-hint { margin:0; color:var(--account-muted); font:400 var(--fs-tertiary)/1.5 var(--font-sans,"Albert Sans",sans-serif); }
+#scene .account-hint { margin:0; color:var(--account-muted); font:400 var(--fs-tertiary)/1.5 var(--font-sans); }
 #scene .account-wallet, #scene .account-keys, #scene .account-mesh, #scene .account-live, #scene .account-contacts [data-contacts-view="list"] { display:grid; gap:var(--sp-5); align-content:start; }
 #scene .account-mesh-detail { padding-top:var(--sp-4); border-top:1px solid var(--account-rule); }
 
@@ -86,57 +86,57 @@
 #scene .account-page :is([data-account-auth],.account-contacts-form) button {
   min-height:38px; padding:var(--sp-3) var(--sp-4); border:0; border-radius:8px;
   background:hsl(var(--reference-100)); color:hsl(var(--reference-700));
-  font:600 var(--fs-tertiary)/1.2 var(--font-sans,"Albert Sans",sans-serif); letter-spacing:0; text-transform:none; cursor:pointer;
+  font:600 var(--fs-tertiary)/1.2 var(--font-sans); letter-spacing:0; text-transform:none; cursor:pointer;
 }
 #scene .account-page :is([data-account-auth],.account-contacts-form) button:hover { background:hsl(var(--reference-200)); }
 #scene .account-page :is(button,input,a,summary):focus-visible { outline:2px solid hsl(var(--reference)); outline-offset:3px; }
 #scene .account-page :is([data-account-auth],.account-contacts-form) button:disabled { cursor:not-allowed; opacity:.42; }
 #scene .account-page [data-ark-auth="panel"] { display:grid; gap:var(--sp-4); }
 #scene .account-page [data-ark-auth="heading"] { display:none; }
-#scene .account-page [data-ark-auth="hint"],
-#scene .account-page [data-ark-auth="notice"] { margin:0; color:var(--account-muted); font:400 var(--fs-tertiary)/1.5 var(--font-sans,"Albert Sans",sans-serif); }
+#scene .account-page [data-ark-auth="hint"] { margin:0; color:var(--account-muted); font:400 var(--fs-tertiary)/1.5 var(--font-sans); }
+/* the notice is the mech kit's callout (js/ark/mech-map.js; its error mark is the kit's danger role): its own ink left on 2026-11-13 */
+#scene .account-page [data-ark-auth="notice"] { margin:0; font:400 var(--fs-tertiary)/1.5 var(--font-sans); }
 #scene [data-session="verified-local"] [data-ark-auth="body"]>:is(h2,p,dl) { display:none; }
 #scene .account-page [data-ark-auth="rows"] { display:grid; gap:var(--sp-3); margin:var(--sp-3) 0; }
 #scene .account-page [data-ark-auth="rows"]>div { display:grid; gap:var(--sp-2); }
-#scene .account-page [data-ark-auth="rows"] dt { color:hsl(var(--text-muted)); font:500 var(--fs-tertiary)/1.4 var(--font-mono,monospace); }
-#scene .account-page [data-ark-auth="rows"] dd { margin:0; overflow-wrap:anywhere; font:400 var(--fs-tertiary)/1.5 var(--font-sans,"Albert Sans",sans-serif); }
+#scene .account-page [data-ark-auth="rows"] dt { color:hsl(var(--text-muted)); font:500 var(--fs-tertiary)/1.4 var(--font-mono); }
+#scene .account-page [data-ark-auth="rows"] dd { margin:0; overflow-wrap:anywhere; font:400 var(--fs-tertiary)/1.5 var(--font-sans); }
 #scene .account-page [data-ark-auth="form"] { display:grid; gap:var(--sp-4); }
-#scene .account-page [data-ark-auth="form"] label { display:grid; gap:var(--sp-3); color:hsl(var(--text-strong)); font:600 var(--fs-tertiary)/1.4 var(--font-sans,"Albert Sans",sans-serif); }
+#scene .account-page [data-ark-auth="form"] label { display:grid; gap:var(--sp-3); color:hsl(var(--text-strong)); font:600 var(--fs-tertiary)/1.4 var(--font-sans); }
 #scene .account-page [data-ark-auth="actions"] { display:flex; flex-wrap:wrap; gap:var(--sp-3); }
-#scene .account-page [data-ark-auth="notice"][data-tone="error"] { color:hsl(var(--danger)); }
-#scene .account-page [data-account-auth] button[data-kind="primary"] { width:100%; min-height:52px; justify-content:center; padding:var(--sp-4) var(--sp-5); border-radius:4px; font-size:var(--fs-tertiary); }
+/* the panel's buttons and fields are mech kit keys and field shells (js/ark/mech-map.js): their edge, corner, ground and ink left on
+   2026-11-13; place and size stay */
+#scene .account-page [data-account-auth] button[data-kind="primary"] { width:100%; min-height:52px; justify-content:center; padding:var(--sp-4) var(--sp-5); }
 #scene .account-page :is([data-ark-auth="form"] input,.account-contacts-form input,.account-secret input,[data-account-create] select) {
   width:100%; min-height:40px; box-sizing:border-box; padding:var(--sp-4) var(--sp-4);
-  border:1px solid hsl(var(--border-default)); border-radius:2px;
-  background:hsl(var(--canvas) / .72); color:hsl(var(--text-strong)); font:400 var(--fs-tertiary)/1.4 var(--font-mono,ui-monospace,monospace);
 }
 #scene .account-page [data-session="remembered"] [data-ark-auth="rows"] { display:none; }
 
 /* wallet: the send form's wrapper and the network options (mounted by js/ark/dense-wire-wallet.mjs) */
 #scene .account-wallet-form { display:grid; gap:var(--sp-4); }
 #scene .account-wallet-network { display:flex; align-items:flex-start; gap:var(--sp-4); }
-#scene .account-wallet-network-label { color:hsl(var(--text-muted)); font:500 var(--fs-tertiary)/1.4 var(--font-mono,monospace); letter-spacing:.06em; text-transform:uppercase; padding-top:var(--sp-3); }
+#scene .account-wallet-network-label { color:hsl(var(--text-muted)); font:500 var(--fs-tertiary)/1.4 var(--font-mono); letter-spacing:.06em; text-transform:uppercase; padding-top:var(--sp-3); }
 /* The option buttons themselves (.network-options/.network-option) are styled once, site-wide, in
    css/navigation.css -- shared with the site-nav chain popover's own mount of this same control. */
 #scene .account-wallet-network .network-options { min-width:160px; }
 
 /* contacts: the group headings (the lists are Ark's) */
 #scene .account-contacts-lists { display:grid; gap:var(--sp-5); }
-#scene .account-contacts h3, #scene .account-keys h3 { margin:0 0 var(--sp-3); color:hsl(var(--text-muted)); font:500 var(--fs-tertiary)/1.4 var(--font-mono,monospace); letter-spacing:.06em; text-transform:uppercase; }
+#scene .account-contacts h3, #scene .account-keys h3 { margin:0 0 var(--sp-3); color:hsl(var(--text-muted)); font:500 var(--fs-tertiary)/1.4 var(--font-mono); letter-spacing:.06em; text-transform:uppercase; }
 #scene .account-contacts-lists h3 b { margin-left:var(--sp-2); color:hsl(var(--text-strong)); font-weight:600; }
 /* the Auth Kit create wizard keeps this form class for its own layout */
 #scene .account-contacts-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--sp-3); align-items:end; }
-#scene .account-contacts-form label { grid-column:1/-1; color:hsl(var(--text-muted)); font:500 var(--fs-tertiary)/1.4 var(--font-mono,monospace); letter-spacing:.06em; text-transform:uppercase; }
+#scene .account-contacts-form label { grid-column:1/-1; color:hsl(var(--text-muted)); font:500 var(--fs-tertiary)/1.4 var(--font-mono); letter-spacing:.06em; text-transform:uppercase; }
 #scene .account-contact-detail { display:grid; align-content:start; gap:var(--sp-4); }
 #scene .account-contact-detail header { display:flex; align-items:center; gap:var(--sp-4); }
-#scene .account-contact-avatar { display:grid; place-items:center; flex:0 0 48px; width:48px; height:48px; border:1px solid hsl(var(--border-strong)); border-radius:50%; background:hsl(var(--surface)); color:hsl(var(--text-strong)); font:500 var(--fs-tertiary)/1 var(--font-mono,monospace); }
-#scene .account-contact-detail h2 { margin:0; color:hsl(var(--text-strong)); font:500 var(--fs-primary)/1.15 var(--font-sans,"Albert Sans",sans-serif); letter-spacing:-.03em; }
-#scene .account-contact-detail header span { color:hsl(var(--text-muted)); font:500 var(--fs-tertiary)/1.4 var(--font-mono,monospace); text-transform:uppercase; }
-#scene .account-contact-detail>p { margin:0; color:var(--account-muted); font:400 var(--fs-tertiary)/1.55 var(--font-sans,"Albert Sans",sans-serif); }
+#scene .account-contact-avatar { display:grid; place-items:center; flex:0 0 48px; width:48px; height:48px; border:1px solid hsl(var(--border-strong)); border-radius:50%; background:hsl(var(--surface)); color:hsl(var(--text-strong)); font:500 var(--fs-tertiary)/1 var(--font-mono); }
+#scene .account-contact-detail h2 { margin:0; color:hsl(var(--text-strong)); font:500 var(--fs-primary)/1.15 var(--font-sans); letter-spacing:-.03em; }
+#scene .account-contact-detail header span { color:hsl(var(--text-muted)); font:500 var(--fs-tertiary)/1.4 var(--font-mono); text-transform:uppercase; }
+#scene .account-contact-detail>p { margin:0; color:var(--account-muted); font:400 var(--fs-tertiary)/1.55 var(--font-sans); }
 
 /* signing keys: the PIN and password pair (Ark's field has no password kind) */
 #scene .account-secret { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--sp-4); }
-#scene .account-secret label { display:grid; gap:var(--sp-3); color:hsl(var(--text-muted)); font:500 var(--fs-tertiary)/1.4 var(--font-mono,monospace); letter-spacing:.06em; text-transform:uppercase; }
+#scene .account-secret label { display:grid; gap:var(--sp-3); color:hsl(var(--text-muted)); font:500 var(--fs-tertiary)/1.4 var(--font-mono); letter-spacing:.06em; text-transform:uppercase; }
 
 /* ---- the glance rail (bottom): Ark's interactive stats, then the way to the explorer -------------- */
 #scene .account-rail { display:grid; gap:var(--sp-4); padding-top:var(--sp-5); border-top:1px solid var(--account-rule); }
@@ -148,7 +148,7 @@
   display:grid; grid-template-columns:repeat(3,1fr); gap:var(--sp-3); list-style:none; margin:var(--sp-4) 0; padding:var(--sp-4);
   border:1px solid hsl(var(--border-default)); background:hsl(var(--canvas) / .72);
 }
-#scene .auth-word-grid li { display:flex; align-items:baseline; gap:var(--sp-2); font:400 var(--fs-tertiary)/1.4 var(--font-mono,ui-monospace,monospace); }
+#scene .auth-word-grid li { display:flex; align-items:baseline; gap:var(--sp-2); font:400 var(--fs-tertiary)/1.4 var(--font-mono); }
 #scene .auth-word-grid li small { color:hsl(var(--text-muted)); min-width:1.4em; }
 #scene .auth-word-grid li strong { color:hsl(var(--text-strong)); }
 @media(max-width:620px) { #scene .auth-word-grid { grid-template-columns:repeat(2,1fr); } }
@@ -201,13 +201,10 @@ html[data-world="on"] #scene .account-card { align-self:stretch; max-width:none;
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) { .account-locked { background:hsl(var(--canvas) / .94); } }
 /* the block page caps its children at 1000px with an id-strength selector; the card is narrower */
 #scene .ark-page.ark-block-page.account-page--locked > .account-locked { max-width:520px; }
-.account-locked-mark {
-  display:grid; place-items:center; width:47px; height:47px; border:1px solid hsl(var(--primary-400)); border-radius:4px;
-  color:hsl(var(--primary)); background:hsl(var(--primary-100));
-}
-.account-locked-mark svg { width:22px; height:22px; }
-.account-locked-eyebrow { margin:var(--sp-3) 0 0; font:600 var(--fs-tertiary)/1.4 var(--font-mono, monospace); letter-spacing:.22em; text-transform:uppercase; color:hsl(var(--text-muted)); }
-.account-locked-title { margin:0; font:800 var(--fs-hero)/1.02 var(--font-display, var(--font-sans)); letter-spacing:-.03em; color:hsl(var(--text-strong)); }
+/* the lock mark is the mech kit's hub holding the kit's lock glyph (js/ark/mech-map.js; the page writes the glyph); css/mech-map.css sets its
+   size. Its old thin edge, faint fill and outline lock left on 2026-11-13 */
+/* the tag is the kit's role tag (js/ark/mech-map.js): its ink is the kit's */
+.account-locked-eyebrow { margin:var(--sp-3) 0 0; font:600 var(--fs-tertiary)/1.4 var(--font-mono); letter-spacing:.22em; text-transform:uppercase; }.account-locked-title { margin:0; font:800 var(--fs-hero)/1.02 var(--font-display, var(--font-sans)); letter-spacing:-.03em; color:hsl(var(--text-strong)); }
 .account-locked-lede { margin:0 0 var(--sp-4); max-width:31em; font-size:var(--fs-secondary); line-height:1.5; color:hsl(var(--text)); }
 @media (max-width:520px) { .account-locked { padding:var(--sp-6) var(--sp-5) var(--sp-6); } .account-locked-title { font-size:var(--fs-primary); } }
 
@@ -241,7 +238,9 @@ html[data-world="on"] #scene .account-card { align-self:stretch; max-width:none;
   #scene .account-page.home-wear #account-headline { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; margin: 0; padding: 0; border: 0; background: none; }
   #scene .account-page.home-wear #account-headline .intro-portal-eyebrow { margin: 0 0 29px; }
   /* the name is data, not a sentence: a Public ID name ("2wy5t2zxiyctxc.fxn") broke mid-word at 47 (seen), so it stands at 29, two lines at most */
-  #scene .account-page.home-wear #account-title { max-width: 100%; margin: 0 0 18px; font-size: var(--fs-primary); line-height: 1.1; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  /* .hud-account: the OPEN account only. Without it this rule also caught the locked page's headline (it carries the same id), so "Your account
+     is locked." stood at 29 on a wide view while Download and Not found set theirs at 47 (seen at 1440x900 and 1280x720, 2026-11-11) */
+  #scene .account-page.hud-account.home-wear #account-title { max-width: 100%; margin: 0 0 18px; font-size: var(--fs-primary); line-height: 1.1; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   #scene .account-page.home-wear #account-headline .intro-portal-line { margin: 0 0 18px; max-width: 30em; }
   #scene .account-page.home-wear .ark-hero__meta { display: flex; flex-wrap: wrap; gap: 8px 29px; margin: 0; padding: 0; border: 0; }
   #scene .account-page.home-wear .ark-hero__meta dt { font: 500 var(--fs-tertiary)/1.4 var(--font-mono); letter-spacing: .2em; text-transform: uppercase; color: hsl(var(--text-faint, var(--text-muted))); }
@@ -258,13 +257,10 @@ html[data-world="on"] #scene .account-card { align-self:stretch; max-width:none;
   /* order: 0 -- the HUD's tab row is ordered after the body on a page that wears the home (Download's column); here it leads its view (seen: it stood under the open view) */
   #scene .account-page.home-wear .account-card .ark-tabs__list { order: 0; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; padding: 0; border: 0; }
   /* the sign-in panel's own buttons in the Session view (Sign out): the outlined second button, not the older blue fill */
-  #scene .account-page.home-wear :is([data-account-auth], .account-contacts-form) button { min-height: 40px; border: 1px solid hsl(var(--text-strong) / .28); border-radius: var(--dx-radius, 8px); background: none; color: hsl(var(--text-strong)); }
-  #scene .account-page.home-wear :is([data-account-auth], .account-contacts-form) button:hover { border-color: hsl(var(--text-strong)); background: hsl(var(--text-strong) / .06); }
-  #scene .account-page.home-wear .account-card .ark-tabs__trigger { display: inline-flex; align-items: center; min-height: 40px; padding: 0 11px; border: 1px solid hsl(var(--text-strong) / .12); border-radius: 11px; background: hsl(var(--canvas) / .6); box-shadow: none;
-    font: 500 var(--fs-tertiary)/1 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; color: hsl(var(--text)); transition: border-color .2s ease-out, background-color .2s ease-out; }
-  #scene .account-page.home-wear .account-card .ark-tabs__trigger::after, #scene .account-page.home-wear .account-card .ark-tabs__trigger::before { content: none; }
-  #scene .account-page.home-wear .account-card .ark-tabs__trigger:is(:hover, :focus-visible) { border-color: hsl(var(--primary) / .6); }
-  #scene .account-page.home-wear .account-card .ark-tabs__trigger[aria-selected="true"] { color: hsl(var(--primary)); border-color: hsl(var(--primary) / .6); background: hsl(var(--primary) / .08); }
+  /* (2026-11-13) the panel's buttons are mech kit keys and the view names are kit tabs (js/ark/mech-map.js): their old outline, corner,
+     ground, face, ink and hover left; place and size stay */
+  #scene .account-page.home-wear :is([data-account-auth], .account-contacts-form) button { min-height: 40px; }
+  #scene .account-page.home-wear .account-card .ark-tabs__trigger { display: inline-flex; align-items: center; min-height: 40px; padding: 0 11px; }
   /* ---- the side: your card, your identity details ---- */
   #scene .account-page.home-wear :is(.account-trade, .account-identity) { grid-column: 3; min-width: 0; margin: 0; padding: 18px; border: 1px solid hsl(var(--text-strong) / .12); border-radius: var(--dx-radius, 8px); background: hsl(var(--surface) / .88); }
   /* seen at 1440x900: 106 px stood empty between the two cards (the second began under the words' row). "Your card" fills row 1 and the
@@ -288,13 +284,11 @@ html[data-world="on"] #scene .account-card { align-self:stretch; max-width:none;
   /* ---- the parts inside the cards: one radius, one hairline, the scale's sizes ---- */
   #scene .account-page.home-wear :is(.account-card, .account-identity, .account-trade) :is(.ark-stat, .ark-callout, .ark-list__row, .ark-card) { border-radius: var(--dx-radius, 8px); border-color: hsl(var(--text-strong) / .14); box-shadow: none; }
   #scene .account-page.home-wear .account-card .ark-stat__number { font-size: var(--fs-primary); line-height: 1.1; }
-  #scene .account-page.home-wear :is(input, select, textarea) { border-radius: var(--dx-radius, 8px); border-color: hsl(var(--text-strong) / .28); background: hsl(var(--canvas) / .6); }
-  /* a button in a card is the outlined second button; the page's one fill is Send FXN. A card's own first action is marked in mint */
-  #scene .account-page.home-wear .ark-btn:not(.ark-btn--link, .intro-portal-enter) { min-height: 40px; border: 1px solid hsl(var(--text-strong) / .28); border-radius: var(--dx-radius, 8px); background: none; box-shadow: none; color: hsl(var(--text-strong)); transform: none; }
-  #scene .account-page.home-wear .ark-btn:not(.ark-btn--link, .intro-portal-enter):is(:hover, :focus-visible) { border-color: hsl(var(--text-strong)); background: hsl(var(--text-strong) / .06); }
-  #scene .account-page.home-wear .ark-btn--primary:not(.intro-portal-enter) { border-color: hsl(var(--primary) / .6); color: hsl(var(--primary)); }
-  #scene .account-page.home-wear .ark-btn--primary:not(.intro-portal-enter):is(:hover, :focus-visible) { border-color: hsl(var(--primary)); background: hsl(var(--primary) / .08); }
-  #scene .account-page.home-wear .ark-btn--link { color: hsl(var(--primary)); }
+  /* a field that is not a kit field shell keeps the home's corner and ground; a kit field shell (js/ark/mech-map.js) takes the kit's */
+  #scene .account-page.home-wear :is(input, select, textarea):where(:not([class*="mx-"])) { border-radius: var(--dx-radius, 8px); border-color: hsl(var(--text-strong) / .28); background: hsl(var(--canvas) / .6); }
+  /* a button in a card is a mech kit key (js/ark/mech-map.js: inset for the second button, plate for a card's first action, flat text for a
+     link); its old outline, ground and ink left on 2026-11-13. Its height stays */
+  #scene .account-page.home-wear .ark-btn:not(.ark-btn--link, .intro-portal-enter) { min-height: 40px; }
   /* the hidden view names (for a screen reader) were 27 px, off the scale */
   #scene .account-page.home-wear .account-visually-hidden { font-size: var(--fs-primary); }
   /* the entrance is the home's: the words rise one after another, once */

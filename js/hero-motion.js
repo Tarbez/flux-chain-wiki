@@ -225,7 +225,10 @@
     scene.classList.toggle('hero-still', !isEnabled);
     toggle.hidden = current.page === 'zero';
     var isArticle = current.page.indexOf('article/') === 0;
-    toggle.textContent = '← ' + ArkCopy.text(isArticle ? 'NAV.BACK.NOTES' : isTheory ? 'NAV.BACK.THEORY' : 'NAV.BACK.ZERO');
+    /* the arrow is a glyph, never typed: the mono face has no "←" (2026-11-11). It is the kit's return hook, the one /auth's "Back home" chip
+       carries too (AUDIT-15: the two return chips drew two arrows, a straight one here from css/navigation.css's mask, which left) */
+    toggle.textContent = ArkCopy.text(isArticle ? 'NAV.BACK.NOTES' : isTheory ? 'NAV.BACK.THEORY' : 'NAV.BACK.ZERO');
+    var hook = make('span', 'mx-glyph mx-glyph--undo'); hook.setAttribute('aria-hidden', 'true'); toggle.insertBefore(hook, toggle.firstChild);
     toggle.setAttribute('aria-expanded', String(current.page !== 'zero'));
     toggle.setAttribute('aria-label', current.page === 'zero' ? 'Show the experiment' : isArticle ? 'Return to the notes' : isTheory ? 'Return to the operating model' : 'Return to the zero hero');
     var meshControl=scene.querySelector('.mesh-drag-surface.mesh-drag-target');if(meshControl){var decorative=current.page!=='zero';meshControl.inert=decorative;meshControl.tabIndex=decorative?-1:0;meshControl.setAttribute('aria-hidden',String(decorative));}

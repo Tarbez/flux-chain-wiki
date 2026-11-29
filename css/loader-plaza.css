@@ -18,7 +18,7 @@ html.plaza-hold:not(.plaza-cross) .world-page:not(.hero-words), html.plaza-hold:
 /* html.plaza-cross (a route that is not the home, js/loader-plaza.js open()): the page is mounted, so it fades in WHILE the loader fades out, one
    cross-fade. The same animation name stands through plaza-done, so it plays once. Before 2026-11-11 the page stayed hidden until the loader had
    gone and then faded in: two fades, one after the other, and the words waited for both */
-html:is(.plaza-done, .plaza-cross):not(.hero-up) .world-page, html:is(.plaza-done, .plaza-cross) .dx-foot, html:is(.plaza-done, .plaza-cross):not(.hero-up) #fxn-nav { animation: plaza-chrome-in .4s ease-out both; }
+html:is(.plaza-done, .plaza-cross):not(.hero-up, .home-reveal) .world-page, html:is(.plaza-done, .plaza-cross):not(.home-reveal) .dx-foot, html:is(.plaza-done, .plaza-cross):not(.hero-up, .home-reveal) #fxn-nav { animation: plaza-chrome-in .4s ease-out both; }
 @keyframes plaza-chrome-in { from { opacity: 0; } }
 /* THE HOME READS AT ONCE (audit F05, 2026-11-11: every word stayed hidden 10 to 15 s). On the home the bar and the hero's words do not wait for the
    load: js/pages/intro.js says html.hero-up the moment the page is built, the loader goes see-through, and the bar and the words come in over the
@@ -36,20 +36,37 @@ html.hero-up #world-loader.plaza { background: none; }
 #hero-first:not(.is-on) { display: none; }
 .intro-world.hero-words .intro-portal-words.is-taken > * { animation: none; }
 html.plaza-hold.hero-up #fxn-nav { animation: plaza-chrome-in .3s ease-out both; }
-#world-loader.plaza.hero-load > .plaza-ground { transform: var(--load-t, none);
-  /* two masks, both must pass: the left part under the words, and everything below the dock's top edge (--load-floor), so no ring crosses the
-     status bar or the chips */
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, transparent var(--load-solid, 0px), #000 calc(var(--load-solid, 0px) + var(--load-fade, 0px))), linear-gradient(180deg, #000 0, #000 calc(var(--load-floor, 100vh) - 40px), transparent var(--load-floor, 100vh));
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(90deg, transparent 0, transparent var(--load-solid, 0px), #000 calc(var(--load-solid, 0px) + var(--load-fade, 0px))), linear-gradient(180deg, #000 0, #000 calc(var(--load-floor, 100vh) - 40px), transparent var(--load-floor, 100vh));
-  mask-composite: intersect; }
+/* THE LOAD IS ITS OWN SCREEN (owner 2026-11-11: "I do not see the loading anymore, the page loading is baked into the home page instead of being
+   the true home loader"). While the loader is up (html.plaza-hold) the home shows the load alone: the ground, the stones as they arrive, the bar.
+   The bar on top, the hero's words (the first-paint copy and the page's own), the stone links and the dock are in the page and laid out, so
+   nothing moves when they show, and they stay out of sight until the load's end has played into the hero (html.plaza-done). They then come in
+   together, one fade. This supersedes "the home reads at once" above for what a visitor SEES; the words are still in the document from the
+   first byte. By name, never by "every child of the page": the 3D frame is one of the page's children */
+html.plaza-hold #hero-first, html.plaza-hold .intro-world.hero-words > :is(.intro-portal-words, .intro-stones, .intro-dock), html.plaza-hold #fxn-nav { visibility: hidden !important; }
+html.plaza-done:not(.home-reveal) .intro-world.hero-words > :is(.intro-portal-words, .intro-stones, .intro-dock), html.plaza-done.hero-up:not(.home-reveal) #fxn-nav { animation: plaza-chrome-in .4s ease-out both; }
+@media (prefers-reduced-motion: reduce) { html.plaza-done .intro-world.hero-words > :is(.intro-portal-words, .intro-stones, .intro-dock), html.plaza-done.hero-up #fxn-nav { animation: none; } }
+/* ONE OBJECT (2026-11-11, the polish pass; owner: "I do not like those lines ... not clean when it is by itself"). The drawing stands where the
+   live frame will (--load-t, js/loader-plaza.js load(): the object and its bar in the middle of the page). Its last group, .c, is THE COVER
+   (scripts/loader-ground.mjs): the ground's colour over everything round the dais, the stones and the two bright rings, with a soft edge. No mask
+   cuts the drawing any more (two straight masks did: the floor rings ended on a line above a dock that does not show during the load).
+   Live, only the drawn ground fades (below): the cover stays over the frame, so the frame's outer rings, its floor traces and its own edges never
+   show during the load. On the open (.opening) the cover goes with the frame to the hero's place (--load-ms, js/loader-plaza.js lift) and fades
+   over the lift's first part; css/world-pages.css .intro-load-veil keeps the frame's edges soft for the rest of it */
+#world-loader.plaza.hero-load > .plaza-ground { transform: var(--load-t, none); }
+#world-loader.plaza.hero-load.is-live > .plaza-ground { opacity: 1; }
+#world-loader.plaza.hero-load > .plaza-ground > :not(.c) { transition: opacity .3s ease-out; }
+#world-loader.plaza.hero-load.is-live > .plaza-ground > :not(.c) { opacity: 0; }
+/* the cover opens with what arrives (js/loader-plaza.js uncover): .c0 leaves with the first stone, .c1 with the mark */
+#world-loader.plaza > .plaza-ground :is(.c0, .c1) { transition: opacity .35s ease-out; }
+#world-loader.plaza.stones-in > .plaza-ground .c0, #world-loader.plaza.mark-in > .plaza-ground :is(.c0, .c1) { opacity: 0; }
+#world-loader.plaza.hero-load.is-live.opening > .plaza-ground { opacity: 0; transition: opacity .3s ease-in .3s, transform var(--load-ms, 0ms) cubic-bezier(.65, 0, .35, 1); }
 #world-loader.plaza.hero-load > .bar { left: var(--load-bar-x, 50%); top: var(--load-bar-y, 80%); width: var(--load-bar-w, 160px); height: 4px; }
 /* the live frame stays out of sight until the loader goes live onto it: the drawn ground is the one picture until then */
 html.plaza-hold:not(.plaza-live) .site-stage-frame[data-stage-hold^="LOADSTART"].is-shown.is-drawn { opacity: .001; }
 @media (prefers-reduced-motion: reduce) { html.plaza-hold.hero-up #fxn-nav { animation: none; } }
 /* the bar: its place and its empty look are the first paint's (index.html). It shows what has really finished (--plaza-fill, set by the script) */
 #world-loader.plaza > .bar { z-index: 1; transition: opacity .3s ease-out; }
-#world-loader.plaza > .bar i { background: hsl(var(--primary, 160 80% 65%)); }
+#world-loader.plaza > .bar i { background: hsl(var(--primary)); }
 /* the load is done: the bar fades out and the load goes on into the hero. The loader has no button (owner ruling 2026-11-11: the one "Enter FXN"
    is the hero's own, css/world-pages.css .intro-portal-enter) */
 #world-loader.plaza.opening > .bar { opacity: 0 !important; transition: opacity .5s ease-out; }
@@ -65,4 +82,40 @@ html.plaza-hold #world-loader.plaza.is-live.opening { animation: none !important
 html.plaza-done #world-loader { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   #world-loader.plaza > .plaza-ground, #world-loader.plaza > .bar, #world-loader.plaza > .bar i { transition: none; }
+}
+
+/* THE HOME REVEAL (owner, 2026-11-12: "the entire home should be animated ... all elements with delayed for parts so not all at once ... smooth ...
+   does not effect our seo"). Layer: app. js/loader-plaza.js buffer() sets html.home-reveal when the buffer leaves on a FIRST load of the home and removes it
+   at 1900 ms; the way back from /auth (html.flow-in, css/world-pages.css) and moves inside the site never set it.
+   SEO and safety: every part is in the DOM from the first byte and nothing here is display:none or visibility:hidden; the start state (opacity 0) exists
+   ONLY as the `from` of an animation under html.home-reveal, so with no script, a failed script or reduced motion the page is plainly visible, and no text
+   waits past the last end (1100 + 700 = 1800 ms). Opacity, translate and scale only (individual properties, so the hero frame's own transform stays), so
+   nothing moves layout. After the class goes nothing animates, so a still pointer sees a still page. The order, in ms: stage frame 0, nav 60, eyebrow 120,
+   headline 180 (one block: its two lines are one wrapped text, so the lines rise together), line 340, buttons 420 and 470, city sheet 300 (fade only), stats 560 + 60 each, cards 760 + 80 each, footer 1100.
+   THE STATS STEP IS THE MIDDLE ROW (2026-11-15). The old status row (.intro-status) left the home on 2026-11-14 and the middle row took its place
+   (js/pages/intro.js homeDock: FXN initiation, the FXN chip, the network stats), but this list still named the old row, so the three middle cards
+   stood whole from the buffer's first fading frame, before the bar and the headline (seen on NYC, nyc-9040-cast: the frame at 3145 ms). The step now
+   names .intro-mid's three cards: 560, 620 and 680 ms. */
+@keyframes home-reveal-rise { from { opacity: 0; translate: 0 11px; } }
+@keyframes home-reveal-fade { from { opacity: 0; } }   /* the sheet's own city-in, under another name so the class restarts it at 300 ms */
+@keyframes home-reveal-frame { from { opacity: 0; scale: .97; } }
+@media (prefers-reduced-motion: no-preference) {
+  html.home-reveal :is(#fxn-nav, .intro-portal-eyebrow, .intro-portal-headline, .intro-portal-line, .intro-portal-enter, .intro-portal-second, .intro-features, .intro-mid > *, .intro-chips > *, .dx-foot) {
+    animation: home-reveal-rise .7s cubic-bezier(.22, 1, .36, 1) calc(var(--at, 0) * 1ms) both; }
+  html.home-reveal .site-stage-frame[data-stage-object="portal101"] { animation: home-reveal-frame .9s cubic-bezier(.22, 1, .36, 1) both; }
+  html.home-reveal[data-portal-ring] .site-stage::after { animation: home-reveal-fade .8s ease-out 300ms both; }
+  html.home-reveal #fxn-nav { --at: 60; }
+  html.home-reveal .intro-portal-eyebrow { --at: 120; }
+  html.home-reveal .intro-portal-headline { --at: 180; }
+  html.home-reveal .intro-portal-line { --at: 340; }
+  html.home-reveal .intro-portal-enter { --at: 420; }
+  html.home-reveal .intro-portal-second { --at: 470; }
+  html.home-reveal .intro-features { --at: 520; }
+  html.home-reveal .intro-mid > * { --at: calc(560 + var(--i, 0) * 60); }
+  html.home-reveal .intro-chips > * { --at: calc(760 + var(--i, 0) * 80); }
+  html.home-reveal .dx-foot { --at: 1100; }
+  html.home-reveal .intro-mid > :nth-child(2), html.home-reveal .intro-chips > :nth-child(2) { --i: 1; }
+  html.home-reveal .intro-mid > :nth-child(3), html.home-reveal .intro-chips > :nth-child(3) { --i: 2; }
+  html.home-reveal .intro-chips > :nth-child(4) { --i: 3; }
+  html.home-reveal .intro-chips > :nth-child(5) { --i: 4; }
 }

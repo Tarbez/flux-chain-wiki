@@ -10,9 +10,14 @@
    visitor is signed in, and prefetches a route's scripts and sheets when the pointer rests on its link.
 
    Items (owner's list; ART-DIRECTOR.md "Navbar wishes"): the DEFXN mark (home), Portal, Learn, Sign in /
-   Account, Get FXN Browser. No Products switcher: the portal ring is the site's navigation. The network
-   choice that the old "you" panel held is on the account page's Wallet tab (js/pages/account.js), the one
-   place it was always written to. Dress: css/navigation.css.
+   Account, Get FXN Browser. Dress: css/navigation.css.
+
+   BACK SINCE 2026-11-11 (owner: "the user dropdown is missing", "the resolutions / products megadropdown" is
+   missing; law: a redesign dresses, never removes). The 2026-11-09 bar dropped two panels of the bar before it.
+   Both are back in the new dress: the Products panel is the family kit's product switcher again
+   (buildHeaderMega), and a visitor with an FXN ID on this device gets the "who is here" menu with the account,
+   the network and Sign out (buildHeaderYou). The network choice is also on the account page's Wallet tab
+   (js/pages/account.js); both use the wallet module's one list.
 
    What stays from the old bar, because other files reach it: lazyHeaderPopover (js/ark/skin-site.js hands it
    to the worn skin's user menu), ArkUI.loadWalletModule (the footer's price, js/hero-motion.js, and the
@@ -107,6 +112,8 @@ function headerWords(name) {
   var item = headerItem(name);
   return !item ? '' : typeof ArkCopy !== 'undefined' && ArkCopy.has(item[0]) ? ArkCopy.text(item[0]) : item[2];
 }
+/* a word of the bar that names no page: the manifest's (js/content/manifests/nav.js) when it holds the key, else the words given */
+function headerCopy(key, words) { return typeof ArkCopy !== 'undefined' && ArkCopy.has(key) ? ArkCopy.text(key) : words; }
 function headerPath(key) { var entry = ArkUI.pageCatalog && ArkUI.pageCatalog[key]; return entry ? entry.path : key === 'zero' ? '/' : '/' + key; }
 function headerNode(tag, className, text) {
   var item = document.createElement(tag);
@@ -126,6 +133,10 @@ function buildHeaderBar(el) {
   function link(name, className) { var item = headerItem(name), a = headerNode('a', className, headerWords(name)); a.href = headerPath(item[1]); a.dataset.nav = item[1]; a.dataset.headerItem = name; return a; }
   HEADER_CORE.forEach(function (name) { links.appendChild(link(name, '')); });
   var you = link('auth', 'fxn-nav-you header-account-link'), run = link('download', 'fxn-nav-action header-run-link'), id = link('initiate', 'fxn-nav-id');
+  /* NO "SIGN IN" IN THE BAR (owner, 2026-11-14: "remove sign in from the top bar cause that's fxn id basically"). Initiate FXN ID opens /auth,
+     which holds both Connect and Initiate, so the plain link said the same door twice. It stays in the document, hidden, because
+     refreshAccountNav turns it into the account link once an FXN ID is on this device (until the "who is here" menu is built) */
+  you.hidden = true;
   el.appendChild(mark); el.appendChild(links); el.appendChild(you); el.appendChild(run); el.appendChild(id);
 }
 
@@ -178,9 +189,51 @@ function headerMenuItems(name) {
 /* Replaces each of the four static links with a button and its panel. Behaviour: click, Enter or Space opens; ArrowDown opens and moves to the
    first item; the arrows, Home and End move between items; Escape closes and returns focus to the button; a click outside, or focus leaving the
    menu, closes it. No hover opens a menu, so touch and keyboard reach every item. Hover or focus on an item loads its page ahead of the click. */
+/* ONE MECHANISM FOR EVERY MENU OF THE BAR (2026-11-11): the four menus and the "who is here" menu open, close and take keys through this one
+   function. A menu is a wrapper (.fxn-nav-item), its button and its panel. One menu is open at a time. A chosen link closes its menu; a button
+   inside a panel (the network list, Sign out) decides for itself. `menu.onOpen`, when set, runs each time the panel opens. */
+var headerMenuList = [];
+/* the kit's Products panel (buildHeaderMega) has its own open and close; this closes it when one of the bar's own menus opens */
+var headerMegaClose = null;
+function headerMenu(wrap, trigger, panel) {
+  function items() { return Array.prototype.slice.call(panel.querySelectorAll('a[href], button')).filter(function (n) { return !n.disabled && n.getClientRects().length; }); }
+  var menu = {
+    wrap: wrap,
+    open: function () {
+      headerMenuList.forEach(function (m) { if (m !== menu) m.close(); });
+      if (headerMegaClose) headerMegaClose();
+      panel.hidden = false; trigger.setAttribute('aria-expanded', 'true');
+      if (menu.onOpen) menu.onOpen();
+    },
+    close: function () { panel.hidden = true; trigger.setAttribute('aria-expanded', 'false'); },
+    isOpen: function () { return !panel.hidden; }
+  };
+  headerMenuList.push(menu);
+  trigger.addEventListener('click', function () { if (menu.isOpen()) menu.close(); else menu.open(); });
+  trigger.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); menu.open(); var first = items()[0]; if (first) first.focus(); }
+    else if (e.key === 'Escape' && menu.isOpen()) { e.preventDefault(); menu.close(); }
+  });
+  panel.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented) return;   /* a control inside the panel took the key */
+    var list = items(), at = list.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); menu.close(); trigger.focus(); }
+    else if (!list.length) return;
+    else if (e.key === 'ArrowDown') { e.preventDefault(); list[(at + 1) % list.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); if (at <= 0) trigger.focus(); else list[at - 1].focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); list[0].focus(); }
+    else if (e.key === 'End') { e.preventDefault(); list[list.length - 1].focus(); }
+  });
+  panel.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) menu.close(); });   /* a chosen item closes its menu while the page changes */
+  wrap.addEventListener('focusout', function (e) { if (menu.isOpen() && e.relatedTarget && !wrap.contains(e.relatedTarget)) menu.close(); });
+  /* a press outside an open menu closes it: one listener for the document, however many bars were built */
+  if (typeof document !== 'undefined' && !document.fxnNavMenus) {
+    document.fxnNavMenus = true;
+    document.addEventListener('pointerdown', function (e) { headerMenuList.forEach(function (m) { if (m.isOpen() && !m.wrap.contains(e.target)) m.close(); }); });
+  }
+  return menu;
+}
 function buildHeaderMenus(bar) {
-  var menus = [];
-  function closeAll(except) { menus.forEach(function (m) { if (m !== except) m.close(); }); }
   HEADER_CORE.forEach(function (name) {
     var old = bar.querySelector('.fxn-nav-links [data-header-item="' + name + '"]');
     if (!old || !headerItem(name)) return;
@@ -196,36 +249,149 @@ function buildHeaderMenus(bar) {
     });
     wrap.append(trigger, panel);
     old.replaceWith(wrap);
-    function items() { return Array.prototype.slice.call(panel.querySelectorAll('a')); }
-    var menu = {
-      open: function () { closeAll(menu); panel.hidden = false; trigger.setAttribute('aria-expanded', 'true'); },
-      close: function () { panel.hidden = true; trigger.setAttribute('aria-expanded', 'false'); },
-      isOpen: function () { return !panel.hidden; }
-    };
-    menus.push(menu);
-    trigger.addEventListener('click', function () { if (menu.isOpen()) menu.close(); else menu.open(); });
-    trigger.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowDown') { e.preventDefault(); menu.open(); items()[0].focus(); }
-      else if (e.key === 'Escape' && menu.isOpen()) { e.preventDefault(); menu.close(); }
-    });
-    panel.addEventListener('keydown', function (e) {
-      var list = items(), at = list.indexOf(document.activeElement);
-      if (e.key === 'Escape') { e.preventDefault(); menu.close(); trigger.focus(); }
-      else if (e.key === 'ArrowDown') { e.preventDefault(); list[(at + 1) % list.length].focus(); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); if (at <= 0) trigger.focus(); else list[at - 1].focus(); }
-      else if (e.key === 'Home') { e.preventDefault(); list[0].focus(); }
-      else if (e.key === 'End') { e.preventDefault(); list[list.length - 1].focus(); }
-    });
-    panel.addEventListener('click', function () { menu.close(); });   /* a chosen item closes its menu while the page changes */
-    wrap.addEventListener('focusout', function (e) { if (menu.isOpen() && e.relatedTarget && !wrap.contains(e.relatedTarget)) menu.close(); });
+    headerMenu(wrap, trigger, panel);
   });
-  document.addEventListener('pointerdown', function (e) { menus.forEach(function (m) { if (m.isOpen() && !e.target.closest('.fxn-nav-item')) m.close(); }); });
+}
+
+/* THE PRODUCTS PANEL IS THE FAMILY'S PRODUCT SWITCHER AGAIN (owner, 2026-11-11: "the resolutions / products megadropdown" is missing; law: a
+   redesign dresses, never removes). Until that day's redesign the bar opened the kit's switcher (assets/kit/defxn-product.js, drawn by
+   DefxnKit.mountShell in home mode): Find a product, the eight categories (the kit's seven lanes and Resolvers), the chosen category's products,
+   the preview of the one pointed at, the keys and the family home. Nothing of it is typed here: every category, product, line, mark, fact and
+   address is the kit's catalog (CATALOG in that file, built from each product's own package). This function asks the kit for that same switcher
+   and stands it under the bar's word Products, in the bar's dress (css/navigation.css "The Products panel").
+   The four pages of this site that the small Products menu listed (headerMenuItems('products')) stay: the same links move into the panel's first
+   row, so nothing the menu reached is lost.
+   It is built once the first screen has settled (js/lib/frame.js afterHero); until then, and when the kit did not load, the small menu stands.
+   The kit owns the panel's open, close, Escape and outside press. The bar's menus and the panel still open one at a time. */
+function buildHeaderMega(bar) {
+  var kit = typeof window !== 'undefined' && window.DefxnKit;
+  var old = bar.querySelector('.fxn-nav-item > [data-header-item="products"]'), item = old && old.parentNode;
+  if (!kit || typeof kit.mountShell !== 'function' || !kit.HOME || !item || item.classList.contains('fxn-nav-mega')) return false;
+  /* the kit draws its whole bar into a holder that is never shown; only the switcher is taken. mountShell also names the page on <html>
+     (data-dx-product), which the new bar's pages do not carry: it is put back as it was */
+  var root = document.documentElement, had = root.getAttribute('data-dx-product'), holder = document.createElement('div'), made = null;
+  try { kit.mountShell({ mode: 'home', bar: holder }); made = holder.querySelector('.dx-switch'); }
+  catch (error) { console.error('Products panel not built (' + (error && error.message) + '). Needs: DefxnKit.mountShell in assets/kit/defxn-product.js. Remedy: reload; the small Products menu still lists this site\'s product pages.'); }
+  if (had === null) root.removeAttribute('data-dx-product'); else root.setAttribute('data-dx-product', had);
+  var trigger = made && made.querySelector('.dx-switch__trigger'), panel = made && made.querySelector('.dx-switch__panel');
+  if (!trigger || !panel) return false;
+  var plain = headerMenuList.filter(function (m) { return m.wrap === item; })[0], wasOpen = !!(plain && plain.isOpen()), hadFocus = item.contains(document.activeElement);
+  /* the button wears the bar's own button dress: the bar's word and the bar's chevron */
+  trigger.className = 'fxn-nav-trigger'; trigger.dataset.headerItem = 'products'; trigger.removeAttribute('title');
+  var chev = headerNode('i', 'fxn-nav-chev'); chev.setAttribute('aria-hidden', 'true');
+  trigger.replaceChildren(document.createTextNode(headerWords('products')), chev);
+  /* this site's own product pages: the small menu's links, moved (their listeners come with them) */
+  var site = headerNode('nav', 'fxn-mega-site'), label = headerCopy('NAV.BAR.ONSITE', 'On this site');
+  site.setAttribute('aria-label', label);
+  site.appendChild(headerNode('span', 'fxn-mega-label', label));
+  Array.prototype.slice.call(item.querySelectorAll('.fxn-nav-panel a')).forEach(function (a) { a.dataset.sceneLink = a.dataset.nav; site.appendChild(a); });
+  panel.insertBefore(site, panel.firstChild);
+  /* the kit's home dress reads its bar's name and mode, so the wrapper carries both; css/navigation.css takes the kit bar's own box off it */
+  var wrap = headerNode('div', 'fxn-nav-item fxn-nav-mega dx-bar');
+  wrap.setAttribute('data-dx-mode', 'home');
+  wrap.appendChild(made);
+  item.replaceWith(wrap);
+  headerMenuList = headerMenuList.filter(function (m) { return m !== plain; });
+  /* the panel hangs under its word: its left edge is the button's, measured when it opens and when the window changes (set through the CSSOM) */
+  function place() { wrap.style.setProperty('--fxn-mega-x', Math.round(trigger.getBoundingClientRect().left) + 'px'); }
+  /* an outside press is how the kit closes its panel without moving the focus; this is that press, made on the bar */
+  function close() { if (!panel.hidden) bar.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+  trigger.addEventListener('click', function () { place(); headerMenuList.forEach(function (m) { m.close(); }); });
+  window.addEventListener('resize', function () { if (!panel.hidden) place(); });
+  site.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) close(); });
+  /* Escape closes the open panel and does nothing else. The page's own Escape (js/hero-motion.js: back to the home) listens on the document and
+     was added before the kit's, so it ran first and left the page (seen 2026-11-11: Escape in the panel opened the home). The key is marked
+     taken on its way down; the kit's listener does not read that mark, so it still closes the panel and returns the focus to the button */
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) e.preventDefault(); }, true);
+  headerMegaClose = close;
+  if (wasOpen) trigger.click(); else if (hadFocus) trigger.focus();
+  return true;
+}
+
+/* THE "WHO IS HERE" MENU (owner, 2026-11-11: "the user dropdown is missing"; law: a redesign dresses, never removes). Until that day's redesign
+   the bar's account pill opened a panel "Your account, network and pages". Its account and network parts are back, as a fifth menu of the bar:
+     who you are      the name (headerWho), the state (Signed in / Key unlocked / Details saved) and the one sentence for that state
+     the one action   Sign in, Finish signing in or Open account: /account once the key is open (ArkUI.accountOpen), else /auth
+     the network      the wallet module's own list (mountNetworkSelect, the one place that knows the networks and keeps the choice)
+     Sign out         the session's own signOut and the saved identity's own clear (headerSignOut below)
+   The panel's pages are not repeated: the four menus beside it list every page now. No session, key or network logic is written here; each
+   control calls the function the old panel or the account pages call. A visitor with no FXN ID on this device sees the plain Sign In link and
+   no menu. The network list (131 KB with its wire) loads the first time the menu opens. */
+function shortNetworkLabel(url, knownNetworks) {
+  for (var i = 0; i < knownNetworks.length; i++) {
+    if (knownNetworks[i].url === url) return knownNetworks[i].label;
+  }
+  return 'Custom';
+}
+/* `show` is told the current network's name now and on every change, from here or from the account page's Wallet tab (defxn-network-changed).
+   A module that fails to load hides the network part instead of breaking the menu. */
+function mountHeaderNetwork(list, show, picked, failed) {
+  loadHeaderWalletModule().then(function (dw) {
+    show(shortNetworkLabel(dw.resolveWireUrl(), dw.KNOWN_NETWORKS));
+    dw.mountNetworkSelect(list, picked);
+    window.addEventListener('defxn-network-changed', function (event) {
+      var url = event.detail && event.detail.url;
+      if (url) show(shortNetworkLabel(url, dw.KNOWN_NETWORKS));
+    });
+  }).catch(failed);
+}
+/* What the menu says and offers, by state: one sentence and one action each (the old panel's own words). */
+var HEADER_YOU_HEAD = {
+  out: ['Sign in to sign records and keep your names.', 'Sign in'],
+  saved: ['Your public details are saved here. Select your FXN ID file to sign in.', 'Sign in'],
+  unlocked: ['Your key is unlocked in this tab. Finish signing in on your account page.', 'Finish signing in'],
+  in: ['You are signed in. Your records and names are on your account page.', 'Open account']
+};
+/* Sign out, as the account pages do it (js/pages/auth.js "forget": session.signOut(), then localIdentity.clear()). The session's signOut closes
+   the key held in this tab and, through its own onChange, ends the site session. A page that never opened the session (every page but /auth and
+   /account) has no key to close, so the saved details are cleared and the site session is ended by the same two calls that onChange makes. */
+function headerSignOut() {
+  var session = ArkUI.accountSession;
+  if (session) session.signOut();
+  else if (ArkUI.cmsSession) Promise.resolve(ArkUI.cmsSession.revoke()).catch(function (error) { console.error('Site session not ended (' + (error && error.message) + '). Needs: an answer from the site\'s session service. Remedy: reload and choose Sign out again.'); });
+  if (ArkUI.localIdentity) ArkUI.localIdentity.clear();
+}
+function buildHeaderYou(bar) {
+  var link = bar.querySelector('a.fxn-nav-you');
+  if (!link || bar.querySelector('.fxn-nav-you-item')) return null;
+  var wrap = headerNode('div', 'fxn-nav-item fxn-nav-you-item'), id = 'fxn-menu-you';
+  wrap.hidden = true;
+  var trigger = headerNode('button', 'fxn-nav-trigger fxn-nav-you-trigger');
+  trigger.type = 'button'; trigger.dataset.headerItem = 'you'; trigger.setAttribute('aria-expanded', 'false'); trigger.setAttribute('aria-controls', id);
+  trigger.appendChild(headerNode('span', 'fxn-nav-you-name header-account-name'));
+  var chev = headerNode('i', 'fxn-nav-chev'); chev.setAttribute('aria-hidden', 'true'); trigger.appendChild(chev);
+  var panel = headerNode('div', 'fxn-nav-panel fxn-nav-you-panel'); panel.id = id; panel.hidden = true;
+  var head = headerNode('div', 'fxn-nav-you-head');
+  head.appendChild(headerNode('span', 'fxn-nav-you-who header-account-name'));
+  head.appendChild(headerNode('span', 'fxn-nav-you-state header-account-status'));
+  head.appendChild(headerNode('p', 'fxn-nav-you-line header-you-line'));
+  var go = headerNode('a', 'header-you-go');
+  ['pointerenter', 'focus'].forEach(function (type) { go.addEventListener(type, function () { headerPrefetch(go.dataset.nav); }); });
+  var net = headerNode('div', 'fxn-nav-you-net'), list = headerNode('div', 'network-options');
+  net.hidden = true;
+  net.appendChild(headerNode('span', 'fxn-mega-label', headerWords('network')));
+  net.appendChild(list);
+  var out = headerNode('button', 'fxn-nav-you-out', headerCopy('NAV.BAR.SIGNOUT', 'Sign out'));
+  out.type = 'button';
+  out.title = headerCopy('NAV.BAR.SIGNOUT.NOTE', 'Closes your key in this tab and forgets the details saved on this device. Your FXN ID file is not touched.');
+  panel.append(head, go, net, out);
+  wrap.append(trigger, panel);
+  link.after(wrap);
+  var menu = headerMenu(wrap, trigger, panel), asked = false;
+  menu.onOpen = function () {
+    if (asked) return;
+    asked = true;
+    mountHeaderNetwork(list, function (name) { net.hidden = false; bar.dataset.network = name; ArkUI.refreshAccountNav(); }, function () {}, function () { net.hidden = true; });
+  };
+  out.addEventListener('click', function () { menu.close(); headerSignOut(); if (!link.hidden) link.focus(); });
+  return menu;
 }
 
 /* REDUCTION TEST (the bar, docs/PRODUCT-DESIGN-LAWS.md)
    1 About: moving between the site's five places. 2 Dominant action: none of its own; the page's one action keeps the
    complement, the bar's Get FXN Browser is soft. 3 Know now: where you are (the marked link) and whether you are signed
-   in (Sign in / Account). 4 Hidden until asked: the four menus' panels, opened by a press. 5 Repeated elsewhere: the twelve topics
+   in (Sign In, or your name). 4 Hidden until asked: the five menus' panels (the four, and "who is here": account, network, Sign out), opened by
+   a press; inside Products, a product's preview, shown for the one pointed at. 5 Repeated elsewhere: the twelve topics
    are the jump bar's too; the bar's menus are now how a visitor first reaches them (the ring left the home on 2026-11-11). 6 Only because the data has it: the Account word, from the session.
    7 Removable: nothing; each item is one of the owner's five. 8 Leaving keeps state: the bar is the same element on every
    route. 9 Returning: the marked link moves. 10 If the scripts fail: the static bar's plain links still open every page. */
@@ -255,6 +421,7 @@ ArkUI.register('RHEADER_V1', {
       ['pointerenter', 'focus'].forEach(function (type) { link.addEventListener(type, function () { headerPrefetch(link.dataset.nav); }); });
     });
     buildHeaderMenus(el);
+    var youMenu = buildHeaderYou(el);
     /* the current route, before js/hero-motion.js takes the marking over on every navigation */
     function current() {
       var here = ArkUI.route.path();
@@ -266,18 +433,41 @@ ArkUI.register('RHEADER_V1', {
     }
     /* a menu whose panel holds the current page shows it on its button too */
     function hereMenus() { el.querySelectorAll('.fxn-nav-item').forEach(function (item) { item.querySelector('.fxn-nav-trigger').toggleAttribute('data-here', !!item.querySelector('a[aria-current="page"]')); }); }
+    /* this site's pages inside the Products panel: js/hero-motion.js leaves every link in the kit's switcher alone (its other links leave the
+       site), so these four are marked here, by the same test as current() */
+    function megaHere() {
+      var here = ArkUI.route.path();
+      el.querySelectorAll('.fxn-mega-site a[data-nav]').forEach(function (link) { if (here === headerPath(link.dataset.nav)) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current'); });
+    }
     /* js/hero-motion.js marks the links on each navigation; the buttons follow once it has */
-    addEventListener('ark:route-ready', function () { setTimeout(hereMenus, 0); });
-    /* paints the one control that shows who is here: Sign in, or Account (js/ark/account-session.js calls this on change) */
+    addEventListener('ark:route-ready', function () { setTimeout(function () { megaHere(); hereMenus(); }, 0); });
+    /* the Products panel, once the first screen has settled (never in a bare document: a test, the editor's canvas) */
+    if (typeof window !== 'undefined' && window.ArkFrame && ArkFrame.afterHero) ArkFrame.afterHero(function () { if (buildHeaderMega(el)) { megaHere(); hereMenus(); } });
+    /* paints the control that shows who is here (js/ark/account-session.js calls this on change): the plain Sign In link for a visitor with no
+       FXN ID on this device; for anyone else the "who is here" button with their name, and its panel */
     ArkUI.refreshAccountNav = function () {
-      var me = headerWho(), you = el.querySelector('.fxn-nav-you');
+      var me = headerWho(), you = el.querySelector('a.fxn-nav-you');
       if (!you) return;
-      var open = ArkUI.accountOpen(), key = open ? 'account' : 'auth';
+      var open = ArkUI.accountOpen(), key = open ? 'account' : 'auth', known = me.state !== 'out', net = el.dataset.network || '';
       you.textContent = open ? headerWords('account') : headerWords('auth');
       you.href = ArkUI.route.href(headerPath(key)); you.dataset.nav = key; you.dataset.headerItem = key;
-      you.dataset.you = me.state; you.dataset.signedIn = me.state === 'in' ? 'true' : 'false';
       you.title = me.name + ' · ' + me.status;
       you.setAttribute('aria-label', (open ? 'Account: ' : 'Sign in: ') + me.name + ', ' + me.status.toLowerCase());
+      var item = el.querySelector('.fxn-nav-you-item');
+      /* a visitor with no FXN ID sees no Sign In link (Initiate FXN ID is the one door); someone known sees the menu, or this link until it is built */
+      you.hidden = !known || !!item;
+      if (item) {
+        item.hidden = !known;
+        if (!known && youMenu) youMenu.close();
+        var head = HEADER_YOU_HEAD[me.state], button = item.querySelector('.fxn-nav-you-trigger'), go = item.querySelector('.header-you-go');
+        item.querySelectorAll('.header-account-name').forEach(function (node) { node.textContent = me.name; });
+        item.querySelectorAll('.header-account-status').forEach(function (node) { node.textContent = me.status; });
+        item.querySelectorAll('.header-you-line').forEach(function (node) { node.textContent = head[0]; });
+        go.textContent = head[1]; go.href = ArkUI.route.href(headerPath(key)); go.dataset.nav = key; go.dataset.sceneLink = key; go.dataset.navRoute = key;
+        button.title = me.name + ' · ' + me.status + (net ? ' · ' + net : '');
+        button.setAttribute('aria-label', me.name + ', ' + me.status.toLowerCase() + (net ? ', on ' + net : '') + '. Your account and network');
+      }
+      el.querySelectorAll('.fxn-nav-you, .fxn-nav-you-item').forEach(function (node) { node.dataset.you = me.state; node.dataset.signedIn = me.state === 'in' ? 'true' : 'false'; });
       /* Initiate FXN ID is for a visitor with no FXN ID on this device: once one is saved, the control leaves the bar */
       var id = el.querySelector('.fxn-nav-id'); if (id) id.hidden = me.state !== 'out';
       current();

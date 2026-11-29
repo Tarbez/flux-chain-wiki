@@ -1,0 +1,32 @@
+--- a/js/ark/stage.js
++++ b/js/ark/stage.js
+@@ -153,6 +153,11 @@
+     if (d.drawn) { f._drawn = true; f.classList.add('is-drawn'); if (from === 'portal') state.portalDead = false; hold(); var w = f._waiters; f._waiters = []; w.forEach(function (r) { r(true); }); emit('drawn', d, from); }
+     /* THE SWAP's answer (fxn-3d world/site-view "THE SWAP"): the frame drew the next object in place ({ swapped }) or changed nothing ({ noswap, why }) */
+     if ((d.swapped || d.noswap) && f._swapWait) { var sw = f._swapWait; f._swapWait = null; sw(d); }
++    /* { plain }: whether the object this frame shows can be swapped out of it (its page draws no layer of its own over the studio). A frame that says
++       false, or refused a swap for that reason (side 'here'), is never asked again: its next object loads the old way at once */
++    if (typeof d.plain === 'boolean') f._plain = d.plain;
++    if (d.noswap && d.side === 'here') f._plain = false;
++    if (d.swapped) f._plain = true;
+     if (d.built) emit('built', d, from);
+     if (d.held) emit('held', d.held, from);
+     /* THE LOAD COUNT (2026-11-11; fxn-3d world/site-view "THE LOAD COUNT"): { kind, done, total } for each thing a frame has really finished loading.
+@@ -269,7 +274,7 @@
+     if (state.current === 'topic' && frames.topic && frames.topic._object === object) return place(rect).then(function () { return true; });
+     /* ONE FRAME FOR EVERY TOPIC (2026-11-12, fxn-3d world/site-view "THE SWAP"): a drawn topic frame, the one shown or the one kept behind the home,
+        draws the next object in place, without a new boot. Only an object whose page cannot swap (noSwap) loads the old way below */
+-    if (frames.topic && frames.topic._drawn && !noSwap[object]) return swapOpen(frames.topic, object, rect);
++    if (frames.topic && frames.topic._drawn && frames.topic._plain !== false && !noSwap[object]) return swapOpen(frames.topic, object, rect);
+     return openFresh(object, rect);
+   }
+   /* noSwap: the objects whose own page draws a layer over the studio (site-view answers { noswap, side: 'next', why }), so only their own frame shows
+@@ -330,7 +335,7 @@
+     if (!object || !VIEW || state.opening) return false;
+     if ((frames.topic && frames.topic._object === object) || (frames.next && frames.next._object === object)) return false;
+     /* a drawn topic frame will swap the object in: it only reads the object's page now ({ warm }), and no frame is made */
+-    if (frames.topic && frames.topic._drawn && !noSwap[object]) { post({ warm: object }, 'topic'); return true; }
++    if (frames.topic && frames.topic._drawn && frames.topic._plain !== false && !noSwap[object]) { post({ warm: object }, 'topic'); return true; }
+     mount(); drop('next'); load('next', object, canvasRGB(), 'object');
+     return true;
+   }
